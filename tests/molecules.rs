@@ -3,9 +3,11 @@
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Tone, status};
+use armature_egui::icons::Icon;
 use armature_egui::molecules::{
-    Field, ListRow, PageHeading, Pagination, PaginationIntent, RecordHeader, ThemeSwitchLabels,
-    empty_state, facts, notice, page_heading, pagination, record_header, theme_switch,
+    Field, IconButton, ListRow, PageHeading, Pagination, PaginationIntent, RecordHeader,
+    ThemeSwitchLabels, empty_state, facts, notice, page_heading, pagination, record_header,
+    theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
@@ -858,4 +860,67 @@ fn record_header_shows_a_level_two_title_context_status_and_actions() {
     harness.get_by_label("Review").click();
     harness.run();
     assert!(*harness.state());
+}
+
+#[test]
+fn icon_button_is_a_square_button_named_by_its_label() {
+    let mut harness = harness().build_ui_state(
+        |ui, added: &mut usize| {
+            if ui.add(IconButton::new("Add example", Icon::Plus)).clicked() {
+                *added += 1;
+            }
+        },
+        0,
+    );
+    let add = harness.get_by_role_and_label(Role::Button, "Add example");
+    assert_eq!(add.rect().size(), egui::Vec2::splat(32.0));
+    assert_eq!(add.accesskit_node().toggled(), None, "an ordinary action is no toggle");
+    add.focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(*harness.state(), 2);
+}
+
+#[test]
+fn pressed_icon_button_reports_its_toggled_state_and_flips_on_activation() {
+    let mut harness = harness().build_ui_state(
+        |ui, shown: &mut bool| {
+            let button = IconButton::new("Show hidden items", Icon::Eye).pressed(*shown);
+            if ui.add(button).clicked() {
+                *shown = !*shown;
+            }
+        },
+        false,
+    );
+    let toggle = |h: &egui_kittest::Harness<'_, bool>| {
+        h.get_by_role_and_label(Role::Button, "Show hidden items")
+            .accesskit_node()
+            .toggled()
+    };
+    assert_eq!(toggle(&harness), Some(Toggled::False));
+    harness.get_by_label("Show hidden items").click();
+    harness.run();
+    assert_eq!(toggle(&harness), Some(Toggled::True));
+}
+
+#[test]
+fn disabled_icon_button_is_reported_disabled_and_does_nothing() {
+    let mut harness = harness().build_ui_state(
+        |ui, removed: &mut bool| {
+            ui.add_enabled_ui(false, |ui| {
+                let button =
+                    IconButton::new("Delete example", Icon::Trash2).variant(ButtonVariant::Primary);
+                *removed |= ui.add(button).clicked();
+            });
+        },
+        false,
+    );
+    let delete = harness.get_by_label("Delete example");
+    assert!(delete.accesskit_node().is_disabled());
+    delete.click();
+    harness.run();
+    assert!(!*harness.state());
 }

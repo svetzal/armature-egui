@@ -96,6 +96,7 @@ egui counterpart.
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
+| Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words; a toggle when `pressed`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
@@ -381,6 +382,7 @@ and moves the focus inside itself with the keys below.
 | Component | Pattern | Tab stops | Keys |
 | --- | --- | --- | --- |
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
+| `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
 | `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
 | `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
@@ -443,7 +445,8 @@ contract:
   native multiple select (a list box); there is no egui counterpart yet.
 - Icons: Armature's `icon` also takes the consumer's own inline SVG. Here
   `atoms::icon` takes an `Icon` from the base set only; draw any other glyph
-  with egui's painter or an `egui::Image`.
+  with egui's painter or an `egui::Image`. `IconButton` takes a base-set
+  glyph too, so Armature's consumer-glyph icon button has no counterpart.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 
