@@ -61,6 +61,10 @@ pub const CONTROL_HEIGHT_COMPACT: f32 = 32.0;
 pub const TARGET_SIZE: f32 = 24.0;
 /// `--armature-table-row-height`: minimum height of a default list or table row.
 pub const ROW_HEIGHT: f32 = 44.0;
+/// `--armature-table-row-height-compact`: minimum height of a compact table row.
+pub const ROW_HEIGHT_COMPACT: f32 = 34.0;
+/// `--armature-sort-opacity`: opacity of the sort icon on an unsorted column.
+pub const SORT_OPACITY: f32 = 0.6;
 /// `--armature-inspector-width`: preferred width of the details column.
 pub const INSPECTOR_WIDTH: f32 = 290.0;
 /// `--armature-layout-min-width`: minimum region width before split regions stack.

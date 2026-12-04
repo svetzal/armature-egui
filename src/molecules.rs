@@ -736,6 +736,11 @@ pub struct Pagination<'a> {
 }
 
 impl<'a> Pagination<'a> {
+    /// The number of records across every page.
+    pub(crate) fn total(&self) -> usize {
+        self.total
+    }
+
     /// Page `page` of `pages`, showing records `first` to `last` of `total`.
     /// Pass page 1 of 1 and the range 0 to 0 when there are no results.
     pub fn new(page: usize, pages: usize, first: usize, last: usize, total: usize) -> Self {
