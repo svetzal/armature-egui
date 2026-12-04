@@ -50,7 +50,7 @@ They set the build order of the missing components.
 | `theme_switch` | `molecules::theme_switch` | Built | |
 | `field` | `molecules::Field` | Built, gaps | Text input only: no select, textarea, checkbox or input types. |
 | `notice` | `molecules::notice` | Built, gaps | No `result` option. |
-| `confirm_dialog` | | Missing | WAI-ARIA Alert Dialog. |
+| `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built, gaps | Several actions stack vertically instead of a wrapping row. |
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 12 |
+| Built | 13 |
 | Built, gaps | 15 |
-| Missing | 15 |
+| Missing | 14 |
 | Web only | 0 |

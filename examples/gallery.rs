@@ -3,14 +3,17 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{self, Input, Select, Tone, label, link, status};
+use armature_egui::atoms::{self, Input, MenuItem, Select, Tone, label, link, status};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, Field, PageHeading, RecordHeader, ThemeSwitchLabels, facts, page_heading, record_header,
+    self, ConfirmDialog, ConfirmIntent, Field, PageHeading, RecordHeader, ThemeSwitchLabels, facts,
+    page_heading, record_header,
 };
-use armature_egui::organisms::{Column, Density, SortDirection, cell_detail, cell_text, panel};
+use armature_egui::organisms::{
+    ActionMenu, Column, Density, SortDirection, cell_detail, cell_text, panel,
+};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };
@@ -130,7 +133,17 @@ struct Gallery {
     query: String,
     selected: Option<u32>,
     table: TableState,
+    trees: Trees,
 }
+
+/// The trees a row menu can remove, after a question.
+struct Trees {
+    names: Vec<&'static str>,
+    confirming: Option<&'static str>,
+    status: String,
+}
+
+const TREES: [&str; 3] = ["Alder", "Birch", "Cedar"];
 
 /// The table inspector's state, owned by the application.
 struct TableState {
@@ -158,6 +171,11 @@ impl Default for Gallery {
                 direction: SortDirection::Ascending,
                 page: 1,
                 page_size: 5,
+            },
+            trees: Trees {
+                names: TREES.to_vec(),
+                confirming: None,
+                status: "Nothing removed yet.".to_owned(),
             },
         }
     }
@@ -228,6 +246,61 @@ impl Gallery {
                 open_tones(&columns[1]);
             }
         });
+    }
+
+    /// Each row's menu has "Remove…", which asks first.
+    fn trees(&mut self, ui: &mut egui::Ui) {
+        let trees = &mut self.trees;
+        panel(
+            ui,
+            "Remove with a question",
+            |_| (),
+            |ui| {
+                let heading = ui.add(
+                    egui::Label::new(egui::RichText::new("Trees").strong())
+                        .sense(egui::Sense::focusable_noninteractive()),
+                );
+                for name in trees.names.clone() {
+                    ui.horizontal(|ui| {
+                        ui.label(name);
+                        let label = format!("Actions for {name}");
+                        let menu = ActionMenu::new(name, &label)
+                            .item(MenuItem::new("Remove…").tone(Tone::Error))
+                            .show(ui);
+                        if menu.inner == Some(0) {
+                            trees.confirming = Some(name);
+                        }
+                    });
+                }
+                if trees.names.len() < TREES.len()
+                    && atoms::button(ui, "Restore the trees", atoms::ButtonVariant::Secondary)
+                        .clicked()
+                {
+                    trees.names = TREES.to_vec();
+                    "Restored the trees.".clone_into(&mut trees.status);
+                }
+                ui.label(&trees.status);
+                let name = trees.confirming.unwrap_or_default();
+                let title = format!("Remove {name}?");
+                let dialog = ConfirmDialog::new("remove-tree", &title, "Remove")
+                    .tone(Tone::Error)
+                    .return_focus(heading.id);
+                let explanation =
+                    format!("{name} leaves the list. You can restore the trees afterwards.");
+                match dialog.show(ui, trees.confirming.is_some(), |ui| ui.label(explanation)) {
+                    Some(ConfirmIntent::Confirm) => {
+                        trees.names.retain(|tree| *tree != name);
+                        trees.status = format!("Removed {name}.");
+                        trees.confirming = None;
+                    }
+                    Some(ConfirmIntent::Cancel) => {
+                        trees.status = format!("Kept {name}.");
+                        trees.confirming = None;
+                    }
+                    None => {}
+                }
+            },
+        );
     }
 
     fn records(&mut self, ui: &mut egui::Ui) {
@@ -369,6 +442,8 @@ impl eframe::App for Gallery {
                 self.records(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.table(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.trees(ui);
                 ui.add_space(foundations::SPACE_6);
                 icon_set(ui);
             });

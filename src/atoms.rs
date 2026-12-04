@@ -123,6 +123,36 @@ impl<'a> Button<'a> {
         self
     }
 
+    /// The words laid out, the room the glyphs take beside them, and the
+    /// button's size.
+    fn layout(&self, ui: &Ui) -> (std::sync::Arc<egui::Galley>, f32, egui::Vec2) {
+        let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+        let words = if self.icon_only { "" } else { self.label };
+        let galley =
+            ui.painter().layout_no_wrap(words.to_owned(), font, egui::Color32::PLACEHOLDER);
+        let glyph = foundations::TEXT_LARGE;
+        let glyphs = [self.icon, self.trailing_icon].iter().flatten().count();
+        #[allow(clippy::cast_precision_loss)]
+        let glyph_room = glyphs as f32 * (glyph + foundations::SPACE_CONTROL);
+        let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+        let inset = egui::vec2(
+            foundations::SPACE_3 + foundations::BORDER_WIDTH,
+            foundations::SPACE_CONTROL + foundations::BORDER_WIDTH,
+        );
+        let size = if self.icon_only {
+            egui::Vec2::splat(foundations::CONTROL_HEIGHT_COMPACT.max(foundations::TARGET_SIZE))
+        } else {
+            (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
+                .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT))
+        };
+        (galley, glyph_room, size)
+    }
+
+    /// The size the button takes, so a row can make room for it.
+    pub(crate) fn size(&self, ui: &Ui) -> egui::Vec2 {
+        self.layout(ui).2
+    }
+
     /// Paint the button's surface for its state and return the colour of
     /// its words and glyphs.
     fn paint_surface(
@@ -198,25 +228,8 @@ impl egui::Widget for Button<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         let enabled = ui.is_enabled() && !self.held;
-        let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
-        let words = if self.icon_only { "" } else { self.label };
-        let galley =
-            ui.painter().layout_no_wrap(words.to_owned(), font, egui::Color32::PLACEHOLDER);
         let glyph = foundations::TEXT_LARGE;
-        let glyphs = [self.icon, self.trailing_icon].iter().flatten().count();
-        #[allow(clippy::cast_precision_loss)]
-        let glyph_room = glyphs as f32 * (glyph + foundations::SPACE_CONTROL);
-        let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-        let inset = egui::vec2(
-            foundations::SPACE_3 + foundations::BORDER_WIDTH,
-            foundations::SPACE_CONTROL + foundations::BORDER_WIDTH,
-        );
-        let size = if self.icon_only {
-            egui::Vec2::splat(foundations::CONTROL_HEIGHT_COMPACT.max(foundations::TARGET_SIZE))
-        } else {
-            (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
-                .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT))
-        };
+        let (galley, glyph_room, size) = self.layout(ui);
         let (rect, mut response) = match self.id {
             Some(id) => {
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
