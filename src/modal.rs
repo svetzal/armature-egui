@@ -110,10 +110,6 @@ impl DialogFocus {
     }
 }
 
-/// `--armature-space-shell`: the gutter a dialog keeps from the window's
-/// edges.
-pub(crate) const SPACE_SHELL: f32 = 28.0;
-
 /// A dialog's surface: paper, a line border, the panel radius and padding,
 /// and a shadow.
 pub(crate) fn surface(p: Palette) -> egui::Frame {
@@ -138,6 +134,6 @@ pub(crate) fn shadow(p: Palette) -> egui::Shadow {
 /// The width inside a dialog's padding: twice the search width, never
 /// wider than the window less its gutter.
 pub(crate) fn width(ui: &Ui) -> f32 {
-    let room = ui.ctx().content_rect().width() - SPACE_SHELL;
+    let room = ui.ctx().content_rect().width() - foundations::SPACE_SHELL;
     (foundations::SEARCH_WIDTH * 2.0).min(room) - foundations::SPACE_PANEL * 2.0
 }

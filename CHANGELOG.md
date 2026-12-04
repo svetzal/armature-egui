@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application's current page as the current link and reports the link a
   person chooses with a click or Enter. An optional brand has a mark, a title
   that can link home, and a subtitle; a caption and a footnote are optional.
+- `foundations::SPACE_SHELL`, the gutter between the page and the window's
+  edges, which dialogs and toasts already kept.
 - `foundations::TEXT_BRAND`, `TRACKING_BRAND`, `BRAND_MARK_SIZE`,
   `TARGET_ENHANCED`, `SPACE_NAV`, `SPACE_RAIL_GAP` and `PRESS_OFFSET`.
 - The rail colours for the side navigation, in both palettes: `rail_surface`,
