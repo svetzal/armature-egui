@@ -83,6 +83,8 @@ cargo run --example gallery
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
+| Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
+| Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
 
 ### Page heading
@@ -198,6 +200,56 @@ the count are functions, so a translation controls the word order:
 | `no_results_title` | "No matching records" |
 | `no_results_label` | a function giving "No records match “query”." |
 
+### DataTable
+
+`DataTable` is Armature's `data_table`. `DataTable::new(id_salt, caption,
+columns)` takes the caption that names the table and a slice of `Column`s.
+A column has a label and can be `numeric()` (aligned to the trailing edge),
+`sort_key(key)` (its heading is a sort button named "Sort by Name") and
+`row_label()` (the column that names each row; emphasised in a selectable
+table). `show(ui, rows, selected, cell)` takes your row keys, already sorted
+and paged, the selected key and a closure that draws one cell. Draw text with
+`cell_text` and a muted second line with `cell_detail`, both at Armature's 1.5
+line height. When a cell's only content is one control, return that control's
+`Response` so the grid can focus it; otherwise return `None`. `show` returns
+`DataTableIntent::Sort(key)` or `DataTableIntent::Selected(key)`; you own the
+sort, the order and the selection.
+
+Cells are 13 points with 12 points above and below and 16 at the sides; a row
+is at least 44 points tall (34 with `Density::Compact`, which has 6 above and
+below) and grows with its content. Headings are 11 points at weight 600, muted,
+on the `canvas` surface. Every second row takes the `stripe` surface unless
+`striped(false)`; a hovered or focused row takes `hover`, and a selected row
+takes `selected` and a `cue-width` `accent` bar on its leading edge. The sort
+icon is faint (0.6 opacity) on an unsorted column. With no rows the table shows
+"No records to display." (`empty_label`) or what `empty` draws.
+
+A table that sorts or selects is a grid. It is one Tab stop, and the keys
+are in the [Keyboard](#keyboard) table. A table that does neither is a plain
+table: its scroll region is a Tab stop named by the caption, and the arrow
+keys scroll it. Controls in a plain table's cells are ordinary Tab stops.
+
+AccessKit roles: the table is `Grid` (or `Table` when plain) with its row and
+column counts; rows are `Row`, with `selected` in a selectable table; header
+cells are `ColumnHeader`, named by the column label, with the sort direction
+on the sorted column; body cells are `GridCell` (or `Cell`); every row and cell
+has its row and column index.
+
+### TableInspector
+
+`TableInspector` is Armature's `table_inspector`, built from the same parts as
+`ListInspector`: the panel, the toolbar's search and count, the no-results
+empty state and the details region. Between them it draws a selectable
+`DataTable` and, below it, `pagination`. `TableInspector::new(id_salt,
+caption, columns, pagination)` takes the page state as a `Pagination`; the
+toolbar's count is its total across every page. `show(ui, query, rows,
+selected, cell, details)` returns a `TableInspectorIntent`: `QueryChanged`,
+`ClearSearch`, `Sort`, `Selected`, `Page` or `PageSize`. It has the list
+inspector's word builders, plus `density`, `sort` and `sort_label`.
+
+Tab moves from the search to the grid (one stop) and on to the page-size
+select, Previous and Next.
+
 ## Tokens
 
 Colour roles keep Armature's token names without the `--armature-` prefix,
@@ -249,6 +301,8 @@ same colour as a translucent `Color32`.
 | `--armature-control-height`, `-compact` | `CONTROL_HEIGHT`, `CONTROL_HEIGHT_COMPACT` | 36, 32 |
 | `--armature-target-size` | `TARGET_SIZE` | 24 |
 | `--armature-table-row-height` | `ROW_HEIGHT` | 44 |
+| `--armature-table-row-height-compact` | `ROW_HEIGHT_COMPACT` | 34 |
+| `--armature-sort-opacity` | `SORT_OPACITY` | 0.6 |
 | `--armature-inspector-width` | `INSPECTOR_WIDTH` | 290 |
 | `--armature-layout-min-width` | `LAYOUT_MIN_WIDTH` | 192 |
 | `--armature-search-width` | `SEARCH_WIDTH` | 240 |
@@ -312,6 +366,9 @@ and moves the focus inside itself with the keys below.
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
 | `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
 | `molecules::pagination` | Select-only combobox and buttons | The select, Previous and Next, in reading order | The select: closed, Down, Up, Enter or Space opens it at the chosen size, Home or End at the first or last. Open, Up and Down move without wrapping, Home and End go to the ends, Enter or Space chooses, Escape closes, Tab chooses and moves on. Focus stays on the select. |
+| `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
+| `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
+| `templates::TableInspector` | Search field, grid, pagination | The search, its clear button, the grid as one stop, the page-size select, Previous, Next | As for each part. A page button that becomes disabled while focused (Next onto the last page) keeps the focus, reported as disabled; once left, it is no Tab stop. |
 | `templates::ListInspector` | Search field, single-select listbox | The search field, its clear button, then the list as one stop | In the list, Up and Down move to the previous or next row without wrapping, Home and End to the first or last; the selection follows the focus. Enter or Space selects the focused row. |
 
 A radio group has no Home or End keys in the pattern or in native radio
@@ -348,6 +405,18 @@ contract:
   Armature lays them in a wrapping row.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a
   browser follows the platform's scroll bar style.
+- Row-label control: Armature's selectable rows put the row label in a
+  button, and the grid focuses that button. Here the row-label cell itself
+  takes the focus and Enter or Space selects, so assistive technology meets a
+  grid cell where Armature has a button.
+- Sticky headings: Armature's table headings stay in view while the rows
+  scroll (until the keyboard is in use). Here the heading row scrolls with the
+  rows.
+- Tabular figures: Armature's numeric cells, counts and ranges use
+  `font-variant-numeric: tabular-nums`. egui cannot select Barlow's tabular
+  figures, so digits keep their proportional widths.
+- Table toolbar actions: Armature's `table_inspector` has an `actions` slot
+  in its toolbar. `TableInspector` has none yet.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 

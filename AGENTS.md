@@ -59,7 +59,8 @@ release-time export from Armature is the intended future source.
 | `atoms` | atoms | `button`, `eyebrow` |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination` |
 | `keys` | (private) | The key presses composite widgets read |
-| `templates` | templates | `ListInspector` |
+| `organisms` | organisms | `DataTable`, `Column`, `cell_text`, `cell_detail` |
+| `templates` | templates | `ListInspector`, `TableInspector` |
 
 ## Tests
 
