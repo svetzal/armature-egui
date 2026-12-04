@@ -4,6 +4,7 @@ use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
+use crate::modal::{self, DialogFocus, Initial};
 use egui::{
     Align, AsIdSalt, Color32, FontId, Id, IdSalt, Key, Layout, Modifiers, Rect, Response, RichText,
     Role, Sense, Stroke, Ui, Vec2, accesskit,
@@ -414,6 +415,225 @@ fn trigger_keys(ui: &mut Ui) -> Option<bool> {
         }
     }
     first
+}
+
+/// A modal dialog for a short task, such as a small form: Armature's
+/// `dialog` organism, the WAI-ARIA Dialog (Modal) pattern.
+///
+/// A title bar holds the title, which names the dialog, and a Close icon
+/// button at its trailing end. The caller's contents follow, then, with
+/// [`Dialog::show_with_actions`], the buttons that finish the task at the
+/// trailing edge. The application owns whether the dialog is open and closes
+/// it when [`DialogResponse::close`] is set.
+///
+/// When the dialog opens, the focus goes to [`Dialog::initial_focus`], else
+/// to the first focusable widget after the title bar, else to Close. While
+/// it is open the rest of the page takes no input or focus: Tab and
+/// Shift+Tab wrap inside the dialog, and Escape closes it, as Close does.
+/// When it closes, the focus returns to the widget that had it when the
+/// dialog opened, or, if that widget is gone, to [`Dialog::return_focus`].
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::{self, ButtonVariant};
+/// use armature_egui::organisms::Dialog;
+///
+/// let mut open = true;
+/// let mut name = String::new();
+/// let shown = Dialog::new("rename", "Rename the record").show_with_actions(
+///     ui,
+///     open,
+///     |ui| ui.text_edit_singleline(&mut name),
+///     |ui| atoms::button(ui, "Save", ButtonVariant::Primary).clicked(),
+/// );
+/// if shown.close || shown.inner.is_some_and(|(_, saved)| saved) {
+///     open = false;
+/// }
+/// # });
+/// ```
+#[must_use = "show the dialog with `Dialog::show`"]
+pub struct Dialog<'a> {
+    id_salt: IdSalt,
+    title: &'a str,
+    close_label: &'a str,
+    initial_focus: Option<Id>,
+    return_focus: Option<Id>,
+}
+
+/// What a [`Dialog`] reports in a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DialogResponse<R> {
+    /// What the contents returned, while it is open.
+    pub inner: Option<R>,
+    /// The person asked to close it, with Close or Escape.
+    pub close: bool,
+}
+
+impl<'a> Dialog<'a> {
+    /// A dialog titled `title`, whose Close button is named "Close".
+    pub fn new(id_salt: impl AsIdSalt, title: &'a str) -> Self {
+        Self {
+            id_salt: IdSalt::new(id_salt),
+            title,
+            close_label: "Close",
+            initial_focus: None,
+            return_focus: None,
+        }
+    }
+
+    /// The Close button's name, in place of "Close".
+    pub fn close_label(mut self, words: &'a str) -> Self {
+        self.close_label = words;
+        self
+    }
+
+    /// The widget that takes the focus when the dialog opens.
+    pub fn initial_focus(mut self, id: Id) -> Self {
+        self.initial_focus = Some(id);
+        self
+    }
+
+    /// The widget that takes the focus when the dialog closes and the widget
+    /// that opened it is gone.
+    pub fn return_focus(mut self, id: Id) -> Self {
+        self.return_focus = Some(id);
+        self
+    }
+
+    /// Show the dialog while `open`, with `contents` beneath its title bar.
+    pub fn show<R>(
+        self,
+        ui: &mut Ui,
+        open: bool,
+        contents: impl FnOnce(&mut Ui) -> R,
+    ) -> DialogResponse<R> {
+        let shown = self.show_inner(ui, open, |ui| (contents(ui), None::<()>));
+        DialogResponse {
+            inner: shown.inner.map(|(inner, _)| inner),
+            close: shown.close,
+        }
+    }
+
+    /// Show the dialog while `open`, with `contents`, then `actions` at its
+    /// trailing edge. `inner` holds what both returned.
+    pub fn show_with_actions<R, A>(
+        self,
+        ui: &mut Ui,
+        open: bool,
+        contents: impl FnOnce(&mut Ui) -> R,
+        actions: impl FnOnce(&mut Ui) -> A,
+    ) -> DialogResponse<(R, A)> {
+        let shown = self.show_inner(ui, open, |ui| {
+            let inner = contents(ui);
+            foundations::gap(ui, foundations::SPACE_PANEL);
+            (inner, Some(trailing_row(ui, actions)))
+        });
+        DialogResponse {
+            inner: shown.inner.and_then(|(inner, acted)| acted.map(|acted| (inner, acted))),
+            close: shown.close,
+        }
+    }
+
+    fn show_inner<R>(
+        self,
+        ui: &mut Ui,
+        open: bool,
+        body: impl FnOnce(&mut Ui) -> R,
+    ) -> DialogResponse<R> {
+        let id = ui.make_persistent_id(self.id_salt);
+        let state_id = id.with("focus");
+        let close_id = id.with("close");
+        let initial = self.initial_focus.map_or(Initial::After(close_id), Initial::Widget);
+        let focus = DialogFocus::begin(ui, state_id, open, initial, self.return_focus);
+        if !open {
+            focus.end(ui, state_id, false, None);
+            return DialogResponse {
+                inner: None,
+                close: false,
+            };
+        }
+        let p = foundations::palette(ui);
+        let escaped = keys::pressed_alone(ui).contains(&Key::Escape);
+        let modal = egui::Modal::new(id.with("modal"))
+            .backdrop_color(p.shadow)
+            .frame(modal::surface(p))
+            .show(ui.ctx(), |ui| {
+                ui.set_width(modal::width(ui));
+                let dialog = egui::UiBuilder::new()
+                    .accessibility_role(Role::Dialog)
+                    .accessibility_label(self.title);
+                ui.scope_builder(dialog, |ui| {
+                    ui.ctx().accesskit_node_builder(ui.unique_id(), accesskit::Node::set_modal);
+                    ui.spacing_mut().item_spacing.y = foundations::SPACE_3;
+                    let closed = title_bar(ui, self.title, self.close_label, close_id);
+                    (closed, body(ui))
+                })
+                .inner
+            });
+        focus.end(ui, state_id, true, Some(modal.response.layer_id));
+        let (closed, inner) = modal.inner;
+        DialogResponse {
+            inner: Some(inner),
+            close: closed || escaped,
+        }
+    }
+}
+
+/// A dialog's title bar: the level 2 title and a Close icon button at the
+/// trailing end. Returns whether Close was activated.
+fn title_bar(ui: &mut Ui, title: &str, close_label: &str, close_id: Id) -> bool {
+    let p = foundations::palette(ui);
+    ui.horizontal(|ui| {
+        let close = atoms::Button::new(close_label)
+            .variant(atoms::ButtonVariant::Secondary)
+            .icon(Icon::X)
+            .icon_only()
+            .id(close_id);
+        let words = ui.available_width() - close.size(ui).x - ui.spacing().item_spacing.x;
+        let heading = ui
+            .allocate_ui_with_layout(
+                egui::vec2(words, foundations::CONTROL_HEIGHT_COMPACT),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.set_min_width(words);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(title)
+                                .font(foundations::emphasis(ui, foundations::TEXT_HEADING))
+                                .line_height(Some(
+                                    foundations::TEXT_HEADING * foundations::LINE_HEIGHT,
+                                ))
+                                .color(p.ink),
+                        )
+                        .wrap(),
+                    )
+                },
+            )
+            .inner;
+        crate::molecules::expose_heading(ui, &heading, title, 2);
+        ui.add(close).clicked()
+    })
+    .inner
+}
+
+/// A row of controls at the trailing edge, in reading order: the row is as
+/// wide as last frame's, after a space that fills the rest.
+fn trailing_row<A>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> A) -> A {
+    let width_id = ui.unique_id().with("trailing-row");
+    let last = ui.data(|data| data.get_temp::<f32>(width_id)).unwrap_or_default();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = foundations::SPACE_CONTROL;
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let start = ui.cursor().left();
+        let added = add(ui);
+        let width = ui.min_rect().right() - start;
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_discard("trailing row width changed");
+        }
+        added
+    })
+    .inner
 }
 
 /// The kind of a toast in a [`ToastGroup`], which sets its tone.

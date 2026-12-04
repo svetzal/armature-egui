@@ -91,7 +91,7 @@ registry lists it.
 | --- | --- | --- | --- |
 | `field` type `checkbox` | `molecules::CheckboxField` | Built | Contract: "Checkbox field". The application owns the `bool`; there is no form submission, so no "true" or "false" values. |
 | `toast_group` | `organisms::ToastGroup` | Built | The Phoenix flash becomes one application-owned message per kind; `show` returns the kind to clear. Its 8 seconds count egui's input time. |
-| `dialog` | | Missing | Contract: "Dialog". Shares the confirmation dialog's mechanics. |
+| `dialog` | `organisms::Dialog` | Built | The actions slot is `show_with_actions`. |
 | `sheet` | | Missing | Contract: "Sheet". Modal or non-modal. |
 | `tabs` | | Missing | Contract section not written yet. |
 
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 15 |
+| Built | 16 |
 | Built, gaps | 15 |
-| Missing | 12 |
+| Missing | 11 |
 | Web only | 0 |

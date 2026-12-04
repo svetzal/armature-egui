@@ -4,7 +4,7 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
 use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
-use armature_egui::organisms::{ActionMenu, ToastGroup, ToastKind, panel};
+use armature_egui::organisms::{ActionMenu, Dialog, ToastGroup, ToastKind, panel};
 use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
@@ -719,4 +719,187 @@ fn at_a_narrow_window_the_stack_spans_the_width_inside_the_gutter() {
     assert!((400.0 - 16.0 - dismiss.right() - 9.0).abs() < 1.0, "{dismiss:?}");
     let words = harness.get_by_label("Two new records.").rect();
     assert!(words.left() < 16.0 + 9.0 + 3.0 + 14.0 + 1.0, "{words:?} starts at the gutter");
+}
+
+/// A record the dialog renames, opened by "Rename", and what happened.
+#[derive(Default)]
+struct Renaming {
+    open: bool,
+    name: String,
+    saved: Vec<String>,
+    background_clicks: usize,
+    /// Draw the "Rename" opener; turned off to remove it while the dialog is open.
+    opener: bool,
+    /// Draw a text control in the dialog.
+    with_field: bool,
+}
+
+fn rename_harness(with_field: bool) -> Harness<'static, Renaming> {
+    harness().build_ui_state(
+        |ui, state: &mut Renaming| {
+            let heading =
+                ui.add(egui::Label::new("Records").sense(egui::Sense::focusable_noninteractive()));
+            // The opener has its own id, so removing it gives no other
+            // widget its automatic id.
+            let opened = state.opener
+                && ui
+                    .push_id("rename", |ui| atoms::button(ui, "Rename", ButtonVariant::Secondary))
+                    .inner
+                    .clicked();
+            if opened {
+                state.open = true;
+            }
+            if atoms::button(ui, "Elsewhere", ButtonVariant::Secondary).clicked() {
+                state.background_clicks += 1;
+            }
+            let with_field = state.with_field;
+            let shown = Dialog::new("rename", "Rename the record")
+                .return_focus(heading.id)
+                .show_with_actions(
+                    ui,
+                    state.open,
+                    |ui| {
+                        ui.label("The new name shows everywhere.");
+                        if with_field {
+                            ui.add(egui::TextEdit::singleline(&mut state.name).hint_text("Name"));
+                        }
+                    },
+                    |ui| {
+                        let cancel =
+                            atoms::button(ui, "Cancel", ButtonVariant::Secondary).clicked();
+                        let save = atoms::button(ui, "Save", ButtonVariant::Primary).clicked();
+                        (cancel, save)
+                    },
+                );
+            if let Some(((), (cancel, save))) = shown.inner {
+                if save {
+                    state.saved.push(state.name.clone());
+                }
+                if cancel || save {
+                    state.open = false;
+                }
+            }
+            if shown.close {
+                state.open = false;
+            }
+        },
+        Renaming {
+            opener: true,
+            with_field,
+            ..Renaming::default()
+        },
+    )
+}
+
+fn open_rename(harness: &mut Harness<'_, Renaming>) {
+    harness.get_by_label("Rename").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+fn focused_label(harness: &Harness<'_, Renaming>) -> Option<String> {
+    harness
+        .query_all(egui_kittest::kittest::By::new())
+        .find(egui_kittest::Node::is_focused)
+        .and_then(|node| node.accesskit_node().label().or_else(|| node.accesskit_node().value()))
+}
+
+#[test]
+fn dialog_is_modal_and_named_by_its_title_with_a_close_button() {
+    let mut harness = rename_harness(true);
+    open_rename(&mut harness);
+    let dialog = harness.get_by_role_and_label(Role::Dialog, "Rename the record");
+    assert!(dialog.accesskit_node().data().is_modal());
+    dialog.get_by_role_and_label(Role::Heading, "Rename the record");
+    let close = dialog.get_by_role_and_label(Role::Button, "Close");
+    let save = harness.get_by_label("Save").rect();
+    let cancel = harness.get_by_label("Cancel").rect();
+    assert!(cancel.right() < save.left(), "actions in reading order");
+    let close = close.rect();
+    assert!(
+        (close.right() - save.right()).abs() < 1.0,
+        "{close:?} and {save:?} end together"
+    );
+}
+
+#[test]
+fn opening_focuses_the_first_control_after_the_title_bar() {
+    let mut harness = rename_harness(true);
+    open_rename(&mut harness);
+    assert!(harness.get_by_role(Role::TextInput).is_focused());
+}
+
+#[test]
+fn opening_focuses_close_when_nothing_follows_it() {
+    let harness = harness().build_ui(|ui| {
+        let _ = Dialog::new("about", "About").show(ui, true, |ui| ui.label("Version 1."));
+    });
+    assert!(harness.get_by_role_and_label(Role::Button, "Close").is_focused());
+}
+
+#[test]
+fn opening_focuses_the_named_widget() {
+    let harness = harness().build_ui(|ui| {
+        let target = egui::Id::unique("second");
+        let _ = Dialog::new("pick", "Pick one").initial_focus(target).show(ui, true, |ui| {
+            atoms::button(ui, "First", ButtonVariant::Secondary);
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(80.0, 32.0), egui::Sense::hover());
+            let second = ui.interact(rect, target, egui::Sense::click());
+            second.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Second"));
+        });
+    });
+    assert!(harness.get_by_label("Second").is_focused());
+}
+
+#[test]
+fn tab_and_shift_tab_wrap_inside_the_dialog_and_the_page_takes_no_input() {
+    let mut harness = rename_harness(true);
+    open_rename(&mut harness);
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        seen.push(focused_label(&harness).unwrap_or_default());
+    }
+    assert_eq!(seen, ["Cancel", "Save", "Close", ""], "wraps to Close, then the text input");
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Close"));
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Save"), "Shift+Tab wraps to the last");
+    harness.get_by_label("Elsewhere").click();
+    harness.run();
+    assert_eq!(harness.state().background_clicks, 0);
+}
+
+#[test]
+fn escape_and_close_ask_to_close_and_focus_returns_to_the_opener() {
+    for how in ["Escape", "Close"] {
+        let mut harness = rename_harness(false);
+        open_rename(&mut harness);
+        if how == "Escape" {
+            harness.key_press(Key::Escape);
+        } else {
+            harness.get_by_label("Close").click();
+        }
+        harness.run();
+        assert!(harness.query_by_role(Role::Dialog).is_none(), "{how}");
+        assert!(harness.get_by_label("Rename").is_focused(), "{how}");
+    }
+}
+
+#[test]
+fn an_action_finishes_the_task_and_focus_goes_to_the_named_target_when_the_opener_is_gone() {
+    let mut harness = rename_harness(true);
+    open_rename(&mut harness);
+    harness.get_by_role(Role::TextInput).type_text("Alder");
+    harness.run();
+    harness.state_mut().opener = false;
+    harness.get_by_label("Save").click();
+    harness.run();
+    assert_eq!(harness.state().saved, ["Alder"]);
+    assert!(harness.query_by_role(Role::Dialog).is_none());
+    assert!(harness.get_by_label("Records").is_focused());
 }

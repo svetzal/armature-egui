@@ -8,6 +8,7 @@ use crate::atoms::{self, Tone};
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
+use crate::modal::{self, DialogFocus, Initial};
 use egui::{
     AsIdSalt, Color32, FontId, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke,
     ThemePreference, Ui, Widget, WidgetInfo, accesskit,
@@ -857,20 +858,6 @@ pub struct ConfirmDialog<'a> {
     return_focus: Option<egui::Id>,
 }
 
-/// Where a [`ConfirmDialog`] stands between frames.
-#[derive(Clone, Copy, Debug, Default)]
-struct DialogState {
-    /// Whether it was open last frame.
-    open: bool,
-    /// The widget focused when it opened.
-    opener: Option<egui::Id>,
-    /// Whether it closed last frame, so the focus goes back this frame.
-    returning: bool,
-    /// Whether Cancel has yet to take the focus. The dialog's first frame
-    /// only sizes it, and a widget in that frame cannot hold the focus.
-    focusing: bool,
-}
-
 impl<'a> ConfirmDialog<'a> {
     /// A dialog asking `title`, whose confirm button says `confirm_label`,
     /// such as "Remove". The cancel button says "Cancel".
@@ -916,31 +903,15 @@ impl<'a> ConfirmDialog<'a> {
         let state_id = id.with("state");
         let cancel_id = id.with("cancel");
         let confirm_id = id.with("confirm");
-        let mut state: DialogState = ui.data(|data| data.get_temp(state_id)).unwrap_or_default();
-        if state.returning {
-            let opener = state.opener.filter(|opener| ui.ctx().read_response(*opener).is_some());
-            if let Some(target) = opener.or(self.return_focus) {
-                ui.memory_mut(|memory| memory.request_focus(target));
-            }
-            state = DialogState::default();
-        }
-        let mut intent = None;
-        if open {
-            if !state.open {
-                state.opener = ui.memory(egui::Memory::focused);
-                state.focusing = true;
-            }
-            if state.focusing {
-                ui.memory_mut(|memory| memory.request_focus(cancel_id));
-            }
-            intent = self.modal(ui, id, cancel_id, confirm_id, explanation);
-            state.focusing &= !ui.memory(|memory| memory.has_focus(cancel_id));
-        } else if state.open {
-            state.returning = true;
-            ui.ctx().request_repaint();
-        }
-        state.open = open;
-        ui.data_mut(|data| data.insert_temp(state_id, state));
+        let focus =
+            DialogFocus::begin(ui, state_id, open, Initial::Widget(cancel_id), self.return_focus);
+        let (intent, layer) = if open {
+            let (intent, layer) = self.modal(ui, id, cancel_id, confirm_id, explanation);
+            (intent, Some(layer))
+        } else {
+            (None, None)
+        };
+        focus.end(ui, state_id, open, layer);
         intent
     }
 
@@ -952,42 +923,26 @@ impl<'a> ConfirmDialog<'a> {
         cancel_id: egui::Id,
         confirm_id: egui::Id,
         explanation: impl FnOnce(&mut Ui) -> Response,
-    ) -> Option<ConfirmIntent> {
+    ) -> (Option<ConfirmIntent>, egui::LayerId) {
         let p = foundations::palette(ui);
         let escaped = keys::pressed_alone(ui).contains(&Key::Escape);
-        // Wrap before the buttons claim the focus egui would move on.
-        if wrap_focus(ui, cancel_id, confirm_id) {
-            keys::hold_focus(ui);
-        }
-        let frame = egui::Frame::new()
-            .fill(p.paper)
-            .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
-            .corner_radius(foundations::RADIUS_PANEL)
-            .inner_margin(foundations::margin(foundations::SPACE_PANEL))
-            .shadow(egui::Shadow {
-                offset: [0, foundations::margin(foundations::SPACE_1)],
-                blur: 12,
-                spread: 0,
-                color: p.shadow,
-            });
-        let room = ui.ctx().content_rect().width() - SPACE_SHELL;
-        let width = (foundations::SEARCH_WIDTH * 2.0).min(room) - foundations::SPACE_PANEL * 2.0;
-        let modal = egui::Modal::new(id.with("modal")).backdrop_color(p.shadow).frame(frame).show(
-            ui.ctx(),
-            |ui| {
-                ui.set_width(width);
+        let modal = egui::Modal::new(id.with("modal"))
+            .backdrop_color(p.shadow)
+            .frame(modal::surface(p))
+            .show(ui.ctx(), |ui| {
+                ui.set_width(modal::width(ui));
                 let dialog = egui::UiBuilder::new()
                     .accessibility_role(Role::AlertDialog)
                     .accessibility_label(self.title);
                 ui.scope_builder(dialog, |ui| self.contents(ui, cancel_id, confirm_id, explanation))
                     .inner
-            },
-        );
-        if escaped {
+            });
+        let intent = if escaped {
             Some(ConfirmIntent::Cancel)
         } else {
             modal.inner
-        }
+        };
+        (intent, modal.response.layer_id)
     }
 
     /// The title, explanation and the two buttons.
@@ -1037,32 +992,6 @@ impl<'a> ConfirmDialog<'a> {
         })
         .inner
     }
-}
-
-/// `--armature-space-shell`: the gutter a dialog keeps from the window's
-/// edges.
-const SPACE_SHELL: f32 = 28.0;
-
-/// Keep Tab and Shift+Tab inside a dialog whose first control is `first`
-/// and last is `last`: Tab on the last moves to the first, Shift+Tab on the
-/// first to the last. Returns whether it moved the focus.
-fn wrap_focus(ui: &Ui, first: egui::Id, last: egui::Id) -> bool {
-    let focused = ui.memory(egui::Memory::focused);
-    let mut target = None;
-    for (key, modifiers) in keys::pressed(ui) {
-        if key != Key::Tab {
-            continue;
-        }
-        target = match (modifiers.shift_only(), modifiers.is_none(), focused) {
-            (true, _, Some(id)) if id == first => Some(last),
-            (_, true, Some(id)) if id == last => Some(first),
-            _ => target,
-        };
-    }
-    if let Some(target) = target {
-        ui.memory_mut(|memory| memory.request_focus(target));
-    }
-    target.is_some()
 }
 
 /// What an empty list, panel or region means, in words, with a way forward.
