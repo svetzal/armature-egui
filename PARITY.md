@@ -29,7 +29,7 @@ They set the build order of the missing components.
 | `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date, email or checkbox types. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
-| `menu_item` | | Missing | An item of `action_menu`. |
+| `menu_item` | `atoms::MenuItem` | Built | |
 | `label` | `atoms::label` | Built | `visually_hidden` is `accessible_name` on the control. |
 | `status` | `atoms::status` | Built | |
 
@@ -68,7 +68,7 @@ They set the build order of the missing components.
 | `top_bar` | | Missing | |
 | `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
 | `panel` | `organisms::panel` | Built | |
-| `action_menu` | | Missing | WAI-ARIA Menu Button. |
+| `action_menu` | `organisms::ActionMenu` | Built | A text trigger is named by its words, as in Armature, so it takes no separate label. |
 | `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view; no tabular figures. |
 | `inspector` | | Built, gaps | Private: drawn only inside the inspector templates. |
 
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 10 |
+| Built | 12 |
 | Built, gaps | 15 |
-| Missing | 17 |
+| Missing | 15 |
 | Web only | 0 |

@@ -2,7 +2,7 @@
 
 mod support;
 
-use armature_egui::atoms::{self, Button, ButtonVariant, Input, Select, Tone, label};
+use armature_egui::atoms::{self, Button, ButtonVariant, Input, MenuItem, Select, Tone, label};
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
@@ -234,4 +234,33 @@ fn error_tone_button_activates_like_any_button_and_not_when_disabled() {
     all.click();
     harness.run();
     assert_eq!(*harness.state(), 1);
+}
+
+#[test]
+fn menu_item_is_a_menuitem_and_a_disabled_one_keeps_the_focus_but_does_nothing() {
+    let mut harness = harness().build_ui_state(
+        |ui, activated: &mut Vec<&'static str>| {
+            if ui.add(MenuItem::new("Remove…").tone(Tone::Error)).clicked() {
+                activated.push("Remove…");
+            }
+            if ui.add(MenuItem::new("Archive").disabled(true)).clicked() {
+                activated.push("Archive");
+            }
+        },
+        Vec::new(),
+    );
+    let remove = harness.get_by_role_and_label(Role::MenuItem, "Remove…");
+    assert!(remove.rect().height() >= 24.0);
+    remove.click();
+    harness.run();
+    harness.get_by_label("Remove…").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    let archive = harness.get_by_role_and_label(Role::MenuItem, "Archive");
+    assert!(archive.is_focused(), "a disabled item is still focusable");
+    assert!(archive.accesskit_node().is_disabled());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state(), &vec!["Remove…"]);
 }
