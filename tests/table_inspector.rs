@@ -1,0 +1,312 @@
+//! The table inspector, observed through the accessibility tree and driven
+//! as a person would: search, sort, select, page.
+
+mod support;
+
+use armature_egui::molecules::Pagination;
+use armature_egui::organisms::{Column, SortDirection, cell_text};
+use armature_egui::templates::{TableInspector, TableInspectorIntent};
+use egui::{Key, Modifiers, Role};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use support::harness;
+
+const NAMES: [&str; 12] = [
+    "Alder",
+    "Birch",
+    "Cedar",
+    "Douglas fir",
+    "Elm",
+    "Fir",
+    "Ginkgo",
+    "Hemlock",
+    "Ironwood",
+    "Juniper",
+    "Katsura",
+    "Larch",
+];
+
+struct Bench {
+    query: String,
+    selected: Option<usize>,
+    sort: SortDirection,
+    page: usize,
+    page_size: usize,
+    intents: Vec<TableInspectorIntent<usize>>,
+}
+
+impl Default for Bench {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            selected: None,
+            sort: SortDirection::Ascending,
+            page: 1,
+            page_size: 5,
+            intents: vec![],
+        }
+    }
+}
+
+fn draw(ui: &mut egui::Ui, bench: &mut Bench) {
+    let needle = bench.query.to_lowercase();
+    let mut found: Vec<usize> = (0..NAMES.len())
+        .filter(|index| NAMES[*index].to_lowercase().contains(&needle))
+        .collect();
+    if bench.sort == SortDirection::Descending {
+        found.reverse();
+    }
+    let total = found.len();
+    let pages = total.div_ceil(bench.page_size).max(1);
+    let first = (bench.page - 1) * bench.page_size;
+    let rows: Vec<usize> = found.iter().skip(first).take(bench.page_size).copied().collect();
+    let shown_first = if total == 0 { 0 } else { first + 1 };
+    let paging = Pagination::new(bench.page, pages, shown_first, first + rows.len(), total)
+        .page_sizes(&[5, 10], bench.page_size);
+    let columns = [Column::new("Name").row_label().sort_key("name")];
+    let status = bench.selected.map(|index| format!("{} selected.", NAMES[index]));
+    let mut inspector = TableInspector::new("trees", "Trees", &columns, paging)
+        .sort("name", bench.sort)
+        .count_label(|total| format!("{total} trees"));
+    if let Some(status) = &status {
+        inspector = inspector.selection_label(status);
+    }
+    let intent = inspector.show(
+        ui,
+        &bench.query,
+        &rows,
+        bench.selected.as_ref(),
+        |ui, index, _| cell_text(ui, NAMES[*index]),
+        |ui| {
+            ui.label("Details go here.");
+        },
+    );
+    if let Some(intent) = intent {
+        match &intent {
+            TableInspectorIntent::QueryChanged(query) => {
+                bench.query.clone_from(query);
+                bench.page = 1;
+            }
+            TableInspectorIntent::ClearSearch => bench.query.clear(),
+            TableInspectorIntent::Selected(index) => bench.selected = Some(*index),
+            TableInspectorIntent::Sort(_) => {
+                bench.sort = match bench.sort {
+                    SortDirection::Ascending => SortDirection::Descending,
+                    SortDirection::Descending => SortDirection::Ascending,
+                };
+            }
+            TableInspectorIntent::Page(page) => bench.page = *page,
+            TableInspectorIntent::PageSize(size) => {
+                bench.page_size = *size;
+                bench.page = 1;
+            }
+        }
+        bench.intents.push(intent);
+    }
+}
+
+fn bench_harness(bench: Bench) -> Harness<'static, Bench> {
+    harness().with_size(egui::vec2(900.0, 700.0)).build_ui_state(draw, bench)
+}
+
+fn search<'h>(harness: &'h Harness<'_, Bench>) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(Role::TextInput, "Search records")
+}
+
+#[test]
+fn the_toolbar_counts_every_page_and_the_grid_shows_one() {
+    let harness = bench_harness(Bench::default());
+    search(&harness);
+    harness.get_by_role_and_label(Role::Status, "12 trees");
+    harness.get_by_role_and_label(Role::Status, "1–5 of 12");
+    harness.get_by_role_and_label(Role::Grid, "Trees");
+    assert_eq!(harness.query_all_by_role(Role::GridCell).count(), 5);
+    harness.get_by_role_and_label(Role::Navigation, "Table pages");
+    harness.get_by_role_and_label(Role::Heading, "Record details");
+    harness.get_by_role_and_label(Role::Status, "No record selected.");
+}
+
+#[test]
+fn tab_moves_from_the_search_to_the_grid_and_then_to_the_page_controls() {
+    let mut harness = bench_harness(Bench::default());
+    search(&harness).focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    let alder = harness.get_by_label("Alder").accesskit_node();
+    let cell = alder.parent().and_then(|content| content.parent()).expect("a cell");
+    assert_eq!(cell.role(), Role::GridCell);
+    assert!(
+        harness
+            .root()
+            .query_all(egui_kittest::kittest::By::new())
+            .any(|node| node.is_focused() && node.accesskit_node().role() == Role::GridCell),
+        "the grid's first data cell"
+    );
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
+        harness.get_by_role(Role::ComboBox).is_focused(),
+        "past the grid, to the page size"
+    );
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
+        harness.get_by_role_and_label(Role::Button, "Next").is_focused(),
+        "Previous is disabled"
+    );
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(
+        harness
+            .root()
+            .query_all(egui_kittest::kittest::By::new())
+            .any(|node| node.is_focused() && node.accesskit_node().role() == Role::GridCell),
+        "Shift+Tab returns to the grid's Tab stop"
+    );
+}
+
+#[test]
+fn arrows_select_rows_and_the_selection_status_follows() {
+    let mut harness = bench_harness(Bench::default());
+    search(&harness).focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert_eq!(harness.state().selected, Some(1));
+    harness.get_by_role_and_label(Role::Status, "Birch selected.");
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert!(harness.get_by_label("Sort by Name").is_focused());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().sort, SortDirection::Descending);
+    assert!(
+        harness.get_by_label("Sort by Name").is_focused(),
+        "the focus stays on the heading"
+    );
+    assert_eq!(harness.state().selected, Some(0), "the header row leaves the selection");
+}
+
+#[test]
+fn next_pages_through_the_records_and_keeps_the_focus_on_the_last_page() {
+    let mut harness = bench_harness(Bench::default());
+    harness.get_by_role_and_label(Role::Button, "Next").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, "6–10 of 12");
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, "11–12 of 12");
+    let next = harness.get_by_role_and_label(Role::Button, "Next");
+    assert!(next.is_focused());
+    assert!(next.accesskit_node().is_disabled());
+    assert_eq!(
+        harness.state().intents,
+        vec![TableInspectorIntent::Page(2), TableInspectorIntent::Page(3)]
+    );
+}
+
+#[test]
+fn a_search_that_finds_nothing_offers_to_clear_it_and_returns_the_focus() {
+    let mut harness = bench_harness(Bench::default());
+    search(&harness).focus();
+    search(&harness).type_text("zz");
+    harness.run();
+    harness.get_by_label("No matching records");
+    harness.get_by_label("No records match “zz”.");
+    assert!(harness.query_by_role(Role::Grid).is_none());
+    harness.get_by_role_and_label(Role::Status, "0–0 of 0");
+    let clear = harness
+        .query_all_by_role_and_label(Role::Button, "Clear search")
+        .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("the empty state's clear action");
+    clear.click();
+    harness.run();
+    assert_eq!(harness.state().query, "");
+    assert!(search(&harness).is_focused());
+    assert_eq!(harness.state().intents.last(), Some(&TableInspectorIntent::ClearSearch));
+}
+
+#[test]
+fn choosing_a_page_size_reports_it() {
+    let mut harness = bench_harness(Bench::default());
+    harness.get_by_role(Role::ComboBox).focus();
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().intents, vec![TableInspectorIntent::PageSize(10)]);
+    harness.get_by_role_and_label(Role::Status, "1–10 of 12");
+}
+
+#[test]
+fn every_word_follows_its_translation() {
+    let empty = harness().with_size(egui::vec2(900.0, 700.0)).build_ui(|ui| {
+        let columns = [Column::new("Nom").sort_key("name")];
+        let paging = Pagination::new(1, 1, 0, 0, 0);
+        let _ = TableInspector::new("arbres", "Arbres", &columns, paging)
+            .inspector_title("Détails de l'arbre")
+            .selection_label("Aucun arbre choisi.")
+            .search_label("Chercher des arbres")
+            .clear_label("Effacer la recherche")
+            .empty_label("Aucun arbre à afficher.")
+            .no_results_title("Aucun arbre trouvé")
+            .no_results_label(|query| format!("Aucun arbre ne correspond à « {query} »."))
+            .count_label(|total| format!("{total} arbres"))
+            .density(armature_egui::organisms::Density::Compact)
+            .sort_label(|label| format!("Trier par {label}"))
+            .show(ui, "", &[] as &[usize], None, |_, _, _| None, |_| ());
+    });
+    empty.get_by_role_and_label(Role::Heading, "Détails de l'arbre");
+    empty.get_by_role_and_label(Role::Status, "Aucun arbre choisi.");
+    empty.get_by_role_and_label(Role::TextInput, "Chercher des arbres");
+    empty.get_by_role_and_label(Role::Status, "0 arbres");
+    empty.get_by_label("Aucun arbre à afficher.");
+    let searched = harness().with_size(egui::vec2(900.0, 700.0)).build_ui(|ui| {
+        let columns = [Column::new("Nom").sort_key("name")];
+        let paging = Pagination::new(1, 1, 1, 1, 1);
+        let _ = TableInspector::new("arbres", "Arbres", &columns, paging)
+            .clear_label("Effacer la recherche")
+            .no_results_title("Aucun arbre trouvé")
+            .no_results_label(|query| format!("Aucun arbre ne correspond à « {query} »."))
+            .sort_label(|label| format!("Trier par {label}"))
+            .show(ui, "zz", &[] as &[usize], None, |_, _, _| None, |_| ());
+        let _ = TableInspector::new("plus", "Plus", &columns, Pagination::new(1, 1, 1, 1, 1))
+            .sort_label(|label| format!("Trier par {label}"))
+            .show(ui, "", &[0_usize], None, |ui, _, _| cell_text(ui, "Aulne"), |_| ());
+    });
+    searched.get_by_label("Aucun arbre trouvé");
+    searched.get_by_label("Aucun arbre ne correspond à « zz ».");
+    assert_eq!(
+        searched
+            .query_all_by_role_and_label(Role::Button, "Effacer la recherche")
+            .count(),
+        2
+    );
+    searched.get_by_role_and_label(Role::Button, "Trier par Nom");
+}
+
+#[test]
+fn the_toolbar_clear_button_clears_the_search() {
+    let bench = Bench {
+        query: "al".into(),
+        ..Bench::default()
+    };
+    let mut harness = bench_harness(bench);
+    harness.get_by_role_and_label(Role::Button, "Clear search").click();
+    harness.run();
+    assert_eq!(harness.state().query, "");
+    assert!(search(&harness).is_focused());
+    assert_eq!(harness.state().intents, vec![TableInspectorIntent::ClearSearch]);
+}

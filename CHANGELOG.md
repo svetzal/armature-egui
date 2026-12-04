@@ -54,4 +54,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled `Ui` takes Armature's disabled treatment (canvas surface, muted
   words, dashed boundary) and is not a Tab stop.
 
+- The `DataTable` organism, matching Armature's `data_table`: columns that
+  can be numeric, sortable or the row label; sort headings with sort icons and
+  directions; selectable, striped rows in two densities; empty words or empty
+  content. A table that sorts or selects is a keyboard grid and one Tab stop,
+  with arrow, Home, End and Ctrl+Home/End movement through the header row and
+  body, selection following Up and Down, and single-control cells focusing
+  their control. A plain table's scroll region is a Tab stop that the arrow
+  keys scroll.
+
+- The `TableInspector` template, matching Armature's `table_inspector`: the
+  list inspector's panel, toolbar, no-results state and details region around
+  a selectable `DataTable` and `pagination`.
+
+- A page button that becomes disabled while it has the focus keeps it.
+
 - A gallery example and egui_kittest tests across the accessibility tree.

@@ -3,7 +3,11 @@
 use crate::atoms::{self, ButtonVariant};
 use crate::foundations;
 use crate::keys;
-use crate::molecules::{ListRow, announce, empty_state, expose_heading, group_digits};
+use crate::molecules::{
+    ListRow, Pagination, PaginationIntent, announce, empty_state, expose_heading, group_digits,
+    pagination,
+};
+use crate::organisms::{Column, DataTable, DataTableIntent, Density, SortDirection, SortLabel};
 use egui::{
     Align, AsIdSalt, Color32, FontId, IdSalt, Layout, Rect, RichText, Sense, Stroke, Ui, WidgetInfo,
 };
@@ -95,16 +99,29 @@ pub enum ListInspectorIntent<K> {
 /// ```
 #[must_use = "draw the template with `show`"]
 pub struct ListInspector<'a> {
-    id_salt: IdSalt,
+    workflow: Workflow<'a>,
     list_label: &'a str,
+    empty_label: &'a str,
+}
+
+/// The words and parts the inspector templates share: the panel, the
+/// toolbar's search and count, the no-results empty state and the details
+/// region. Armature's `inspector_workflow`.
+struct Workflow<'a> {
+    id_salt: IdSalt,
     inspector_title: &'a str,
     selection_label: &'a str,
     search_label: &'a str,
     clear_label: &'a str,
-    empty_label: &'a str,
     no_results_title: &'a str,
     no_results_label: Box<dyn Fn(&str) -> String + 'a>,
     count_label: Box<dyn Fn(usize) -> String + 'a>,
+}
+
+/// What the person asked the shared search to do.
+enum SearchIntent {
+    QueryChanged(String),
+    Clear,
 }
 
 /// Below this width the details stack beneath the list: Armature's `44rem`
@@ -117,41 +134,34 @@ impl<'a> ListInspector<'a> {
     /// defaults.
     pub fn new(id_salt: impl AsIdSalt, list_label: &'a str) -> Self {
         Self {
-            id_salt: IdSalt::new(id_salt),
+            workflow: Workflow::new(id_salt),
             list_label,
-            inspector_title: "Record details",
-            selection_label: "No record selected.",
-            search_label: "Search records",
-            clear_label: "Clear search",
             empty_label: "No records to display.",
-            no_results_title: "No matching records",
-            no_results_label: Box::new(|query| format!("No records match “{query}”.")),
-            count_label: Box::new(|total| format!("{} results", group_digits(total))),
         }
     }
 
     /// The heading that names the details region. Default "Record details".
     pub fn inspector_title(mut self, title: &'a str) -> Self {
-        self.inspector_title = title;
+        self.workflow.inspector_title = title;
         self
     }
 
     /// The selection status assistive technology announces when it changes,
     /// such as "Birch selected.". Default "No record selected.".
     pub fn selection_label(mut self, label: &'a str) -> Self {
-        self.selection_label = label;
+        self.workflow.selection_label = label;
         self
     }
 
     /// The search's accessible name. Default "Search records".
     pub fn search_label(mut self, label: &'a str) -> Self {
-        self.search_label = label;
+        self.workflow.search_label = label;
         self
     }
 
     /// The name of both actions that clear the search. Default "Clear search".
     pub fn clear_label(mut self, label: &'a str) -> Self {
-        self.clear_label = label;
+        self.workflow.clear_label = label;
         self
     }
 
@@ -165,7 +175,7 @@ impl<'a> ListInspector<'a> {
     /// The title of the empty state shown when a search finds nothing.
     /// Default "No matching records".
     pub fn no_results_title(mut self, title: &'a str) -> Self {
-        self.no_results_title = title;
+        self.workflow.no_results_title = title;
         self
     }
 
@@ -173,14 +183,14 @@ impl<'a> ListInspector<'a> {
     /// the query, so a translation controls the word order. Default
     /// "No records match “query”.".
     pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
-        self.no_results_label = Box::new(label);
+        self.workflow.no_results_label = Box::new(label);
         self
     }
 
     /// The result count, as a function of the number of items. Default
     /// "1,234 results", with digits grouped in threes.
     pub fn count_label(mut self, label: impl Fn(usize) -> String + 'a) -> Self {
-        self.count_label = Box::new(label);
+        self.workflow.count_label = Box::new(label);
         self
     }
 
@@ -194,48 +204,7 @@ impl<'a> ListInspector<'a> {
         selected: Option<&K>,
         details: impl FnOnce(&mut Ui),
     ) -> Option<ListInspectorIntent<K>> {
-        let p = foundations::palette(ui);
-        ui.push_id(self.id_salt, |ui| {
-            let status = ui.make_persistent_id("selection-status");
-            ui.ctx().accesskit_node_builder(status, |node| {
-                announce(node, self.selection_label);
-            });
-            egui::Frame::new()
-                .fill(p.paper)
-                .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
-                .corner_radius(foundations::RADIUS_PANEL)
-                .show(ui, |ui| {
-                    let width = ui.available_width();
-                    if width >= STACK_BELOW {
-                        ui.horizontal_top(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            let list = ui.allocate_ui_with_layout(
-                                egui::vec2(
-                                    width - foundations::INSPECTOR_WIDTH,
-                                    ui.available_height(),
-                                ),
-                                Layout::top_down(Align::Min),
-                                |ui| self.list(ui, query, items, selected),
-                            );
-                            let height = list.response.rect.height();
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(foundations::INSPECTOR_WIDTH, height),
-                                Layout::top_down(Align::Min),
-                                |ui| self.inspector(ui, details, height, true),
-                            );
-                            list.inner
-                        })
-                        .inner
-                    } else {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        let intent = self.list(ui, query, items, selected);
-                        self.inspector(ui, details, 0.0, false);
-                        intent
-                    }
-                })
-                .inner
-        })
-        .inner
+        self.workflow.panel(ui, |ui| self.list(ui, query, items, selected), details)
     }
 
     fn list<K: Clone + PartialEq + AsIdSalt>(
@@ -245,35 +214,13 @@ impl<'a> ListInspector<'a> {
         items: &[ListItem<'_, K>],
         selected: Option<&K>,
     ) -> Option<ListInspectorIntent<K>> {
-        let p = foundations::palette(ui);
         ui.spacing_mut().item_spacing.y = 0.0;
         let width = ui.available_width();
-        let mut intent = None;
-        let toolbar = egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(
-                foundations::margin(foundations::SPACE_4),
-                foundations::margin(foundations::SPACE_2),
-            ))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
-                    let search = self.search(ui, query, &mut intent);
-                    let count = (self.count_label)(items.len());
-                    let shown = ui
-                        .label(RichText::new(&count).size(foundations::TEXT_SMALL).color(p.muted));
-                    ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
-                    search
-                })
-                .inner
-            });
-        let search = toolbar.inner;
-        let edge = toolbar.response.rect;
-        ui.painter().line_segment(
-            [edge.left_bottom(), edge.right_bottom()],
-            Stroke::new(foundations::BORDER_WIDTH, p.line),
-        );
-        ui.add_space(foundations::BORDER_WIDTH);
+        let (search, searched) = self.workflow.toolbar(ui, query, items.len());
+        let mut intent = searched.map(|searched| match searched {
+            SearchIntent::QueryChanged(text) => ListInspectorIntent::QueryChanged(text),
+            SearchIntent::Clear => ListInspectorIntent::ClearSearch,
+        });
         let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
         egui::Frame::new().inner_margin(foundations::margin(inset)).show(ui, |ui| {
             ui.set_width(width - inset * 2.0);
@@ -286,12 +233,7 @@ impl<'a> ListInspector<'a> {
                 ));
                 ui.add_space(foundations::SPACE_3);
             } else if items.is_empty() {
-                let explanation = (self.no_results_label)(query);
-                let cleared = empty_state(ui, self.no_results_title, &explanation, |ui| {
-                    atoms::button(ui, self.clear_label, ButtonVariant::Secondary).clicked()
-                });
-                if cleared {
-                    ui.memory_mut(|memory| memory.request_focus(search));
+                if self.workflow.no_results(ui, query, search) {
                     intent = Some(ListInspectorIntent::ClearSearch);
                 }
             } else {
@@ -312,15 +254,359 @@ impl<'a> ListInspector<'a> {
         });
         intent
     }
+}
+
+/// What the person asked a [`TableInspector`] to do. The application applies
+/// it to the state it owns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TableInspectorIntent<K> {
+    /// The search text is now this. Filter the records again.
+    QueryChanged(String),
+    /// Clear the search text. The search field has the focus again.
+    ClearSearch,
+    /// Sort by the column with this sort key.
+    Sort(String),
+    /// Select the record with this key.
+    Selected(K),
+    /// Show this page.
+    Page(usize),
+    /// Show this many records on each page.
+    PageSize(usize),
+}
+
+/// A searchable, sortable, paged table of records beside the details of the
+/// selected one: Armature's `table_inspector`.
+///
+/// It is built from the same parts as [`ListInspector`]: the paper panel,
+/// the toolbar with its search and count, the no-results empty state and the
+/// details region. Between the toolbar and the details it draws a selectable
+/// [`DataTable`] and, below it, [`pagination`]. The count is the total
+/// across every page. The table is a grid and one Tab stop, with the keys
+/// [`DataTable`] describes; the page controls are Tab stops of their own,
+/// after the grid.
+///
+/// The application owns the records, the query, the filtering, the sort, the
+/// page and the selection, and passes the page's rows in each frame.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::Pagination;
+/// use armature_egui::organisms::{Column, cell_text};
+/// use armature_egui::templates::{TableInspector, TableInspectorIntent};
+///
+/// let columns = [Column::new("Name").row_label().sort_key("name")];
+/// let names = ["Alder", "Birch"];
+/// let keys = [0_usize, 1];
+/// let paging = Pagination::new(1, 1, 1, 2, 2);
+/// let intent = TableInspector::new("trees", "Trees", &columns, paging).show(
+///     ui,
+///     "",
+///     &keys,
+///     None,
+///     |ui, key, _| cell_text(ui, names[*key]),
+///     |ui| {
+///         ui.label("Select a tree to see its details.");
+///     },
+/// );
+/// if let Some(TableInspectorIntent::Selected(key)) = intent {
+///     println!("{} selected", names[key]);
+/// }
+/// # });
+/// ```
+#[must_use = "draw the template with `show`"]
+pub struct TableInspector<'a> {
+    workflow: Workflow<'a>,
+    caption: &'a str,
+    columns: &'a [Column<'a>],
+    pagination: Pagination<'a>,
+    density: Density,
+    sort: Option<(&'a str, SortDirection)>,
+    sort_label: Option<SortLabel<'a>>,
+    empty_label: &'a str,
+}
+
+impl<'a> TableInspector<'a> {
+    /// A table inspector whose table is named `caption`, with these columns
+    /// and page state. The other words are Armature's defaults.
+    pub fn new(
+        id_salt: impl AsIdSalt,
+        caption: &'a str,
+        columns: &'a [Column<'a>],
+        pagination: Pagination<'a>,
+    ) -> Self {
+        Self {
+            workflow: Workflow::new(id_salt),
+            caption,
+            columns,
+            pagination,
+            density: Density::Default,
+            sort: None,
+            sort_label: None,
+            empty_label: "No records to display.",
+        }
+    }
+
+    /// The heading that names the details region. Default "Record details".
+    pub fn inspector_title(mut self, title: &'a str) -> Self {
+        self.workflow.inspector_title = title;
+        self
+    }
+
+    /// The selection status assistive technology announces when it changes.
+    /// Default "No record selected.".
+    pub fn selection_label(mut self, label: &'a str) -> Self {
+        self.workflow.selection_label = label;
+        self
+    }
+
+    /// The search's accessible name. Default "Search records".
+    pub fn search_label(mut self, label: &'a str) -> Self {
+        self.workflow.search_label = label;
+        self
+    }
+
+    /// The name of both actions that clear the search. Default "Clear search".
+    pub fn clear_label(mut self, label: &'a str) -> Self {
+        self.workflow.clear_label = label;
+        self
+    }
+
+    /// The table's words when there are no records and no query. Default
+    /// "No records to display.".
+    pub fn empty_label(mut self, label: &'a str) -> Self {
+        self.empty_label = label;
+        self
+    }
+
+    /// The title of the empty state shown when a search finds nothing.
+    /// Default "No matching records".
+    pub fn no_results_title(mut self, title: &'a str) -> Self {
+        self.workflow.no_results_title = title;
+        self
+    }
+
+    /// The explanation shown when a search finds nothing, as a function of
+    /// the query. Default "No records match “query”.".
+    pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
+        self.workflow.no_results_label = Box::new(label);
+        self
+    }
+
+    /// The result count, as a function of the total. Default "1,234
+    /// results".
+    pub fn count_label(mut self, label: impl Fn(usize) -> String + 'a) -> Self {
+        self.workflow.count_label = Box::new(label);
+        self
+    }
+
+    /// The room the table's cells take. Default [`Density::Default`].
+    pub fn density(mut self, density: Density) -> Self {
+        self.density = density;
+        self
+    }
+
+    /// The rows are sorted by the column with this sort key, in this order.
+    pub fn sort(mut self, key: &'a str, direction: SortDirection) -> Self {
+        self.sort = Some((key, direction));
+        self
+    }
+
+    /// A sort button's name, as a function of the column label. Default
+    /// "Sort by Name".
+    pub fn sort_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
+        self.sort_label = Some(Box::new(label));
+        self
+    }
+
+    /// Draw the inspector for `query` and this page's `rows`, with the
+    /// `selected` row. `cell` draws a cell's content, as for
+    /// [`DataTable::show`]; `details` draws the details region's content.
+    pub fn show<K: Clone + PartialEq + AsIdSalt>(
+        self,
+        ui: &mut Ui,
+        query: &str,
+        rows: &[K],
+        selected: Option<&K>,
+        cell: impl FnMut(&mut Ui, &K, usize) -> Option<egui::Response>,
+        details: impl FnOnce(&mut Ui),
+    ) -> Option<TableInspectorIntent<K>> {
+        let Self {
+            workflow,
+            caption,
+            columns,
+            pagination: paging,
+            density,
+            sort,
+            sort_label,
+            empty_label,
+        } = self;
+        workflow.panel(
+            ui,
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let (search, searched) = workflow.toolbar(ui, query, paging.total());
+                let mut intent = searched.map(|searched| match searched {
+                    SearchIntent::QueryChanged(text) => TableInspectorIntent::QueryChanged(text),
+                    SearchIntent::Clear => TableInspectorIntent::ClearSearch,
+                });
+                let cleared = std::cell::Cell::new(false);
+                let mut table = DataTable::new("table", caption, columns)
+                    .density(density)
+                    .selectable()
+                    .empty_label(empty_label);
+                if let Some((key, direction)) = sort {
+                    table = table.sort(key, direction);
+                }
+                if let Some(label) = sort_label {
+                    table = table.sort_label(label);
+                }
+                if !query.is_empty() {
+                    table = table.empty(|ui| cleared.set(workflow.no_results(ui, query, search)));
+                }
+                match table.show(ui, rows, selected, cell) {
+                    Some(DataTableIntent::Sort(key)) => {
+                        intent = Some(TableInspectorIntent::Sort(key));
+                    }
+                    Some(DataTableIntent::Selected(key)) => {
+                        intent = Some(TableInspectorIntent::Selected(key));
+                    }
+                    None => {}
+                }
+                if cleared.get() {
+                    intent = Some(TableInspectorIntent::ClearSearch);
+                }
+                match pagination(ui, &paging) {
+                    Some(PaginationIntent::Page(page)) => {
+                        intent = Some(TableInspectorIntent::Page(page));
+                    }
+                    Some(PaginationIntent::PageSize(size)) => {
+                        intent = Some(TableInspectorIntent::PageSize(size));
+                    }
+                    None => {}
+                }
+                intent
+            },
+            details,
+        )
+    }
+}
+
+impl Workflow<'_> {
+    fn new(id_salt: impl AsIdSalt) -> Self {
+        Self {
+            id_salt: IdSalt::new(id_salt),
+            inspector_title: "Record details",
+            selection_label: "No record selected.",
+            search_label: "Search records",
+            clear_label: "Clear search",
+            no_results_title: "No matching records",
+            no_results_label: Box::new(|query| format!("No records match “{query}”.")),
+            count_label: Box::new(|total| format!("{} results", group_digits(total))),
+        }
+    }
+
+    /// The paper panel: `primary` beside the details region when the panel
+    /// is at least 704 points wide, above it when it is not, with the
+    /// selection status for assistive technology.
+    fn panel<R>(
+        &self,
+        ui: &mut Ui,
+        primary: impl FnOnce(&mut Ui) -> R,
+        details: impl FnOnce(&mut Ui),
+    ) -> R {
+        let p = foundations::palette(ui);
+        ui.push_id(self.id_salt, |ui| {
+            let status = ui.make_persistent_id("selection-status");
+            ui.ctx().accesskit_node_builder(status, |node| {
+                announce(node, self.selection_label);
+            });
+            egui::Frame::new()
+                .fill(p.paper)
+                .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
+                .corner_radius(foundations::RADIUS_PANEL)
+                .show(ui, |ui| {
+                    let width = ui.available_width();
+                    if width >= STACK_BELOW {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            let main = ui.allocate_ui_with_layout(
+                                egui::vec2(
+                                    width - foundations::INSPECTOR_WIDTH,
+                                    ui.available_height(),
+                                ),
+                                Layout::top_down(Align::Min),
+                                primary,
+                            );
+                            let height = main.response.rect.height();
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(foundations::INSPECTOR_WIDTH, height),
+                                Layout::top_down(Align::Min),
+                                |ui| self.inspector(ui, details, height, true),
+                            );
+                            main.inner
+                        })
+                        .inner
+                    } else {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        let inner = primary(ui);
+                        self.inspector(ui, details, 0.0, false);
+                        inner
+                    }
+                })
+                .inner
+        })
+        .inner
+    }
+
+    /// The toolbar: the search and the result count, divided from what is
+    /// below. Returns the search's id and what the person asked of it.
+    fn toolbar(&self, ui: &mut Ui, query: &str, count: usize) -> (egui::Id, Option<SearchIntent>) {
+        let p = foundations::palette(ui);
+        let mut intent = None;
+        let toolbar = egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(
+                foundations::margin(foundations::SPACE_4),
+                foundations::margin(foundations::SPACE_2),
+            ))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
+                    let search = self.search(ui, query, &mut intent);
+                    let count = (self.count_label)(count);
+                    let shown = ui
+                        .label(RichText::new(&count).size(foundations::TEXT_SMALL).color(p.muted));
+                    ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
+                    search
+                })
+                .inner
+            });
+        let edge = toolbar.response.rect;
+        ui.painter().line_segment(
+            [edge.left_bottom(), edge.right_bottom()],
+            Stroke::new(foundations::BORDER_WIDTH, p.line),
+        );
+        ui.add_space(foundations::BORDER_WIDTH);
+        (toolbar.inner, intent)
+    }
+
+    /// The empty state shown when a search for `query` finds nothing. Its
+    /// clear action returns the focus to the search; returns whether it was
+    /// pressed.
+    fn no_results(&self, ui: &mut Ui, query: &str, search: egui::Id) -> bool {
+        let explanation = (self.no_results_label)(query);
+        let cleared = empty_state(ui, self.no_results_title, &explanation, |ui| {
+            atoms::button(ui, self.clear_label, ButtonVariant::Secondary).clicked()
+        });
+        if cleared {
+            ui.memory_mut(|memory| memory.request_focus(search));
+        }
+        cleared
+    }
 
     /// The toolbar's search: an input with a leading search icon and, while
     /// the query is not empty, a trailing clear button. Returns the input's id.
-    fn search<K>(
-        &self,
-        ui: &mut Ui,
-        query: &str,
-        intent: &mut Option<ListInspectorIntent<K>>,
-    ) -> egui::Id {
+    fn search(&self, ui: &mut Ui, query: &str, intent: &mut Option<SearchIntent>) -> egui::Id {
         let p = foundations::palette(ui);
         let id = ui.make_persistent_id("search");
         let size = egui::vec2(
@@ -350,7 +636,7 @@ impl<'a> ListInspector<'a> {
         ui.ctx()
             .accesskit_node_builder(input.id, |node| node.set_label(self.search_label));
         if input.changed() {
-            *intent = Some(ListInspectorIntent::QueryChanged(text));
+            *intent = Some(SearchIntent::QueryChanged(text));
         }
         let rect = input.rect;
         let icon = egui::Vec2::splat(foundations::TEXT_LARGE);
@@ -388,7 +674,7 @@ impl<'a> ListInspector<'a> {
             atoms::focus_ring(ui, &clear, p);
             if clear.clicked() {
                 ui.memory_mut(|memory| memory.request_focus(id));
-                *intent = Some(ListInspectorIntent::ClearSearch);
+                *intent = Some(SearchIntent::Clear);
             }
         }
         id

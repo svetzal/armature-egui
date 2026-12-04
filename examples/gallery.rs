@@ -4,13 +4,18 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::foundations::{self, Theme};
+use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels, Tone, page_heading};
-use armature_egui::templates::{ListInspector, ListInspectorIntent, ListItem};
+use armature_egui::organisms::{Column, Density, SortDirection, cell_detail, cell_text};
+use armature_egui::templates::{
+    ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
+};
 use egui::ThemePreference;
 
 struct Record {
     id: u32,
     name: &'static str,
+    height: u32,
     group: &'static str,
     note: &'static str,
 }
@@ -19,59 +24,96 @@ const RECORDS: [Record; 8] = [
     Record {
         id: 1,
         name: "Alder",
+        height: 20,
         group: "Deciduous",
         note: "Grows on wet ground.",
     },
     Record {
         id: 2,
         name: "Birch",
+        height: 25,
         group: "Deciduous",
         note: "A pioneer on open land.",
     },
     Record {
         id: 3,
         name: "Cedar",
+        height: 45,
         group: "Evergreen",
         note: "Scented, rot-resistant wood.",
     },
     Record {
         id: 4,
         name: "Douglas fir",
+        height: 85,
         group: "Evergreen",
         note: "Tall, with soft needles.",
     },
     Record {
         id: 5,
         name: "Elm",
+        height: 30,
         group: "Deciduous",
         note: "Wide, vase-shaped crown.",
     },
     Record {
         id: 6,
         name: "Hemlock",
+        height: 50,
         group: "Evergreen",
         note: "Grows well in shade.",
     },
     Record {
         id: 7,
         name: "Maple",
+        height: 35,
         group: "Deciduous",
         note: "Bright colour in autumn.",
     },
     Record {
         id: 8,
         name: "Spruce",
+        height: 60,
         group: "Evergreen",
         note: "Sharp, square needles.",
     },
 ];
 
-#[derive(Default)]
 struct Gallery {
     theme: ThemePreference,
     name: String,
     query: String,
     selected: Option<u32>,
+    table: TableState,
+}
+
+/// The table inspector's state, owned by the application.
+struct TableState {
+    query: String,
+    selected: Option<u32>,
+    sort: &'static str,
+    direction: SortDirection,
+    page: usize,
+    page_size: usize,
+}
+
+impl Default for Gallery {
+    fn default() -> Self {
+        Self {
+            theme: ThemePreference::default(),
+            name: String::new(),
+            query: String::new(),
+            selected: None,
+            table: TableState {
+                query: String::new(),
+                selected: None,
+                sort: "name",
+                direction: SortDirection::Ascending,
+                page: 1,
+                page_size: 5,
+            },
+        }
+    }
 }
 
 impl Gallery {
@@ -156,12 +198,119 @@ impl Gallery {
     }
 }
 
+impl Gallery {
+    fn table(&mut self, ui: &mut egui::Ui) {
+        let state = &mut self.table;
+        let needle = state.query.to_lowercase();
+        let mut found: Vec<&Record> = RECORDS
+            .iter()
+            .filter(|record| {
+                record.name.to_lowercase().contains(&needle)
+                    || record.group.to_lowercase().contains(&needle)
+            })
+            .collect();
+        found.sort_by_key(|record| match state.sort {
+            "id" => (record.id, ""),
+            "height" => (record.height, ""),
+            _ => (0, record.name),
+        });
+        if state.direction == SortDirection::Descending {
+            found.reverse();
+        }
+        let total = found.len();
+        let pages = total.div_ceil(state.page_size).max(1);
+        state.page = state.page.min(pages);
+        let first = (state.page - 1) * state.page_size;
+        let keys: Vec<u32> =
+            found.iter().skip(first).take(state.page_size).map(|record| record.id).collect();
+        let last = first + keys.len();
+        let shown_first = if total == 0 { 0 } else { first + 1 };
+        let paging = Pagination::new(state.page, pages, shown_first, last, total)
+            .page_sizes(&[5, 10, 25], state.page_size);
+        let columns = [
+            Column::new("Identifier").sort_key("id"),
+            Column::new("Name").row_label().sort_key("name"),
+            Column::new("Height").numeric().sort_key("height"),
+        ];
+        let selected = RECORDS.iter().find(|record| Some(record.id) == state.selected);
+        let status = selected.map(|record| format!("{} selected.", record.name));
+        let mut inspector =
+            TableInspector::new("table-records", "Trees by height", &columns, paging)
+                .density(Density::Compact)
+                .sort(state.sort, state.direction)
+                .inspector_title("Tree details")
+                .search_label("Search trees")
+                .count_label(|total| format!("{total} trees"));
+        if let Some(status) = &status {
+            inspector = inspector.selection_label(status);
+        }
+        let intent = inspector.show(
+            ui,
+            &state.query,
+            &keys,
+            state.selected.as_ref(),
+            |ui, key, column| {
+                let record = RECORDS.iter().find(|record| record.id == *key)?;
+                match column {
+                    0 => cell_text(ui, &format!("T-{:03}", record.id)),
+                    1 => {
+                        cell_text(ui, record.name);
+                        cell_detail(ui, record.group)
+                    }
+                    _ => cell_text(ui, &format!("{} m", record.height)),
+                }
+            },
+            |ui| match selected {
+                Some(record) => {
+                    ui.label(record.name);
+                    ui.label(record.note);
+                }
+                None => {
+                    ui.label("Select a tree to see its details.");
+                }
+            },
+        );
+        match intent {
+            Some(TableInspectorIntent::QueryChanged(query)) => {
+                state.query = query;
+                state.page = 1;
+            }
+            Some(TableInspectorIntent::ClearSearch) => state.query.clear(),
+            Some(TableInspectorIntent::Selected(id)) => state.selected = Some(id),
+            Some(TableInspectorIntent::Sort(key)) => {
+                let key = match key.as_str() {
+                    "id" => "id",
+                    "height" => "height",
+                    _ => "name",
+                };
+                state.direction =
+                    if state.sort == key && state.direction == SortDirection::Ascending {
+                        SortDirection::Descending
+                    } else {
+                        SortDirection::Ascending
+                    };
+                state.sort = key;
+            }
+            Some(TableInspectorIntent::Page(page)) => state.page = page,
+            Some(TableInspectorIntent::PageSize(size)) => {
+                state.page_size = size;
+                state.page = 1;
+            }
+            None => {}
+        }
+    }
+}
+
 impl eframe::App for Gallery {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
-            self.controls(ui);
-            ui.separator();
-            self.records(ui);
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                self.controls(ui);
+                ui.separator();
+                self.records(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.table(ui);
+            });
         });
     }
 }
