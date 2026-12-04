@@ -87,6 +87,7 @@ egui counterpart.
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. |
 | Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
+| Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
@@ -99,6 +100,7 @@ egui counterpart.
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words; a toggle when `pressed`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
+| Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
 | Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
@@ -387,6 +389,7 @@ and moves the focus inside itself with the keys below.
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
 | `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
 | `molecules::pagination` | Select-only combobox and buttons | The select, Previous and Next, in reading order | The select: closed, Down, Up, Enter or Space opens it at the chosen size, Home or End at the first or last. Open, Up and Down move without wrapping, Home and End go to the ends, Enter or Space chooses, Escape closes, Tab chooses and moves on. Focus stays on the select. |
+| `organisms::ActionMenu` | Menu button | One: the trigger. Open, the focus is in the menu | On the trigger, Enter, Space or Down open the menu on the first item, Up on the last. In the menu, Down and Up move and wrap, Home and End go to the first and last item, and a character moves to the next item starting with it. Enter or Space activates the item, closes the menu and focuses the trigger; a disabled item does nothing. Escape closes and focuses the trigger; Tab and Shift+Tab close and move on from the trigger. |
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
 | `templates::TableInspector` | Search field, grid, pagination | The search, its clear button, the grid as one stop, the page-size select, Previous, Next | As for each part. A page button that becomes disabled while focused (Next onto the last page) keeps the focus, reported as disabled; once left, it is no Tab stop. |

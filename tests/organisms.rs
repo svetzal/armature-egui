@@ -2,9 +2,11 @@
 
 mod support;
 
-use armature_egui::atoms::{self, ButtonVariant};
-use armature_egui::organisms::panel;
-use egui::Role;
+use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
+use armature_egui::organisms::{ActionMenu, panel};
+use egui::accesskit::HasPopup;
+use egui::{Key, Modifiers, Role};
+use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use support::harness;
 
@@ -67,4 +69,273 @@ fn panels_side_by_side_settle_with_their_own_heading_rows() {
         (second.top() - plain.bottom() - 16.0).abs() < 0.5,
         "each row keeps its own height"
     );
+}
+
+/// What the menu harness records: the items activated, in order.
+type Activated = Vec<usize>;
+
+/// A button before and after a menu of Rename, Archive (disabled), Restore,
+/// and, in a group named "Danger", Remove… in the error tone.
+fn menu_harness() -> Harness<'static, Activated> {
+    harness().build_ui_state(
+        |ui, activated: &mut Activated| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            let chosen = ActionMenu::new("row", "Actions for Example 001")
+                .item(MenuItem::new("Rename"))
+                .item(MenuItem::new("Archive").disabled(true))
+                .item(MenuItem::new("Restore"))
+                .group("Danger")
+                .item(MenuItem::new("Remove…").tone(Tone::Error))
+                .show(ui)
+                .inner;
+            activated.extend(chosen);
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+        },
+        Vec::new(),
+    )
+}
+
+fn trigger<'h>(harness: &'h Harness<'_, Activated>) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(Role::Button, "Actions for Example 001")
+}
+
+fn focused_item(harness: &Harness<'_, Activated>) -> Option<String> {
+    harness
+        .query_all_by_role(Role::MenuItem)
+        .find(egui_kittest::Node::is_focused)
+        .and_then(|item| item.accesskit_node().label())
+}
+
+fn press(harness: &mut Harness<'_, Activated>, key: Key) {
+    harness.key_press(key);
+    harness.run();
+}
+
+fn open_with(harness: &mut Harness<'_, Activated>, key: Key) {
+    trigger(harness).focus();
+    harness.run();
+    press(harness, key);
+}
+
+#[test]
+fn closed_menu_trigger_is_a_button_with_a_menu_popup_collapsed() {
+    let harness = menu_harness();
+    let node = trigger(&harness);
+    assert_eq!(node.accesskit_node().has_popup(), Some(HasPopup::Menu));
+    assert_eq!(node.accesskit_node().data().is_expanded(), Some(false));
+    assert!(harness.query_by_role(Role::Menu).is_none());
+}
+
+#[test]
+fn enter_space_and_down_open_the_menu_on_the_first_item() {
+    for key in [Key::Enter, Key::Space, Key::ArrowDown] {
+        let mut harness = menu_harness();
+        open_with(&mut harness, key);
+        assert_eq!(trigger(&harness).accesskit_node().data().is_expanded(), Some(true), "{key:?}");
+        assert_eq!(focused_item(&harness).as_deref(), Some("Rename"), "{key:?}");
+        assert!(harness.state().is_empty(), "{key:?} opens without activating");
+    }
+}
+
+#[test]
+fn up_opens_the_menu_on_the_last_item() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::ArrowUp);
+    assert_eq!(focused_item(&harness).as_deref(), Some("Remove…"));
+}
+
+#[test]
+fn open_menu_is_named_by_its_trigger_with_items_and_a_named_group() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    harness.get_by_role_and_label(Role::Menu, "Actions for Example 001");
+    let items: Vec<_> = harness
+        .query_all_by_role(Role::MenuItem)
+        .map(|item| item.accesskit_node().label().unwrap_or_default())
+        .collect();
+    assert_eq!(items, ["Rename", "Archive", "Restore", "Remove…"]);
+    let danger = harness.get_by_role_and_label(Role::Group, "Danger");
+    danger.get_by_role_and_label(Role::MenuItem, "Remove…");
+    assert!(harness.get_by_label("Archive").accesskit_node().is_disabled());
+}
+
+#[test]
+fn down_and_up_move_through_every_item_and_wrap() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        press(&mut harness, Key::ArrowDown);
+        seen.push(focused_item(&harness).unwrap_or_default());
+    }
+    assert_eq!(
+        seen,
+        ["Archive", "Restore", "Remove…", "Rename"],
+        "disabled items are focusable"
+    );
+    press(&mut harness, Key::ArrowUp);
+    assert_eq!(focused_item(&harness).as_deref(), Some("Remove…"));
+}
+
+#[test]
+fn home_and_end_move_to_the_first_and_last_item() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    press(&mut harness, Key::End);
+    assert_eq!(focused_item(&harness).as_deref(), Some("Remove…"));
+    press(&mut harness, Key::Home);
+    assert_eq!(focused_item(&harness).as_deref(), Some("Rename"));
+}
+
+#[test]
+fn a_character_moves_to_the_next_item_starting_with_it() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    harness.event(egui::Event::Text("r".to_owned()));
+    harness.run();
+    assert_eq!(focused_item(&harness).as_deref(), Some("Restore"));
+    harness.event(egui::Event::Text("R".to_owned()));
+    harness.run();
+    assert_eq!(focused_item(&harness).as_deref(), Some("Remove…"));
+    harness.event(egui::Event::Text("r".to_owned()));
+    harness.run();
+    assert_eq!(focused_item(&harness).as_deref(), Some("Rename"), "the search wraps");
+    harness.event(egui::Event::Text("z".to_owned()));
+    harness.run();
+    assert_eq!(focused_item(&harness).as_deref(), Some("Rename"), "no match stays put");
+}
+
+#[test]
+fn enter_or_space_activates_the_item_closes_and_refocuses_the_trigger() {
+    for key in [Key::Enter, Key::Space] {
+        let mut harness = menu_harness();
+        open_with(&mut harness, Key::Enter);
+        press(&mut harness, Key::End);
+        press(&mut harness, key);
+        assert_eq!(harness.state(), &vec![3], "{key:?}");
+        assert!(harness.query_by_role(Role::Menu).is_none(), "{key:?}");
+        assert!(trigger(&harness).is_focused(), "{key:?}");
+        assert_eq!(trigger(&harness).accesskit_node().data().is_expanded(), Some(false));
+    }
+}
+
+#[test]
+fn a_disabled_item_does_nothing_and_leaves_the_menu_open() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    press(&mut harness, Key::ArrowDown);
+    press(&mut harness, Key::Enter);
+    assert_eq!(harness.state().as_slice(), []);
+    assert_eq!(focused_item(&harness).as_deref(), Some("Archive"));
+    harness.get_by_label("Archive").click();
+    harness.run();
+    assert_eq!(harness.state().as_slice(), []);
+    harness.get_by_role(Role::Menu);
+}
+
+#[test]
+fn escape_closes_the_menu_and_returns_focus_to_the_trigger() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    press(&mut harness, Key::ArrowDown);
+    press(&mut harness, Key::Escape);
+    assert!(harness.query_by_role(Role::Menu).is_none());
+    assert!(trigger(&harness).is_focused());
+    assert_eq!(harness.state().as_slice(), []);
+}
+
+#[test]
+fn tab_and_shift_tab_close_the_menu_and_move_on_from_the_trigger() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    press(&mut harness, Key::Tab);
+    assert!(harness.query_by_role(Role::Menu).is_none());
+    assert!(harness.get_by_label("After").is_focused());
+
+    open_with(&mut harness, Key::Enter);
+    press(&mut harness, Key::ArrowDown);
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(harness.query_by_role(Role::Menu).is_none());
+    assert!(harness.get_by_label("Before").is_focused());
+}
+
+#[test]
+fn a_click_opens_on_the_first_item_and_a_click_on_an_item_activates_it() {
+    let mut harness = menu_harness();
+    trigger(&harness).click();
+    harness.run();
+    assert_eq!(focused_item(&harness).as_deref(), Some("Rename"));
+    harness.get_by_label("Restore").click();
+    harness.run();
+    assert_eq!(harness.state(), &vec![2]);
+    assert!(harness.query_by_role(Role::Menu).is_none());
+    assert!(trigger(&harness).is_focused());
+}
+
+#[test]
+fn a_click_outside_closes_the_menu() {
+    let mut harness = menu_harness();
+    trigger(&harness).click();
+    harness.run();
+    // The menu opens below the trigger, over "After"; "Before" is above it.
+    harness.get_by_label("Before").click();
+    harness.run();
+    assert!(harness.query_by_role(Role::Menu).is_none());
+    assert_eq!(harness.state().as_slice(), []);
+}
+
+#[test]
+fn a_text_trigger_shows_its_words_and_names_the_menu_with_them() {
+    let mut harness = harness().build_ui(|ui| {
+        let _ = ActionMenu::with_text("bulk", "Bulk actions")
+            .item(MenuItem::new("Export"))
+            .show(ui);
+    });
+    let words = harness.get_by_role_and_label(Role::Button, "Bulk actions");
+    let icon = harness.get_by_role_and_label(Role::Button, "Bulk actions");
+    assert!(words.rect().width() > icon.rect().height(), "words and a chevron, not a square");
+    words.click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Menu, "Bulk actions");
+}
+
+#[test]
+fn an_icon_trigger_is_square() {
+    let harness = harness().build_ui(|ui| {
+        let _ = ActionMenu::new("row", "Actions").item(MenuItem::new("Export")).show(ui);
+    });
+    assert_eq!(trigger_size(&harness), egui::Vec2::splat(32.0));
+}
+
+fn trigger_size(harness: &Harness<'_, ()>) -> egui::Vec2 {
+    harness.get_by_role_and_label(Role::Button, "Actions").rect().size()
+}
+
+#[test]
+fn a_menu_without_room_below_opens_above_its_trigger_at_its_end_edge() {
+    let mut harness = harness().build_ui(|ui| {
+        ui.add_space(560.0);
+        ui.horizontal(|ui| {
+            ui.add_space(760.0);
+            let _ = ActionMenu::new("row", "Actions")
+                .item(MenuItem::new("Export everything as a spreadsheet"))
+                .show(ui);
+        });
+    });
+    harness.get_by_role_and_label(Role::Button, "Actions").click();
+    harness.run();
+    let trigger = harness.get_by_role_and_label(Role::Button, "Actions").rect();
+    let menu = harness.get_by_role(Role::MenuItem).rect();
+    assert!(menu.bottom() <= trigger.top(), "{menu:?} above {trigger:?}");
+    assert!(menu.right() <= trigger.right() + 1.0, "{menu:?} ends at {trigger:?}");
+}
+
+#[test]
+fn focus_moving_elsewhere_closes_the_menu() {
+    let mut harness = menu_harness();
+    open_with(&mut harness, Key::Enter);
+    harness.get_by_label("Before").focus();
+    harness.run();
+    assert!(harness.query_by_role(Role::Menu).is_none());
 }

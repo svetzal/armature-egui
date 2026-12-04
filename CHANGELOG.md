@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `MenuItem` atom and the `ActionMenu` organism, Armature's
+  `menu_item` and `action_menu`: the WAI-ARIA Menu Button pattern. The
+  trigger is an ellipsis icon button named by its label, or a secondary
+  button with words and a chevron. The menu opens below the trigger, or
+  above it and at its end edge when there is no room, in optional named
+  groups divided by separators. Items take the error tone; a disabled item
+  stays focusable and does nothing. `show` returns the index of the item
+  activated, after the focus is back on the trigger.
+
 - The `IconButton` molecule, Armature's `icon_button`: a square icon-only
   button named in words, shown as its hover text, in either variant.
   `.pressed(bool)` makes it a toggle that reports its pressed state and shows
