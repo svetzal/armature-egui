@@ -25,7 +25,7 @@ They set the build order of the missing components.
 | `eyebrow` | `atoms::eyebrow` | Built | |
 | `button` | `atoms::button` | Built | |
 | `link` | `atoms::link` | Built | |
-| `icon` | | Missing | Used 60 times. |
+| `icon` | `atoms::icon`, `icons::Icon` | Built, gaps | Base set only: no consumer inline SVG. `button` cannot hold an icon. |
 | `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date, email or checkbox types. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
@@ -90,8 +90,8 @@ They set the build order of the missing components.
 | State | Count |
 | --- | --- |
 | Built | 11 |
-| Built, gaps | 13 |
-| Missing | 13 |
+| Built, gaps | 14 |
+| Missing | 12 |
 | Web only | 0 |
 
 `status` and `badge` are one egui component, counted in both rows.

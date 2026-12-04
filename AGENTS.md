@@ -62,7 +62,8 @@ counts in the commit that adds or changes a component.
 | Module | Armature level | Holds |
 | --- | --- | --- |
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
-| `atoms` | atoms | `button`, `eyebrow`, `label`, `Input`, `Select`, `link`, `badge`, `Tone` |
+| `atoms` | atoms | `button`, `eyebrow`, `label`, `Input`, `Select`, `link`, `icon`, `badge`, `Tone` |
+| `icons` | (icon set) | `Icon`, the Lucide glyph data and its SVG outline reader |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination`, `facts`, `record_header` |
 | `keys` | (private) | The key presses composite widgets read |
 | `organisms` | organisms | `panel`, `DataTable`, `Column`, `cell_text`, `cell_detail` |

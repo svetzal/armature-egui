@@ -2,6 +2,7 @@
 
 use crate::atoms;
 use crate::foundations::{self, Palette};
+use crate::icons::{self, Icon};
 use crate::keys;
 use egui::{
     Align, AsIdSalt, Color32, FontId, Id, IdSalt, Key, Layout, Modifiers, Rect, Response, RichText,
@@ -704,7 +705,12 @@ impl<'a> DataTable<'a> {
         } else {
             colour
         };
-        sort_icon(ui, icon_rect, sorted, icon_colour);
+        let glyph = match sorted {
+            Some(SortDirection::Ascending) => Icon::ArrowUp,
+            Some(SortDirection::Descending) => Icon::ArrowDown,
+            None => Icon::ArrowUpDown,
+        };
+        icons::paint(ui.painter(), icon_rect, glyph, icon_colour);
         atoms::focus_ring(ui, &response, p);
         let mut drawn = Drawn::sized(button_size);
         if response.clicked() {
@@ -879,31 +885,6 @@ fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
             Stroke::new(foundations::FOCUS_WIDTH, p.focus),
             egui::StrokeKind::Inside,
         );
-    }
-}
-
-/// An arrow up, down, or both, drawn as vectors: Armature's sort icons.
-fn sort_icon(ui: &Ui, rect: Rect, sorted: Option<SortDirection>, colour: Color32) {
-    let stroke = Stroke::new(1.5, colour);
-    let point = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
-    let painter = ui.painter();
-    let up = |x: f32| {
-        painter.line_segment([point(x, 0.15), point(x, 0.85)], stroke);
-        painter.line_segment([point(x - 0.25, 0.4), point(x, 0.15)], stroke);
-        painter.line_segment([point(x + 0.25, 0.4), point(x, 0.15)], stroke);
-    };
-    let down = |x: f32| {
-        painter.line_segment([point(x, 0.15), point(x, 0.85)], stroke);
-        painter.line_segment([point(x - 0.25, 0.6), point(x, 0.85)], stroke);
-        painter.line_segment([point(x + 0.25, 0.6), point(x, 0.85)], stroke);
-    };
-    match sorted {
-        Some(SortDirection::Ascending) => up(0.5),
-        Some(SortDirection::Descending) => down(0.5),
-        None => {
-            up(0.3);
-            down(0.7);
-        }
     }
 }
 

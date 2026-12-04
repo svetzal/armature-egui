@@ -1,6 +1,7 @@
 //! Single controls and text treatments that compose nothing else.
 
 use crate::foundations::{self, Palette};
+use crate::icons::{self, Icon};
 use crate::keys;
 use egui::{
     AsIdSalt, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Stroke, Ui,
@@ -716,6 +717,19 @@ pub fn link(ui: &mut Ui, label: &str) -> Response {
     ui.painter().galley(at, galley, p.accent);
     focus_ring(ui, &response, p);
     response
+}
+
+/// A decorative glyph, `--armature-text-large` square, in the [`Ui`]'s text
+/// colour: Armature's `icon` atom. The glyphs are
+/// [`Icon`]s.
+///
+/// It is hidden from assistive technology. Put the accessible name on the
+/// control around it, as [`crate::atoms::button`] words or an icon button's
+/// label. Returns the square it was drawn in.
+pub fn icon(ui: &mut Ui, icon: Icon) -> Rect {
+    let (_, rect) = ui.allocate_space(egui::Vec2::splat(foundations::TEXT_LARGE));
+    icons::paint(ui.painter(), rect, icon, ui.visuals().text_color());
+    rect
 }
 
 /// A contextual label above a heading: small, spaced, upper-case muted text.

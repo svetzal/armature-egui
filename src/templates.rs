@@ -9,7 +9,7 @@ use crate::molecules::{
 };
 use crate::organisms::{Column, DataTable, DataTableIntent, Density, SortDirection, SortLabel};
 use egui::{
-    Align, AsIdSalt, Color32, FontId, IdSalt, Layout, Rect, RichText, Sense, Stroke, Ui, WidgetInfo,
+    Align, AsIdSalt, FontId, IdSalt, Layout, Rect, RichText, Sense, Stroke, Ui, WidgetInfo,
 };
 
 /// One record a [`ListInspector`] lists. The application builds these from
@@ -640,12 +640,13 @@ impl Workflow<'_> {
         }
         let rect = input.rect;
         let icon = egui::Vec2::splat(foundations::TEXT_LARGE);
-        search_icon(
-            ui,
+        crate::icons::paint(
+            ui.painter(),
             Rect::from_min_size(
                 egui::pos2(rect.left() + foundations::SPACE_DETAIL, rect.center().y - icon.y / 2.0),
                 icon,
             ),
+            crate::icons::Icon::Search,
             p.muted,
         );
         atoms::focus_ring(ui, &input, p);
@@ -670,7 +671,12 @@ impl Workflow<'_> {
                     egui::StrokeKind::Inside,
                 );
             }
-            clear_icon(ui, Rect::from_center_size(clear_rect.center(), icon), p.muted);
+            crate::icons::paint(
+                ui.painter(),
+                Rect::from_center_size(clear_rect.center(), icon),
+                crate::icons::Icon::X,
+                p.muted,
+            );
             atoms::focus_ring(ui, &clear, p);
             if clear.clicked() {
                 ui.memory_mut(|memory| memory.request_focus(id));
@@ -792,20 +798,4 @@ fn moved_to(ui: &Ui, from: usize, last: usize) -> Option<usize> {
             _ => at,
         }
     })
-}
-
-/// A magnifying glass, drawn as vectors so no font glyph is needed.
-fn search_icon(ui: &Ui, rect: Rect, colour: Color32) {
-    let stroke = Stroke::new(1.5, colour);
-    let point = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
-    ui.painter().circle_stroke(point(0.44, 0.44), rect.width() * 0.29, stroke);
-    ui.painter().line_segment([point(0.66, 0.66), point(0.88, 0.88)], stroke);
-}
-
-/// A cross, drawn as vectors so no font glyph is needed.
-fn clear_icon(ui: &Ui, rect: Rect, colour: Color32) {
-    let stroke = Stroke::new(1.5, colour);
-    let point = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
-    ui.painter().line_segment([point(0.25, 0.25), point(0.75, 0.75)], stroke);
-    ui.painter().line_segment([point(0.75, 0.25), point(0.25, 0.75)], stroke);
 }
