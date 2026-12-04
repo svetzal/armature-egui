@@ -26,7 +26,7 @@ They set the build order of the missing components.
 | `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
 | `icon` | `atoms::icon`, `icons::Icon` | Built, gaps | Base set only: no consumer inline SVG. |
-| `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date, email or checkbox types. |
+| `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date or email types. A checkbox is `molecules::CheckboxField`. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | `atoms::MenuItem` | Built | |
@@ -48,7 +48,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `page_heading` | `molecules::page_heading` | Built | |
 | `theme_switch` | `molecules::theme_switch` | Built | |
-| `field` | `molecules::Field` | Built, gaps | Text input only: no select, textarea, checkbox or input types. |
+| `field` | `molecules::Field` | Built, gaps | Text input only; `CheckboxField` is the checkbox type. No select, textarea or other input types. |
 | `notice` | `molecules::notice` | Built, gaps | No `result` option. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built, gaps | Several actions stack vertically instead of a wrapping row. |
@@ -89,7 +89,7 @@ registry lists it.
 
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
-| `checkbox` | | Missing | Also a `field` type. Contract: "Checkbox field". |
+| `field` type `checkbox` | `molecules::CheckboxField` | Built | Contract: "Checkbox field". The application owns the `bool`; there is no form submission, so no "true" or "false" values. |
 | `toast_group` | | Missing | Contract: "Toast". Its Phoenix flash rules become an application-owned message list. |
 | `dialog` | | Missing | Contract: "Dialog". Shares the confirmation dialog's mechanics. |
 | `sheet` | | Missing | Contract section not written yet. |
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 13 |
+| Built | 14 |
 | Built, gaps | 15 |
-| Missing | 14 |
+| Missing | 13 |
 | Web only | 0 |

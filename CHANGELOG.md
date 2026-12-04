@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `CheckboxField` molecule, Armature's `field` of type `checkbox`: a
+  dual-state checkbox before its label in one row at least the target size
+  tall, with the field's hint and error beneath. A click on the row or Space
+  checks or unchecks it; Enter does not. It is named by its label,
+  described by its hint and error, and invalid while it has an error.
+
 - The `ConfirmDialog` molecule, Armature's `confirm_dialog`: a modal WAI-ARIA
   alert dialog named by its title and described by the caller's
   explanation. Cancel ("Cancel" unless renamed) comes before Confirm and

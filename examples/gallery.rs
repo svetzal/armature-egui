@@ -8,8 +8,8 @@ use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, ConfirmDialog, ConfirmIntent, Field, PageHeading, RecordHeader, ThemeSwitchLabels, facts,
-    page_heading, record_header,
+    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, PageHeading, RecordHeader,
+    ThemeSwitchLabels, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Column, Density, SortDirection, cell_detail, cell_text, panel,
@@ -130,6 +130,7 @@ struct Gallery {
     name: String,
     group: usize,
     notes: String,
+    accepted: bool,
     query: String,
     selected: Option<u32>,
     table: TableState,
@@ -162,6 +163,7 @@ impl Default for Gallery {
             name: String::new(),
             group: 0,
             notes: String::new(),
+            accepted: false,
             query: String::new(),
             selected: None,
             table: TableState {
@@ -227,6 +229,10 @@ impl Gallery {
             }
             let shown = label(&mut columns[0], "Notes");
             columns[0].add(Input::multiline("notes", &mut self.notes, 3).labelled_by(shown.id));
+            columns[0].add(
+                CheckboxField::new("Accept terms", &mut self.accepted)
+                    .hint("Check the box to agree to the terms."),
+            );
             let (about, ()) = panel(
                 &mut columns[1],
                 "Feedback",

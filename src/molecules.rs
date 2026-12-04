@@ -273,6 +273,152 @@ impl Widget for Field<'_> {
     }
 }
 
+/// A labelled checkbox with an optional hint and error: Armature's `field`
+/// of type `checkbox`, the WAI-ARIA dual-state Checkbox pattern.
+///
+/// The box sits before its label in one row at least the target size tall,
+/// and a click anywhere on the row checks or unchecks it. The row is one Tab
+/// stop, named by the label; Space checks or unchecks it, and Enter does
+/// not. The hint and error sit beneath the row and describe the checkbox,
+/// which reports itself invalid while it has an error. In a disabled [`Ui`]
+/// it is no Tab stop and ignores clicks. There is no mixed state.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::CheckboxField;
+///
+/// let mut accepted = false;
+/// let error = (!accepted).then_some("Accept the terms to continue.");
+/// if ui.add(CheckboxField::new("Accept terms", &mut accepted).error(error)).changed() {
+///     // Validate again.
+/// }
+/// # });
+/// ```
+#[must_use = "add the field with `ui.add(field)`"]
+pub struct CheckboxField<'a> {
+    label: &'a str,
+    checked: &'a mut bool,
+    hint: Option<&'a str>,
+    error: Option<&'a str>,
+}
+
+impl<'a> CheckboxField<'a> {
+    /// A checkbox named `label`, checked while `checked` is true.
+    pub fn new(label: &'a str, checked: &'a mut bool) -> Self {
+        Self {
+            label,
+            checked,
+            hint: None,
+            error: None,
+        }
+    }
+
+    /// Guidance that stays visible beneath the row.
+    pub fn hint(mut self, hint: &'a str) -> Self {
+        self.hint = Some(hint);
+        self
+    }
+
+    /// The validation error to show, or `None` when the value is valid.
+    pub fn error(mut self, error: Option<&'a str>) -> Self {
+        self.error = error;
+        self
+    }
+}
+
+impl Widget for CheckboxField<'_> {
+    /// Returns the checkbox's response; it reports a change when the person
+    /// checks or unchecks it.
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        ui.vertical(|ui| {
+            let mut response = check_row(ui, self.label, *self.checked, p);
+            if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
+                response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+            }
+            if response.clicked() {
+                *self.checked = !*self.checked;
+                response.mark_changed();
+            }
+            let checked = *self.checked;
+            response.widget_info(|| {
+                WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), checked, self.label)
+            });
+            for (text, colour) in [(self.hint, p.muted), (self.error, p.error_emphasis)] {
+                if let Some(text) = text {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(text).size(foundations::TEXT_SMALL).color(colour),
+                        )
+                        .wrap(),
+                    );
+                }
+            }
+            let description = [self.hint, self.error].into_iter().flatten().collect::<Vec<_>>();
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                if !description.is_empty() {
+                    node.set_description(description.join(" "));
+                }
+                if self.error.is_some() {
+                    node.set_invalid(accesskit::Invalid::True);
+                }
+            });
+            response
+        })
+        .inner
+    }
+}
+
+/// The checkbox row: the box, then the label, one widget the person clicks.
+fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
+    let enabled = ui.is_enabled();
+    // The label is Armature's `label` atom: emphasised words.
+    let font = foundations::emphasis(ui, foundations::TEXT_BASE);
+    let ink = if enabled { p.ink } else { p.muted };
+    let words = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
+    let box_side = foundations::SPACE_4;
+    let size = egui::vec2(
+        box_side + foundations::SPACE_2 + words.size().x,
+        words.size().y.max(foundations::TARGET_SIZE),
+    );
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let painter = ui.painter();
+    let square = Rect::from_center_size(
+        egui::pos2(rect.left() + box_side / 2.0, rect.center().y),
+        egui::Vec2::splat(box_side),
+    );
+    let accent = if enabled { p.accent } else { p.muted };
+    if checked {
+        painter.rect_filled(square, foundations::RADIUS_SMALL / 2.0, accent);
+        icons::paint(painter, square.shrink(foundations::SPACE_HALF), Icon::Check, p.on_accent);
+    } else {
+        let border = if enabled {
+            p.input_border
+        } else {
+            p.control_border
+        };
+        painter.rect(
+            square,
+            foundations::RADIUS_SMALL / 2.0,
+            if enabled { p.paper } else { p.canvas },
+            Stroke::new(foundations::BORDER_WIDTH, border),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let at =
+        egui::pos2(square.right() + foundations::SPACE_2, rect.center().y - words.size().y / 2.0);
+    painter.galley(at, words, ink);
+    if response.has_focus() {
+        painter.rect_stroke(
+            square.expand(foundations::FOCUS_OFFSET),
+            foundations::RADIUS_SMALL + foundations::FOCUS_OFFSET,
+            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
+            egui::StrokeKind::Outside,
+        );
+    }
+    response
+}
+
 fn cue_colour(tone: Tone, p: Palette) -> Color32 {
     match tone {
         Tone::Neutral | Tone::Success => p.accent,

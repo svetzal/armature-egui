@@ -91,6 +91,7 @@ egui counterpart.
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
+| Molecules | `field` (checkbox) | `molecules::CheckboxField` | A box before its emphasised label in one clickable row, with hint and error beneath. |
 | Molecules | `notice` | `molecules::notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
@@ -387,6 +388,7 @@ and moves the focus inside itself with the keys below.
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
 | `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
+| `molecules::CheckboxField` | Checkbox, dual-state | One: the row; none when disabled | Space checks or unchecks it; Enter does not. A click on the label checks or unchecks it. |
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
 | `molecules::ConfirmDialog` | Alert dialog, modal | Cancel and Confirm only, in that order; the page behind takes no focus | Opening focuses Cancel. Tab and Shift+Tab move between the two and wrap. Enter or Space activates the focused button. Escape cancels. On closing, the focus returns to the widget that opened the dialog, or to `return_focus` when that widget is gone. |
 | `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
