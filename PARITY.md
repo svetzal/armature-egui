@@ -91,7 +91,7 @@ registry lists it.
 | --- | --- | --- | --- |
 | `checkbox` | | Missing | Also a `field` type. Contract: "Checkbox field". |
 | `toast_group` | | Missing | Contract: "Toast". Its Phoenix flash rules become an application-owned message list. |
-| `dialog` | | Missing | Contract section not written yet. |
+| `dialog` | | Missing | Contract: "Dialog". Shares the confirmation dialog's mechanics. |
 | `sheet` | | Missing | Contract section not written yet. |
 | `tabs` | | Missing | Contract section not written yet. |
 

@@ -290,6 +290,28 @@ words. Behaviour not listed here follows the APG pattern.
 - **Semantics:** menu and menuitem. The menu is named by its trigger. The
   trigger has a popup and an expanded state.
 
+### Dialog
+
+- **Pattern:** APG Dialog (Modal). It shares its mechanics with the
+  confirmation dialog.
+- **Keys:**
+  - **Tab, Shift+Tab:** move between the controls and wrap inside the dialog.
+  - **Escape:** closes the dialog, as the Close button does.
+  - **Enter, Space:** activate the focused control.
+- **Behaviour:** the application owns whether the dialog is open. When it
+  opens, focus goes to the element the application names, else to the first
+  focusable element after the title bar, else to the Close button. The rest
+  of the page does not take focus or input while the dialog is open. When the
+  dialog closes, focus returns to the element that opened it; if that element
+  is gone, focus goes to an element the application names. The dialog stays
+  open across a redraw.
+- **Semantics:** dialog, modal, named by its title.
+- **Appearance:** a panel centred over a dimmed page, with the confirmation
+  dialog's surface. A title bar holds the title and, at its inline end, the
+  Close button as an icon button. The content follows, then any actions,
+  aligned to the inline end.
+- **Words:** "Close".
+
 ### Confirmation dialog
 
 - **Pattern:** APG Alert Dialog. It is modal.
