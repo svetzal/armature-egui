@@ -542,15 +542,24 @@ fn pagination_reports_the_page_the_person_asks_for() {
 }
 
 #[test]
-fn pagination_controls_sit_at_the_trailing_edge_and_tab_in_reading_order() {
+fn pagination_spreads_its_controls_across_the_row_and_tabs_in_reading_order() {
     let mut harness = harness().build_ui_state(
         |ui, bench: &mut PageBench| between(ui, |ui| draw_pagination(ui, bench)),
         page_bench(2),
     );
+    // The harness draws in an 800-point window with an 8-point margin.
+    let group = egui::Rect::from_x_y_ranges(8.0..=792.0, 0.0..=600.0);
     let range = harness.get_by_role(Role::Status).rect();
+    let previous = harness.get_by_role_and_label(Role::Button, "Previous").rect();
     let next = harness.get_by_role_and_label(Role::Button, "Next").rect();
-    assert!((next.right() - 800.0).abs() < 16.0, "Next ends at {}", next.right());
+    assert!((range.left() - group.left() - 16.0).abs() < 0.5, "range starts 16 in");
+    assert!((group.right() - next.right() - 16.0).abs() < 0.5, "Next ends 16 in");
     assert!((next.center().y - range.center().y).abs() < 1.0, "one line");
+    let between_buttons = next.left() - previous.right();
+    let select = harness.get_by_role(Role::ComboBox).rect();
+    let before_previous = previous.left() - select.right();
+    assert!((between_buttons - before_previous).abs() < 0.5, "equal space between controls");
+    assert!(between_buttons >= 12.0);
     harness.get_by_label("Before").focus();
     harness.run();
     for expected in ["Records per page", "Previous", "Next", "After"] {
@@ -667,4 +676,76 @@ fn pagination_page_size_closes_without_choosing_when_clicked_again_or_left() {
     harness.run();
     assert!(!expanded(&harness), "moving focus away closes");
     assert_eq!(harness.state().intents, vec![]);
+}
+
+#[test]
+fn pagination_next_keeps_the_focus_when_it_reaches_the_last_page() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(79));
+    harness.get_by_role_and_label(Role::Button, "Next").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().page, 80);
+    let next = harness.get_by_role_and_label(Role::Button, "Next");
+    assert!(next.is_focused(), "focus stays on Next");
+    assert!(next.accesskit_node().is_disabled());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(
+        harness.state().intents,
+        vec![PaginationIntent::Page(80)],
+        "a disabled Next does nothing"
+    );
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::Button, "Previous").is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
+        !harness.get_by_role_and_label(Role::Button, "Next").is_focused(),
+        "once left, it is no Tab stop"
+    );
+}
+
+#[test]
+fn pagination_words_follow_their_translation() {
+    let harness = harness().build_ui(|ui| {
+        let words = Pagination::new(2, 3, 11, 20, 1_500)
+            .page_sizes(&[10, 20], 10)
+            .label("Pages du tableau")
+            .previous_label("Précédent")
+            .next_label("Suivant")
+            .page_size_label("Lignes par page")
+            .range_label(|first, last, total| format!("{first} à {last} sur {total}"));
+        let _ = pagination(ui, &words);
+    });
+    harness.get_by_role_and_label(Role::Navigation, "Pages du tableau");
+    harness.get_by_role_and_label(Role::Status, "11 à 20 sur 1500");
+    harness.get_by_role_and_label(Role::Button, "Précédent");
+    harness.get_by_role_and_label(Role::Button, "Suivant");
+    let select = harness.get_by_role(Role::ComboBox);
+    assert_eq!(select.accesskit_node().label().as_deref(), Some("Lignes par page"));
+}
+
+#[test]
+fn pagination_page_size_home_and_end_open_the_options_at_the_ends() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    focus_page_size(&mut harness);
+    let active = |harness: &egui_kittest::Harness<'_, PageBench>| {
+        let select = harness.get_by_role(Role::ComboBox);
+        select.accesskit_node().active_descendant().and_then(|node| node.label())
+    };
+    harness.key_press(Key::Home);
+    harness.run();
+    assert_eq!(active(&harness).as_deref(), Some("10"));
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.key_press(Key::End);
+    harness.run();
+    assert_eq!(active(&harness).as_deref(), Some("50"));
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness.key_press(Key::End);
+    harness.run();
+    assert_eq!(active(&harness).as_deref(), Some("50"), "End goes to the last option");
 }
