@@ -1,10 +1,11 @@
-//! The side navigation and the top bar, observed through the accessibility
-//! tree.
+//! The side navigation, grouped navigation and top bar, observed through
+//! the accessibility tree.
 
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
-use armature_egui::organisms::{SideNav, top_bar};
+use armature_egui::layouts;
+use armature_egui::organisms::{Destination, GroupedNav, NavGroup, SideNav, top_bar};
 use egui::accesskit::AriaCurrent;
 use egui::{Key, Role};
 use egui_kittest::Harness;
@@ -290,4 +291,263 @@ fn top_bar_moves_the_actions_under_the_context_when_they_do_not_fit() {
         (action.top() - context.bottom() - 16.0).abs() < 0.5,
         "16 points under the context"
     );
+}
+
+const GROUPS: [NavGroup<'static>; 2] = [
+    NavGroup {
+        label: "Examples",
+        links: &["Overview", "Guidance"],
+    },
+    NavGroup {
+        label: "Reference",
+        links: &["Tokens"],
+    },
+];
+
+/// No destination chosen.
+const NOWHERE: [Destination; 0] = [];
+
+struct Choosing {
+    current: Destination,
+    chosen: Vec<Destination>,
+}
+
+/// Grouped navigation inside a nav layout `width` wide, with the first link
+/// current, recording each destination chosen.
+fn grouped(width: Option<f32>) -> Harness<'static, Choosing> {
+    harness().build_ui_state(
+        move |ui, state: &mut Choosing| {
+            let draw = |ui: &mut egui::Ui| {
+                GroupedNav::new("components", "Example components", &GROUPS)
+                    .current(state.current)
+                    .show(ui)
+            };
+            let chosen = match width {
+                Some(width) => {
+                    ui.allocate_ui(egui::vec2(width, 600.0), |ui| layouts::nav_layout(ui, draw))
+                        .inner
+                }
+                None => draw(ui),
+            };
+            if let Some(chosen) = chosen {
+                state.chosen.push(chosen);
+            }
+        },
+        Choosing {
+            current: Destination { group: 0, link: 0 },
+            chosen: Vec::new(),
+        },
+    )
+}
+
+#[test]
+fn grouped_nav_is_a_named_navigation_of_captioned_groups_of_links() {
+    let harness = grouped(None);
+    let nav = harness.get_by_role_and_label(Role::Navigation, "Example components");
+    let names: Vec<_> = nav
+        .query_all_by_role(Role::Link)
+        .map(|link| link.accesskit_node().label())
+        .collect();
+    assert_eq!(names, ["Overview", "Guidance", "Tokens"].map(|name| Some(name.to_owned())));
+    nav.get_by_label("EXAMPLES");
+    nav.get_by_label("REFERENCE");
+    let overview = harness.get_by_label("Overview");
+    assert_eq!(overview.accesskit_node().aria_current(), Some(AriaCurrent::Page));
+    assert_eq!(harness.get_by_label("Tokens").accesskit_node().aria_current(), None);
+    assert!(
+        harness.query_by_role(Role::ComboBox).is_none(),
+        "no picker without a nav layout"
+    );
+}
+
+#[test]
+fn grouped_links_sit_under_their_caption_with_groups_16_apart() {
+    let harness = grouped(None);
+    let examples = harness.get_by_label("EXAMPLES").rect();
+    let overview = harness.get_by_label("Overview").rect();
+    let guidance = harness.get_by_label("Guidance").rect();
+    let reference = harness.get_by_label("REFERENCE").rect();
+    assert!((overview.top() - examples.bottom()).abs() < 0.01);
+    assert!((guidance.top() - overview.bottom()).abs() < 0.01);
+    assert!((reference.top() - guidance.bottom() - 16.0).abs() < 0.01);
+    assert!(overview.height() >= 44.0);
+    // The links stop 14 points short of the line along the trailing edge.
+    let window = harness.ctx.content_rect();
+    let gutter = overview.left() - window.left();
+    assert!((window.right() - gutter - overview.right() - 14.0).abs() < 0.5);
+}
+
+#[test]
+fn a_grouped_link_is_a_tab_stop_that_enter_or_a_click_follows_and_space_does_not() {
+    let mut harness = grouped(None);
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Guidance").is_focused());
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(harness.state().chosen, NOWHERE, "Space does not follow a link");
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.get_by_label("Tokens").click();
+    harness.run();
+    assert_eq!(
+        harness.state().chosen,
+        [
+            Destination { group: 0, link: 1 },
+            Destination { group: 1, link: 0 }
+        ]
+    );
+}
+
+#[test]
+fn a_wide_nav_layout_keeps_the_links() {
+    let harness = grouped(Some(760.0));
+    harness.get_by_role_and_label(Role::Navigation, "Example components");
+    assert!(harness.query_by_role(Role::ComboBox).is_none());
+}
+
+fn picker() -> Harness<'static, Choosing> {
+    grouped(Some(400.0))
+}
+
+#[test]
+fn a_narrow_nav_layout_gives_a_labelled_described_picker_with_go() {
+    let harness = picker();
+    assert!(harness.query_by_role(Role::Navigation).is_none(), "the links give way");
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
+    let node = select.accesskit_node();
+    assert_eq!(node.data().value(), Some("Overview"), "the current page is chosen");
+    assert_eq!(node.description().as_deref(), Some("Choose a page, then Go."));
+    let go = harness.get_by_role_and_label(Role::Button, "Go").rect();
+    assert!((go.left() - select.rect().right() - 8.0).abs() < 0.5, "Go is 8 points after");
+    let row = select.rect().left()..=go.right();
+    assert!((row.end() - row.start() - 400.0).abs() < 0.5, "the select fills the row");
+}
+
+#[test]
+fn changing_the_select_does_not_navigate_and_go_does() {
+    let mut harness = picker();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.key_press(Key::ArrowDown);
+    harness.key_press(Key::Enter);
+    harness.run();
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
+    assert_eq!(select.accesskit_node().data().value(), Some("Guidance"));
+    assert_eq!(harness.state().chosen, NOWHERE, "choosing in the select does not navigate");
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().chosen, [Destination { group: 0, link: 1 }]);
+    assert!(harness.get_by_label("Go").is_focused(), "the focus stays on Go");
+}
+
+#[test]
+fn enter_on_the_closed_select_submits_and_keeps_the_focus() {
+    let mut harness = picker();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::End);
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().chosen, NOWHERE);
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().chosen, [Destination { group: 1, link: 0 }]);
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
+    assert!(select.is_focused(), "the focus stays on the select");
+    assert_eq!(
+        select.accesskit_node().data().is_expanded(),
+        Some(false),
+        "Enter does not open it"
+    );
+}
+
+#[test]
+fn the_prompt_goes_nowhere() {
+    let mut harness = picker();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::Home);
+    harness.key_press(Key::Enter);
+    harness.run();
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
+    assert_eq!(select.accesskit_node().data().value(), Some("Choose a destination"));
+    harness.get_by_label("Go").click();
+    harness.run();
+    assert_eq!(harness.state().chosen, NOWHERE);
+}
+
+#[test]
+fn the_open_picker_lists_the_prompt_then_each_group_of_destinations() {
+    let mut harness = picker();
+    harness.get_by_role_and_label(Role::ComboBox, "Example components").click();
+    harness.run();
+    let listbox = harness.get_by_role(Role::ListBox);
+    let groups: Vec<_> = listbox.query_all_by_role(Role::Group).collect();
+    assert_eq!(groups.len(), 2);
+    let options = |group: &egui_kittest::Node<'_>| -> Vec<_> {
+        group
+            .query_all_by_role(Role::ListBoxOption)
+            .map(|o| o.accesskit_node().label())
+            .collect()
+    };
+    assert_eq!(groups[0].accesskit_node().label().as_deref(), Some("Examples"));
+    assert_eq!(options(&groups[0]), ["Overview", "Guidance"].map(|n| Some(n.to_owned())));
+    assert_eq!(groups[1].accesskit_node().label().as_deref(), Some("Reference"));
+    assert_eq!(options(&groups[1]), [Some("Tokens".to_owned())]);
+    let all: Vec<_> = listbox
+        .query_all_by_role(Role::ListBoxOption)
+        .map(|o| o.accesskit_node().label())
+        .collect();
+    assert_eq!(all[0].as_deref(), Some("Choose a destination"), "the prompt comes first");
+}
+
+#[test]
+fn the_picker_takes_its_own_words() {
+    let harness = harness().build_ui(|ui| {
+        ui.allocate_ui(egui::vec2(400.0, 600.0), |ui| {
+            layouts::nav_layout(ui, |ui| {
+                let _ = GroupedNav::new("components", "Example components", &GROUPS)
+                    .prompt("Choose a component")
+                    .hint("Pick one.")
+                    .go_label("Open")
+                    .show(ui);
+            });
+        });
+    });
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
+    assert_eq!(select.accesskit_node().data().value(), Some("Choose a component"));
+    assert_eq!(select.accesskit_node().description().as_deref(), Some("Pick one."));
+    harness.get_by_role_and_label(Role::Button, "Open");
+}
+
+#[test]
+fn a_narrow_nav_layout_ends_with_its_contents() {
+    let harness = harness().build_ui(|ui| {
+        ui.allocate_ui(egui::vec2(400.0, 200.0), |ui| {
+            layouts::nav_layout(ui, |ui| ui.label("Narrow"));
+        });
+        let _ = GroupedNav::new("after", "After", &GROUPS).show(ui);
+    });
+    harness.get_by_role_and_label(Role::Navigation, "After");
+}
+
+#[test]
+fn a_nested_nav_layout_gives_back_the_outer_width() {
+    let harness = harness().build_ui(|ui| {
+        layouts::nav_layout(ui, |ui| {
+            ui.allocate_ui(egui::vec2(400.0, 200.0), |ui| {
+                layouts::nav_layout(ui, |ui| ui.label("Narrow"));
+            });
+            let _ = GroupedNav::new("inner", "Inside", &GROUPS).show(ui);
+        });
+        let _ = GroupedNav::new("outer", "Outside", &GROUPS).show(ui);
+    });
+    harness.get_by_role_and_label(Role::Navigation, "Inside");
+    harness.get_by_role_and_label(Role::Navigation, "Outside");
 }

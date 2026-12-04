@@ -93,6 +93,7 @@ egui counterpart.
 | Layouts | `cluster` | `layouts::cluster` | Children in a row, centred across it, with the 16 point gap; wraps when space runs out. |
 | Layouts | `grid` | `layouts::grid` | Equal columns at least 192 points wide, as many as fit; one column below 520 points. |
 | Layouts | `split` | `layouts::split` | Two equal regions side by side; stacked when two 192 point regions no longer fit. |
+| Layouts | the `armature-nav-layout` container | `layouts::nav_layout` | A region whose width decides between a grouped navigation's links and its picker; the app shell's content area is one. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
@@ -109,6 +110,7 @@ egui counterpart.
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote; marks the current page and returns the link chosen. |
 | Organisms | `top_bar` | `organisms::top_bar` | A banner named by its context, shown in small muted words, with the actions at the trailing end, or under the context when they do not fit. |
+| Organisms | `grouped_nav` | `organisms::GroupedNav` | Captioned groups of links; inside a nav layout narrower than 760 points, a labelled select of the destinations with a Go button. Returns the `Destination` chosen. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
@@ -411,6 +413,8 @@ and moves the focus inside itself with the keys below.
 | `organisms::Sheet` | Dialog, modal unless `.modal(false)` | Modal: as `Dialog`. Non-modal: the sheet's controls in the page's order | Modal: as `Dialog`. Non-modal: opening leaves the focus where it is; Tab and Shift+Tab move in and out without wrapping; Escape asks to close while the focus is in the sheet; closing returns the focus to the opener only if it was in the sheet. |
 | `organisms::Tabs` | Tab list with its orientation; tabs with a selected state; the selected tab controls its panel, a tab panel named by that tab | One Tab stop on the selected tab, then the panel | Left and Right (Up and Down when vertical) move the focus and wrap; Home and End go to the first and last tab; moving does not select. Enter or Space selects the focused tab, and the focus stays on it. Shift+Tab from the panel returns to the selected tab. |
 | `organisms::SideNav` | Navigation landmark of links; the current page's link is marked current | One per link, after the home link when the title is one | Enter or a click follows a link; Space does not, as on the web. |
+| `organisms::GroupedNav` (links) | Navigation landmark of links in groups; the current page's link is marked current | One per link | Enter or a click follows a link; Space does not. |
+| `organisms::GroupedNav` (picker) | Select-only combobox with option groups, and a button | The select, then Go | The select's keys, except that Enter on the closed select submits instead of opening it. Choosing an option never navigates. Go, or Enter on the closed select, returns the chosen destination; the focus stays on the control that submitted. |
 | `organisms::ToastGroup` | Alert and status live regions | One per dismiss button, where the application draws the group; a toast itself is none | Enter or Space on Dismiss dismisses the toast and returns the focus to where it was before it entered the stack. A toast never takes the focus. |
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
@@ -428,8 +432,10 @@ Headings carry a level. Fields carry their label, description and invalid
 state. Rows report whether they are selected. The theme switch is a radio group
 named "Theme" whose radio buttons are named "System", "Light" and "Dark".
 The side navigation is a navigation landmark, named "Main" by default, whose
-current link is marked as the current page. The top bar is a banner landmark
-named by its context. The list inspector's
+current link is marked as the current page. Grouped navigation is the same
+kind of landmark; its picker is a combobox labelled by the navigation's name
+and described by its hint, whose options sit in groups named as the link
+groups are. The top bar is a banner landmark named by its context. The list inspector's
 result count and selection status are AccessKit status nodes marked as polite,
 atomic live regions. Every interactive component draws Armature's focus ring,
 and selection never rests on colour alone.

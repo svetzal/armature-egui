@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `GroupedNav` organism, Armature's `grouped_nav`: captioned groups of
+  links in a navigation landmark, with `NavGroup` for each group and
+  `Destination` for the link chosen. Inside a nav layout narrower than 760
+  points the links give way to a labelled select of the destinations, in
+  their groups, with a Go button. Changing the select never navigates; Go, or
+  Enter on the closed select, does, and the focus stays where it was.
+- `layouts::nav_layout`, Armature's `armature-nav-layout` container: the
+  region whose width decides between a grouped navigation's links and its
+  picker.
 - The `top_bar` organism, Armature's `top_bar`: a banner landmark named by
   its context, which it shows in small muted words, with the page's actions
   at the trailing end. The actions move under the context when they do not

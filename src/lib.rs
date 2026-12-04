@@ -12,11 +12,12 @@
 //! - [`foundations`]: colour palettes, measurements and their installation.
 //! - [`atoms`]: single controls and the eyebrow label.
 //! - [`icons`]: Armature's base icon set, drawn as vectors.
-//! - [`layouts`]: stack, cluster, grid and split, which arrange children.
+//! - [`layouts`]: stack, cluster, grid and split, which arrange children, and
+//!   the nav layout.
 //! - [`molecules`]: page headings, fields, notices, the theme switch, list rows
 //!   and empty states.
-//! - [`organisms`]: side navigation, the top bar, menus, dialogs, sheets, tabs,
-//!   toasts and the data table.
+//! - [`organisms`]: side and grouped navigation, the top bar, menus, dialogs,
+//!   sheets, tabs, toasts and the data table.
 //! - [`templates`]: complete workflows, such as a searchable list with details.
 //!
 //! ```no_run
