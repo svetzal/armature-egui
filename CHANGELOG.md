@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `UX-CONTRACT.md` and the shared block in `AGENTS.md`, replicated byte for
+  byte from Armature, and the `ux-contract` gate (`scripts/check-ux-contract`)
+  that fails when they drift from Armature's `main`.
+
 - The `icon` atom and the `icons::Icon` set: Armature's 33 Lucide glyphs,
   vendored under the ISC licence and drawn as vectors with round caps at 16
   points, hidden from assistive technology. The search, clear and sort

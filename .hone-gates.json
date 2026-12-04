@@ -29,6 +29,11 @@
       "name": "deny",
       "command": "cargo deny check",
       "required": true
+    },
+    {
+      "name": "ux-contract",
+      "command": "scripts/check-ux-contract",
+      "required": true
     }
   ]
 }

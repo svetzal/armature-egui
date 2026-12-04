@@ -71,6 +71,8 @@ cargo run --example gallery
 
 ## Components
 
+[UX-CONTRACT.md](UX-CONTRACT.md) is the contract both libraries implement:
+what must match, the keys, semantics and default words of each component.
 [PARITY.md](PARITY.md) lists every Armature component and the state of its
 egui counterpart.
 

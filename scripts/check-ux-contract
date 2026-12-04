@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Check that the shared UX contract matches the sibling repository.
+#
+# armature and armature-egui each carry UX-CONTRACT.md and a block in
+# AGENTS.md between the armature-shared markers. Both must be identical in the
+# two repositories. This script compares this checkout's files with the
+# sibling's origin/main.
+#
+# The sibling is found at $ARMATURE_SIBLING, or else beside this checkout
+# (../armature or ../armature-egui). A missing sibling fails the check unless
+# UX_CONTRACT_SIBLING_OPTIONAL=1 is set, for hosts that hold one repository.
+#
+# This script is identical in both repositories.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+case "$(basename "$root")" in
+  armature-egui) sibling_name="armature" ;;
+  *) sibling_name="armature-egui" ;;
+esac
+sibling="${ARMATURE_SIBLING:-$(dirname "$root")/$sibling_name}"
+
+if [ ! -d "$sibling/.git" ]; then
+  if [ "${UX_CONTRACT_SIBLING_OPTIONAL:-0}" = "1" ]; then
+    echo "ux-contract: skipped, no sibling checkout at $sibling"
+    exit 0
+  fi
+  echo "ux-contract: no sibling checkout at $sibling" >&2
+  echo "Clone $sibling_name beside this repository, or set ARMATURE_SIBLING." >&2
+  exit 1
+fi
+
+git -C "$sibling" fetch --quiet origin main
+ref="origin/main"
+
+shared_block() {
+  sed -n '/<!-- armature-shared:begin/,/<!-- armature-shared:end -->/p'
+}
+
+status=0
+
+if ! diff -u <(git -C "$sibling" show "$ref:UX-CONTRACT.md") UX-CONTRACT.md \
+     --label "$sibling_name/$ref:UX-CONTRACT.md" --label "UX-CONTRACT.md"; then
+  echo "ux-contract: UX-CONTRACT.md differs from $sibling_name $ref" >&2
+  status=1
+fi
+
+ours_block="$(shared_block < AGENTS.md)"
+theirs_block="$(git -C "$sibling" show "$ref:AGENTS.md" | shared_block)"
+
+if [ -z "$ours_block" ]; then
+  echo "ux-contract: AGENTS.md has no armature-shared block" >&2
+  status=1
+elif ! diff -u <(printf '%s\n' "$theirs_block") <(printf '%s\n' "$ours_block") \
+       --label "$sibling_name/$ref:AGENTS.md" --label "AGENTS.md"; then
+  echo "ux-contract: the AGENTS.md shared block differs from $sibling_name $ref" >&2
+  status=1
+fi
+
+if ! diff -q <(git -C "$sibling" show "$ref:scripts/check-ux-contract") \
+     scripts/check-ux-contract > /dev/null; then
+  echo "ux-contract: scripts/check-ux-contract differs from $sibling_name $ref" >&2
+  status=1
+fi
+
+if [ "$status" -eq 0 ]; then
+  echo "ux-contract: in step with $sibling_name $ref"
+fi
+exit "$status"

@@ -2,54 +2,82 @@
 
 **Agent**: rust-craftsperson
 
+<!-- armature-shared:begin (identical in armature and armature-egui; edit both) -->
+## Armature: one design system, two libraries
+
+`armature` (Phoenix, Hex) and `armature-egui` (egui, crates.io) implement one
+design system. Stacey's intent (2026-12-03 and 2026-12-04):
+
+- **Idiomatic code, identical experience.** Each library's API is natural to
+  its platform. What a person sees and does is the same in both: appearance,
+  keyboard behaviour, interaction behaviour, semantics and default words.
+- **Full keyboard behaviour is the norm, not the exception.** Every
+  interactive component implements the keyboard model of its WAI-ARIA APG
+  pattern. Each library tests every key: Playwright for Armature and
+  egui_kittest for armature-egui.
+- **The same components in both.** A component that exists in only one
+  library is a parity gap until the other has it, or until `UX-CONTRACT.md`
+  says why it is platform-only.
+- **Borrow from shadcn/ui.** Its catalogue is the inspiration for which
+  components to add, composed through Armature's levels. Its code and styling
+  are not.
+- **No release until Stacey calls it.** Do not publish either library or bump
+  a version for release on your own initiative.
+
+`UX-CONTRACT.md` holds the shared contract: what must match, what may differ,
+where the truth lives, how to change the UX, and the contract for each
+component. It is replicated byte for byte in both repositories, like this
+block. To change the UX:
+
+1. Edit `UX-CONTRACT.md` (and this block) in this repository.
+2. Copy both, unchanged, to the sibling repository in the same session.
+3. Implement the change in both libraries, or record it as pending in
+   armature-egui's `PARITY.md`.
+4. Compare both libraries side by side, in light and dark.
+
+The `ux-contract` gate (`scripts/check-ux-contract`) fails when this block or
+`UX-CONTRACT.md` differs from the sibling repository's `main`. These two shared
+texts are the only things you copy into the sibling repository. Do not change
+the sibling's code from this repository. When the gate fails because the
+sibling changed the contract, copy its version here, or report the conflict
+when the two copies disagree in substance.
+<!-- armature-shared:end -->
+
+## This repository
+
 armature-egui is the egui companion to Armature, the Phoenix component library
 at `../armature` (Hex package `armature`). Read Armature's `CHARTER.md`,
-`guides/tokens.md` and `guides/components.md` before you change behaviour here.
+`guides/tokens.md` and `guides/components.md`, and `UX-CONTRACT.md` here,
+before you change behaviour.
 
-## The shared contract
+### egui specifics of the shared contract
 
-The standing principle: idiomatic in each language, visually and
-behaviourally in parity. The two libraries share token role names, component
-names, appearance and observable behaviour. They do not share code. Each keeps
-its platform's natural API.
+The shared block above and `UX-CONTRACT.md` say what must match. This section
+says how armature-egui does it.
 
-Armature's Phoenix components are the visual reference. Match what a person
-sees and does: token values, spacing, the type scale and weights (Barlow 400
-and 600), radii, borders, focus rings, selected states, default words,
-keyboard behaviour and focus movement. Verify a visual change against the
-Phoenix catalogue (`elixir examples/preview.exs` in an Armature checkout)
-side by side, in light and dark, before you land it. Where egui truly cannot
-match, list the gap in the README under "Known gaps". Do not drop a gap from
-that list until you have verified that it closed.
-
-Full keyboard behaviour is the norm, not the exception (Stacey, 2026-12-04).
-Every interactive component gets the keyboard model its WAI-ARIA Authoring
-Practices pattern defines, in Armature and here: its Tab stops, the keys that
-move focus inside it, and the keys that act. Document the keys in the README's
-Keyboard table, and test each key with egui_kittest. A composite widget is one
-Tab stop and moves focus itself: cancel egui's own arrow-key focus move with
-`keys::hold_focus`, and make the focus target focusable in the same frame you
-move to it.
-
-- Name a colour role after its Armature token, without the `--armature-`
-  prefix, in snake case. Name a measurement constant the same way, in upper
-  case.
-- Name a component after its Armature component where one exists. When egui
-  needs a component Armature does not have, say so in the README's component
-  table and raise it with Stacey as a contract question.
-- Match Armature's observable behaviour: accessible names, roles, states,
-  focus movement, and which words appear. Where egui cannot match it, list the
-  difference in the README under "Known gaps".
-- Components take `&mut Ui`, accept closures for content, and return a
-  `Response` or an intent value. The application owns data, selection and
-  filtering. A component never stores application state.
-- Every word a person reads is a parameter with an English default, so a
-  translation controls it.
-
-Default token values are hand-transcribed from Armature's
-`priv/static/armature.css`. When Armature's values change, update
-`src/foundations.rs` and the README token table in the same commit. A
-release-time export from Armature is the intended future source.
+- **Keyboard.** Document each component's keys in the README's Keyboard table
+  and test each key with egui_kittest. A composite widget is one Tab stop and
+  moves focus itself: cancel egui's own arrow-key focus move with
+  `keys::hold_focus`, and make the focus target focusable in the same frame
+  you move to it.
+- **Tokens.** Default token values are hand-transcribed from Armature's
+  `priv/static/armature.css`. When Armature's values change, update
+  `src/foundations.rs` and the README token table in the same commit. A
+  release-time export from Armature is the intended future source.
+- **Names.** Name a colour role after its Armature token, without the
+  `--armature-` prefix, in snake case. Name a measurement constant the same
+  way, in upper case. Name a component after its Armature component. When
+  egui needs a component Armature does not have, raise it as a contract
+  question.
+- **API shape.** Components take `&mut Ui`, accept closures for content, and
+  return a `Response` or an intent value. The application owns data,
+  selection and filtering. A component never stores application state. Every
+  word a person reads is a parameter with an English default.
+- **Visual checks.** Compare a visual change with the Phoenix catalogue
+  (`elixir examples/preview.exs` in an Armature checkout) side by side, in
+  light and dark, before you land it. Where egui truly cannot match, list the
+  gap in the README under "Known gaps" and in `PARITY.md`. Do not drop a gap
+  until you have verified that it closed.
 
 ## Parity
 
@@ -88,6 +116,7 @@ cargo test --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo tarpaulin --fail-under 80
 cargo deny check
+scripts/check-ux-contract
 ```
 
 Every public item has documentation (`missing_docs` is a lint and the gates
@@ -100,7 +129,7 @@ The Barlow font files in `assets/fonts/` are under the SIL Open Font License
 
 The crate is not yet published to crates.io. Its repository is
 `github.com/svetzal/armature-egui`; push each commit to `origin/main` after
-the gates pass. Stacey decides when to publish to crates.io. Do not run
+the gates pass. Stacey decides when to release and publish to crates.io. Do not run
 `cargo publish` without her instruction; `cargo publish --dry-run` is fine.
 
 ## Branching
