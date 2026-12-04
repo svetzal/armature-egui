@@ -27,15 +27,18 @@ Install the theme once, then draw components and apply what they report:
 
 ```rust,no_run
 use armature_egui::foundations::{self, Theme};
-use armature_egui::molecules::{self, Field, ThemeSwitchLabels};
+use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels};
 
 fn setup(ctx: &egui::Context) {
     foundations::install(ctx, Theme::default());
 }
 
 fn draw(ui: &mut egui::Ui, name: &mut String, theme: &mut egui::ThemePreference) {
-    molecules::heading(ui, "Settings", Some("Choose how the application looks."));
-    if let Some(choice) = molecules::theme_switch(ui, *theme, &ThemeSwitchLabels::default()) {
+    let heading = PageHeading::new("Settings").description("Choose how the application looks.");
+    let choice = molecules::page_heading(ui, &heading, |ui| {
+        molecules::theme_switch(ui, *theme, &ThemeSwitchLabels::default())
+    });
+    if let Some(choice) = choice {
         *theme = choice;
         ui.ctx().set_theme(choice);
     }
@@ -57,13 +60,31 @@ cargo run --example gallery
 | --- | --- | --- | --- |
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette}` | Colour roles and measurements; see below. |
 | Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
-| Molecules | `page_heading` | `molecules::heading` | Title and description. A level 1 heading. |
+| Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
+| Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
 | Molecules | `notice` | `molecules::notice` | `Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
-| Molecules | `empty_state` | `molecules::empty_state` | Heading, explanation, optional action. |
+| Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | (row label of `data_table`) | `molecules::ListRow` | Selectable row, named by its label. |
-| Templates | (`table_inspector` for lists) | `templates::ListInspector` | Search, rows, empty state and details. |
+| Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
+
+### Page heading
+
+`page_heading` takes a `PageHeading` (a title, an optional eyebrow and an
+optional description) and a closure that draws the page's actions at the
+trailing edge. The title is a level 1 heading. Armature's Phoenix
+`page_heading` has no description; the egui one keeps it because both
+prototypes needed one.
+
+### Empty state
+
+`empty_state` has a required title, an explanation and a closure for zero or
+more actions. The title is emphasised words, not a heading. Everything is
+centred and wraps, inside Armature's empty-state padding (24 vertical, 16
+horizontal) with 8 between parts. It has no surface or border of its own and
+never announces itself. Several actions stack vertically, centred, where
+Armature lays them in a wrapping row.
 
 ### Field
 
@@ -86,9 +107,20 @@ selected key. `show` returns a `ListInspectorIntent`:
 - `Selected(key)`: store the selection.
 - `ClearSearch`: clear the query. The search field has the focus again.
 
-When the query matches nothing, the list shows an empty state with a "Clear
-search" action. With no query and no records it explains that there are no
-records, without an action. Every word is configurable for translation.
+When a search finds nothing, the list shows an empty state titled "No
+matching records" that names the query ("No records match “alder”.") and
+offers "Clear search". Clearing returns the focus to the search field and
+leaves the selection alone. With no query and no records the list shows the
+plain words "No records to display.". Every word is configurable for
+translation, and the no-results explanation is a function of the query:
+
+| Builder method | Default |
+| --- | --- |
+| `search_label` | "Search records" |
+| `clear_label` | "Clear search" |
+| `empty_label` | "No records to display." |
+| `no_results_title` | "No matching records" |
+| `no_results_label` | a function giving "No records match “query”." |
 
 ## Tokens
 
@@ -144,7 +176,8 @@ same colour as a translucent `Color32`.
 | `--armature-inspector-width` | `INSPECTOR_WIDTH` | 290 |
 | `--armature-layout-min-width` | `LAYOUT_MIN_WIDTH` | 192 |
 | `--armature-text-small`, `-control`, `-base` | `TEXT_SMALL`, `TEXT_CONTROL`, `TEXT_BASE` | 12, 13, 14 |
-| `--armature-text-large`, `-heading` | `TEXT_LARGE`, `TEXT_HEADING` | 16, 20 |
+| `--armature-text-heading`, `-page-heading` | `TEXT_HEADING`, `TEXT_PAGE_HEADING` | 20, 30 |
+| `--armature-text-eyebrow`, `--armature-tracking-eyebrow` | `TEXT_EYEBROW`, `TRACKING_EYEBROW` | 10, 1.6 |
 
 Only the tokens the components use have constants. The navigation rail tokens
 are not here yet, because no component uses them.
@@ -181,10 +214,13 @@ alone.
 These come from egui, not from a change in the contract:
 
 - Fonts: the crate uses egui's fonts. Armature's Barlow and its 600 weight are
-  not bundled, so headings and labels are not emphasised by weight.
+  not bundled, so headings, labels and empty-state titles are not emphasised
+  by weight.
 - Live regions: Armature's result notices and result counts announce
   themselves. egui exposes no live-region API yet, so `notice` has no
-  `result` option.
+  `result` option and `ListInspector` has no result count. The empty state
+  never announces itself on either side, so a search that finds nothing is
+  not announced in egui yet.
 - Coarse pointers: Armature grows targets to 44px under a coarse pointer or a
   narrow viewport. egui does not report the pointer type, so targets stay at
   their fine-pointer size.

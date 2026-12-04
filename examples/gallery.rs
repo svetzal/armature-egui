@@ -4,7 +4,7 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::foundations::{self, Theme};
-use armature_egui::molecules::{self, Field, ThemeSwitchLabels, Tone};
+use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels, Tone, page_heading};
 use armature_egui::templates::{ListInspector, ListInspectorIntent, ListItem};
 use egui::ThemePreference;
 
@@ -92,16 +92,16 @@ impl Gallery {
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            molecules::heading(ui, "Armature for egui", Some("Components and their states."));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let labels = ThemeSwitchLabels::default();
-                if let Some(theme) = molecules::theme_switch(ui, self.theme, &labels) {
-                    self.theme = theme;
-                    ui.ctx().set_theme(theme);
-                }
-            });
+        let heading = PageHeading::new("Armature for egui")
+            .eyebrow("Gallery")
+            .description("Components and their states.");
+        let theme = page_heading(ui, &heading, |ui| {
+            molecules::theme_switch(ui, self.theme, &ThemeSwitchLabels::default())
         });
+        if let Some(theme) = theme {
+            self.theme = theme;
+            ui.ctx().set_theme(theme);
+        }
         ui.add_space(foundations::SPACE_4);
         ui.columns(2, |columns| {
             columns[0].set_max_width(320.0);
@@ -128,7 +128,9 @@ impl Gallery {
         let selected = RECORDS.iter().find(|record| Some(record.id) == self.selected);
         let intent = ListInspector::new("records", "Tree details")
             .search_label("Search trees")
-            .no_matches("No matching trees", "No tree matches this search.")
+            .empty_label("No trees to display.")
+            .no_results_title("No matching trees")
+            .no_results_label(|query| format!("No trees match “{query}”."))
             .show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
                 Some(record) => {
                     ui.label(record.name);

@@ -36,8 +36,8 @@ release-time export from Armature is the intended future source.
 | Module | Armature level | Holds |
 | --- | --- | --- |
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette` |
-| `atoms` | atoms | `button` |
-| `molecules` | molecules | `heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state` |
+| `atoms` | atoms | `button`, `eyebrow` |
+| `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state` |
 | `templates` | templates | `ListInspector` |
 
 ## Tests

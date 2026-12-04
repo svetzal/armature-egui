@@ -53,16 +53,20 @@ pub const INSPECTOR_WIDTH: f32 = 290.0;
 /// `--armature-layout-min-width`: minimum region width before split regions stack.
 pub const LAYOUT_MIN_WIDTH: f32 = 192.0;
 
+/// `--armature-text-eyebrow`: contextual eyebrow size.
+pub const TEXT_EYEBROW: f32 = 10.0;
+/// `--armature-tracking-eyebrow`: contextual eyebrow letter spacing.
+pub const TRACKING_EYEBROW: f32 = 1.6;
 /// `--armature-text-small`: hints, context, counts and fact labels.
 pub const TEXT_SMALL: f32 = 12.0;
 /// `--armature-text-control`: controls, cells and notices.
 pub const TEXT_CONTROL: f32 = 13.0;
 /// `--armature-text-base`: primary text.
 pub const TEXT_BASE: f32 = 14.0;
-/// `--armature-text-large`: prominent text.
-pub const TEXT_LARGE: f32 = 16.0;
 /// `--armature-text-heading`: section and record headings.
 pub const TEXT_HEADING: f32 = 20.0;
+/// `--armature-text-page-heading`: application page heading size.
+pub const TEXT_PAGE_HEADING: f32 = 30.0;
 
 /// A spacing token as egui's whole-point [`egui::Margin`] value.
 ///

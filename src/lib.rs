@@ -10,8 +10,8 @@
 //! The modules follow Armature's levels:
 //!
 //! - [`foundations`]: colour palettes, measurements and their installation.
-//! - [`atoms`]: single controls.
-//! - [`molecules`]: headings, fields, notices, the theme switch, list rows
+//! - [`atoms`]: single controls and the eyebrow label.
+//! - [`molecules`]: page headings, fields, notices, the theme switch, list rows
 //!   and empty states.
 //! - [`templates`]: complete workflows, such as a searchable list with details.
 //!
@@ -23,7 +23,8 @@
 //! }
 //!
 //! fn draw(ui: &mut egui::Ui) {
-//!     molecules::heading(ui, "Records", Some("Everything recorded so far."));
+//!     let heading = molecules::PageHeading::new("Records").eyebrow("Library");
+//!     molecules::page_heading(ui, &heading, |_| ());
 //! }
 //! ```
 //!

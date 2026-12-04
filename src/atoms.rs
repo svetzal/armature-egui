@@ -1,4 +1,4 @@
-//! Single controls that compose nothing else.
+//! Single controls and text treatments that compose nothing else.
 
 use crate::foundations::{self, Palette};
 use egui::{Response, RichText, Stroke, Ui};
@@ -31,6 +31,19 @@ pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
     );
     focus_ring(ui, &response, p);
     response
+}
+
+/// A contextual label above a heading: small, spaced, upper-case muted text.
+///
+/// It adds context to the heading it sits above. It is not a heading itself.
+pub fn eyebrow(ui: &mut Ui, text: &str) -> Response {
+    let p = foundations::palette(ui);
+    ui.label(
+        RichText::new(text.to_uppercase())
+            .size(foundations::TEXT_EYEBROW)
+            .extra_letter_spacing(foundations::TRACKING_EYEBROW)
+            .color(p.muted),
+    )
 }
 
 /// Draw Armature's focus ring outside a widget that has keyboard focus.

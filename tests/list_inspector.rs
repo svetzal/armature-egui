@@ -99,11 +99,16 @@ fn typing_in_the_search_field_reports_the_new_query() {
 #[test]
 fn zero_matches_show_the_empty_state_and_its_action_clears_the_query() {
     let mut harness = window(App::new(&RECORDS));
+    harness.get_by_role_and_label(Role::Button, "Birch").click();
+    harness.run();
     search(&mut harness, "zzz");
-    harness.get_by_role_and_label(Role::Heading, "No matching records");
+    harness.get_by_label("No matching records");
+    harness.get_by_label("No records match “zzz”.");
+    assert!(harness.query_by_role_and_label(Role::Heading, "No matching records").is_none());
     harness.get_by_role_and_label(Role::Button, "Clear search").click();
     harness.run();
     assert_eq!(harness.state().query, "");
+    assert_eq!(harness.state().selected, Some(2), "clearing leaves the selection");
     assert!(harness.query_by_label("No matching records").is_none());
     harness.get_by_role_and_label(Role::Button, "Alder");
 }
@@ -159,9 +164,10 @@ fn details_region_is_headed_by_the_inspector_title() {
 }
 
 #[test]
-fn no_records_and_no_query_explain_without_a_clear_action() {
+fn no_records_and_no_query_show_plain_words_without_an_empty_state() {
     let harness = window(App::new(&[]));
-    harness.get_by_role_and_label(Role::Heading, "No records yet");
+    harness.get_by_label("No records to display.");
+    assert!(harness.query_by_label("No matching records").is_none());
     assert!(harness.query_by_label("Clear search").is_none());
 }
 
@@ -198,8 +204,9 @@ impl Translated {
         let intent = ListInspector::new("arbres", "Détails de l'arbre")
             .search_label("Rechercher")
             .clear_label("Effacer la recherche")
-            .no_matches("Aucun résultat", "Aucun arbre ne correspond.")
-            .no_records("Aucun arbre", "Les arbres apparaissent ici.")
+            .empty_label("Aucun arbre à afficher.")
+            .no_results_title("Aucun résultat")
+            .no_results_label(|query| format!("Aucun arbre ne correspond à « {query} »."))
             .show(ui, &self.query, &items, None, |_| {});
         match intent {
             Some(ListInspectorIntent::QueryChanged(query)) => self.query = query,
@@ -219,8 +226,7 @@ fn every_word_the_template_shows_can_be_replaced() {
         },
     );
     harness.run();
-    harness.get_by_role_and_label(Role::Heading, "Aucun arbre");
-    harness.get_by_label("Les arbres apparaissent ici.");
+    harness.get_by_label("Aucun arbre à afficher.");
     harness.get_by_role_and_label(Role::Heading, "Détails de l'arbre");
 
     harness.state_mut().records = vec![ListItem {
@@ -232,8 +238,8 @@ fn every_word_the_template_shows_can_be_replaced() {
     field.focus();
     field.type_text("zz");
     harness.run();
-    harness.get_by_role_and_label(Role::Heading, "Aucun résultat");
-    harness.get_by_label("Aucun arbre ne correspond.");
+    harness.get_by_label("Aucun résultat");
+    harness.get_by_label("Aucun arbre ne correspond à « zz ».");
     harness.get_by_role_and_label(Role::Button, "Effacer la recherche").click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Érable");
