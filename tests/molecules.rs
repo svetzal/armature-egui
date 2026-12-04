@@ -5,9 +5,9 @@ mod support;
 use armature_egui::atoms::{self, ButtonVariant, Tone, status};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::{
-    Field, IconButton, ListRow, PageHeading, Pagination, PaginationIntent, RecordHeader,
-    ThemeSwitchLabels, empty_state, facts, notice, page_heading, pagination, record_header,
-    theme_switch,
+    CheckboxField, Field, IconButton, ListRow, PageHeading, Pagination, PaginationIntent,
+    RecordHeader, ThemeSwitchLabels, empty_state, facts, notice, page_heading, pagination,
+    record_header, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
@@ -923,4 +923,85 @@ fn disabled_icon_button_is_reported_disabled_and_does_nothing() {
     delete.click();
     harness.run();
     assert!(!*harness.state());
+}
+
+/// "Before", the checkbox "Accept terms", and a disabled "Subscribe".
+fn checkbox_harness() -> egui_kittest::Harness<'static, (bool, bool, usize)> {
+    harness().build_ui_state(
+        |ui, (accepted, subscribed, changes): &mut (bool, bool, usize)| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            let error = (!*accepted).then_some("Accept the terms to continue.");
+            let field = CheckboxField::new("Accept terms", accepted)
+                .hint("You can read them first.")
+                .error(error);
+            if ui.add(field).changed() {
+                *changes += 1;
+            }
+            ui.add_enabled_ui(false, |ui| ui.add(CheckboxField::new("Subscribe", subscribed)));
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+        },
+        (false, false, 0),
+    )
+}
+
+#[test]
+fn checkbox_is_named_by_its_label_described_by_its_hint_and_error_and_invalid() {
+    let harness = checkbox_harness();
+    let accept = harness.get_by_role_and_label(Role::CheckBox, "Accept terms");
+    let node = accept.accesskit_node();
+    assert_eq!(node.toggled(), Some(Toggled::False));
+    assert_eq!(
+        node.description().as_deref(),
+        Some("You can read them first. Accept the terms to continue.")
+    );
+    assert_eq!(node.data().invalid(), Some(Invalid::True));
+    assert!(accept.rect().height() >= 24.0, "the row meets the target size");
+}
+
+#[test]
+fn a_click_on_the_label_checks_and_unchecks_the_box() {
+    let mut harness = checkbox_harness();
+    harness.get_by_label("Accept terms").click();
+    harness.run();
+    let accept = harness.get_by_role_and_label(Role::CheckBox, "Accept terms");
+    assert_eq!(accept.accesskit_node().toggled(), Some(Toggled::True));
+    assert_eq!(accept.accesskit_node().data().invalid(), None, "the error went with the check");
+    harness.get_by_label("Accept terms").click();
+    harness.run();
+    assert!(!harness.state().0);
+    assert_eq!(harness.state().2, 2, "each toggle is a change");
+}
+
+#[test]
+fn space_toggles_the_checkbox_and_enter_does_not() {
+    let mut harness = checkbox_harness();
+    harness.get_by_label("Accept terms").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(!harness.state().0, "Enter submits a form; it does not check");
+    harness.key_press(Key::Space);
+    harness.run();
+    assert!(harness.state().0);
+    harness.key_press(Key::Space);
+    harness.run();
+    assert!(!harness.state().0);
+}
+
+#[test]
+fn checkbox_is_one_tab_stop_and_a_disabled_one_is_none() {
+    let mut harness = checkbox_harness();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::CheckBox, "Accept terms").is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused(), "Tab passes the disabled box");
+    let subscribe = harness.get_by_role_and_label(Role::CheckBox, "Subscribe");
+    assert!(subscribe.accesskit_node().is_disabled());
+    subscribe.click();
+    harness.run();
+    assert!(!harness.state().1);
 }
