@@ -658,6 +658,267 @@ fn text_block(ui: &Ui, text: &str, font_id: FontId, colour: Color32, width: f32)
     TextBlock { galley, height }
 }
 
+/// What a person chose in a [`ConfirmDialog`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfirmIntent {
+    /// Confirm, the action the dialog asks about.
+    Confirm,
+    /// Cancel, or Escape: keep things as they are.
+    Cancel,
+}
+
+/// A modal question that asks a person to confirm an action: Armature's
+/// `confirm_dialog` molecule, the WAI-ARIA Alert Dialog pattern.
+///
+/// The title asks the question and names the dialog; the explanation the
+/// caller draws says what will happen and describes it. Cancel comes before
+/// Confirm and takes the focus when the dialog opens, because it is the
+/// least destructive action. [`Tone::Error`] gives Confirm the error tone for
+/// a destructive action.
+///
+/// The application owns whether the dialog is open and closes it when
+/// [`ConfirmDialog::show`] returns an intent. While it is open the rest of
+/// the page takes no input or focus: Tab and Shift+Tab move between Cancel
+/// and Confirm and wrap, Enter and Space activate the focused button, and
+/// Escape cancels. When it closes, the focus returns to the widget that had
+/// it when the dialog opened; if that widget is gone, as after a removal, it
+/// goes to [`ConfirmDialog::return_focus`].
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Tone;
+/// use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
+///
+/// let mut confirming = Some("Birch");
+/// if let Some(name) = confirming {
+///     let title = format!("Remove {name}?");
+///     let dialog = ConfirmDialog::new("remove-tree", &title, "Remove").tone(Tone::Error);
+///     match dialog.show(ui, true, |ui| ui.label(format!("{name} leaves the list."))) {
+///         Some(ConfirmIntent::Confirm) => confirming = None, // and remove it
+///         Some(ConfirmIntent::Cancel) => confirming = None,
+///         None => {}
+///     }
+/// }
+/// # });
+/// ```
+#[must_use = "show the dialog with `ConfirmDialog::show`"]
+pub struct ConfirmDialog<'a> {
+    id_salt: IdSalt,
+    title: &'a str,
+    confirm_label: &'a str,
+    cancel_label: &'a str,
+    tone: Tone,
+    return_focus: Option<egui::Id>,
+}
+
+/// Where a [`ConfirmDialog`] stands between frames.
+#[derive(Clone, Copy, Debug, Default)]
+struct DialogState {
+    /// Whether it was open last frame.
+    open: bool,
+    /// The widget focused when it opened.
+    opener: Option<egui::Id>,
+    /// Whether it closed last frame, so the focus goes back this frame.
+    returning: bool,
+    /// Whether Cancel has yet to take the focus. The dialog's first frame
+    /// only sizes it, and a widget in that frame cannot hold the focus.
+    focusing: bool,
+}
+
+impl<'a> ConfirmDialog<'a> {
+    /// A dialog asking `title`, whose confirm button says `confirm_label`,
+    /// such as "Remove". The cancel button says "Cancel".
+    pub fn new(id_salt: impl AsIdSalt, title: &'a str, confirm_label: &'a str) -> Self {
+        Self {
+            id_salt: IdSalt::new(id_salt),
+            title,
+            confirm_label,
+            cancel_label: "Cancel",
+            tone: Tone::Neutral,
+            return_focus: None,
+        }
+    }
+
+    /// The cancel button's words, in place of "Cancel".
+    pub fn cancel_label(mut self, words: &'a str) -> Self {
+        self.cancel_label = words;
+        self
+    }
+
+    /// [`Tone::Error`] gives Confirm the error tone. Other tones look neutral.
+    pub fn tone(mut self, tone: Tone) -> Self {
+        self.tone = tone;
+        self
+    }
+
+    /// The widget that takes the focus when the dialog closes and the widget
+    /// that opened it is gone, such as the heading of a list after a removal.
+    pub fn return_focus(mut self, id: egui::Id) -> Self {
+        self.return_focus = Some(id);
+        self
+    }
+
+    /// Show the dialog while `open`, with `explanation` beneath the title.
+    /// Returns the person's choice in the frame they make it.
+    pub fn show(
+        self,
+        ui: &mut Ui,
+        open: bool,
+        explanation: impl FnOnce(&mut Ui) -> Response,
+    ) -> Option<ConfirmIntent> {
+        let id = ui.make_persistent_id(self.id_salt);
+        let state_id = id.with("state");
+        let cancel_id = id.with("cancel");
+        let confirm_id = id.with("confirm");
+        let mut state: DialogState = ui.data(|data| data.get_temp(state_id)).unwrap_or_default();
+        if state.returning {
+            let opener = state.opener.filter(|opener| ui.ctx().read_response(*opener).is_some());
+            if let Some(target) = opener.or(self.return_focus) {
+                ui.memory_mut(|memory| memory.request_focus(target));
+            }
+            state = DialogState::default();
+        }
+        let mut intent = None;
+        if open {
+            if !state.open {
+                state.opener = ui.memory(egui::Memory::focused);
+                state.focusing = true;
+            }
+            if state.focusing {
+                ui.memory_mut(|memory| memory.request_focus(cancel_id));
+            }
+            intent = self.modal(ui, id, cancel_id, confirm_id, explanation);
+            state.focusing &= !ui.memory(|memory| memory.has_focus(cancel_id));
+        } else if state.open {
+            state.returning = true;
+            ui.ctx().request_repaint();
+        }
+        state.open = open;
+        ui.data_mut(|data| data.insert_temp(state_id, state));
+        intent
+    }
+
+    /// The open dialog over a dimmed page.
+    fn modal(
+        &self,
+        ui: &Ui,
+        id: egui::Id,
+        cancel_id: egui::Id,
+        confirm_id: egui::Id,
+        explanation: impl FnOnce(&mut Ui) -> Response,
+    ) -> Option<ConfirmIntent> {
+        let p = foundations::palette(ui);
+        let escaped = keys::pressed_alone(ui).contains(&Key::Escape);
+        // Wrap before the buttons claim the focus egui would move on.
+        if wrap_focus(ui, cancel_id, confirm_id) {
+            keys::hold_focus(ui);
+        }
+        let frame = egui::Frame::new()
+            .fill(p.paper)
+            .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
+            .corner_radius(foundations::RADIUS_PANEL)
+            .inner_margin(foundations::margin(foundations::SPACE_PANEL))
+            .shadow(egui::Shadow {
+                offset: [0, foundations::margin(foundations::SPACE_1)],
+                blur: 12,
+                spread: 0,
+                color: p.shadow,
+            });
+        let room = ui.ctx().content_rect().width() - SPACE_SHELL;
+        let width = (foundations::SEARCH_WIDTH * 2.0).min(room) - foundations::SPACE_PANEL * 2.0;
+        let modal = egui::Modal::new(id.with("modal")).backdrop_color(p.shadow).frame(frame).show(
+            ui.ctx(),
+            |ui| {
+                ui.set_width(width);
+                let dialog = egui::UiBuilder::new()
+                    .accessibility_role(Role::AlertDialog)
+                    .accessibility_label(self.title);
+                ui.scope_builder(dialog, |ui| self.contents(ui, cancel_id, confirm_id, explanation))
+                    .inner
+            },
+        );
+        if escaped {
+            Some(ConfirmIntent::Cancel)
+        } else {
+            modal.inner
+        }
+    }
+
+    /// The title, explanation and the two buttons.
+    fn contents(
+        &self,
+        ui: &mut Ui,
+        cancel_id: egui::Id,
+        confirm_id: egui::Id,
+        explanation: impl FnOnce(&mut Ui) -> Response,
+    ) -> Option<ConfirmIntent> {
+        let p = foundations::palette(ui);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let title = ui.add(
+            egui::Label::new(
+                RichText::new(self.title)
+                    .font(foundations::emphasis(ui, foundations::TEXT_HEADING))
+                    .line_height(Some(foundations::TEXT_HEADING * foundations::LINE_HEIGHT))
+                    .color(p.ink),
+            )
+            .wrap(),
+        );
+        expose_heading(ui, &title, self.title, 2);
+        ui.add_space(foundations::SPACE_2);
+        let described = explanation(ui);
+        let dialog = ui.unique_id();
+        ui.ctx().accesskit_node_builder(dialog, |node| {
+            node.push_described_by(described.id.accesskit_id());
+        });
+        ui.add_space(foundations::SPACE_PANEL);
+        // Cancel comes first in reading and focus order, and the pair sits
+        // at the trailing edge.
+        let cancel = atoms::Button::new(self.cancel_label)
+            .variant(atoms::ButtonVariant::Secondary)
+            .id(cancel_id);
+        let confirm = atoms::Button::new(self.confirm_label).tone(self.tone).id(confirm_id);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = foundations::SPACE_CONTROL;
+            let pair = cancel.size(ui).x + foundations::SPACE_CONTROL + confirm.size(ui).x;
+            ui.add_space(ui.available_width() - pair - foundations::SPACE_CONTROL);
+            let cancelled = ui.add(cancel).clicked();
+            let confirmed = ui.add(confirm).clicked();
+            if cancelled {
+                Some(ConfirmIntent::Cancel)
+            } else {
+                confirmed.then_some(ConfirmIntent::Confirm)
+            }
+        })
+        .inner
+    }
+}
+
+/// `--armature-space-shell`: the gutter a dialog keeps from the window's
+/// edges.
+const SPACE_SHELL: f32 = 28.0;
+
+/// Keep Tab and Shift+Tab inside a dialog whose first control is `first`
+/// and last is `last`: Tab on the last moves to the first, Shift+Tab on the
+/// first to the last. Returns whether it moved the focus.
+fn wrap_focus(ui: &Ui, first: egui::Id, last: egui::Id) -> bool {
+    let focused = ui.memory(egui::Memory::focused);
+    let mut target = None;
+    for (key, modifiers) in keys::pressed(ui) {
+        if key != Key::Tab {
+            continue;
+        }
+        target = match (modifiers.shift_only(), modifiers.is_none(), focused) {
+            (true, _, Some(id)) if id == first => Some(last),
+            (_, true, Some(id)) if id == last => Some(first),
+            _ => target,
+        };
+    }
+    if let Some(target) = target {
+        ui.memory_mut(|memory| memory.request_focus(target));
+    }
+    target.is_some()
+}
+
 /// What an empty list, panel or region means, in words, with a way forward.
 ///
 /// `title` says what is missing, in emphasised text; it is not a heading.

@@ -93,6 +93,7 @@ egui counterpart.
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
 | Molecules | `notice` | `molecules::notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
+| Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
@@ -387,6 +388,7 @@ and moves the focus inside itself with the keys below.
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
 | `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
+| `molecules::ConfirmDialog` | Alert dialog, modal | Cancel and Confirm only, in that order; the page behind takes no focus | Opening focuses Cancel. Tab and Shift+Tab move between the two and wrap. Enter or Space activates the focused button. Escape cancels. On closing, the focus returns to the widget that opened the dialog, or to `return_focus` when that widget is gone. |
 | `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
 | `molecules::pagination` | Select-only combobox and buttons | The select, Previous and Next, in reading order | The select: closed, Down, Up, Enter or Space opens it at the chosen size, Home or End at the first or last. Open, Up and Down move without wrapping, Home and End go to the ends, Enter or Space chooses, Escape closes, Tab chooses and moves on. Focus stays on the select. |
 | `organisms::ActionMenu` | Menu button | One: the trigger. Open, the focus is in the menu | On the trigger, Enter, Space or Down open the menu on the first item, Up on the last. In the menu, Down and Up move and wrap, Home and End go to the first and last item, and a character moves to the next item starting with it. Enter or Space activates the item, closes the menu and focuses the trigger; a disabled item does nothing. Escape closes and focuses the trigger; Tab and Shift+Tab close and move on from the trigger. |

@@ -1,8 +1,9 @@
-//! Organisms other than the data table, observed through the accessibility tree.
+//! Organisms other than the data table, and the confirm dialog they open, observed through the accessibility tree.
 
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
+use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
 use armature_egui::organisms::{ActionMenu, panel};
 use egui::accesskit::HasPopup;
 use egui::{Key, Modifiers, Role};
@@ -338,4 +339,164 @@ fn focus_moving_elsewhere_closes_the_menu() {
     harness.get_by_label("Before").focus();
     harness.run();
     assert!(harness.query_by_role(Role::Menu).is_none());
+}
+
+/// The catalogue's trees: each row's menu has "Remove…", which asks first.
+#[derive(Default)]
+struct Trees {
+    names: Vec<&'static str>,
+    confirming: Option<&'static str>,
+    status: String,
+    background_clicks: usize,
+}
+
+fn trees_harness() -> Harness<'static, Trees> {
+    let trees = Trees {
+        names: vec!["Alder", "Birch", "Cedar"],
+        ..Trees::default()
+    };
+    harness().build_ui_state(
+        |ui, trees: &mut Trees| {
+            let heading =
+                ui.add(egui::Label::new("Trees").sense(egui::Sense::focusable_noninteractive()));
+            for name in trees.names.clone() {
+                ui.horizontal(|ui| {
+                    ui.label(name);
+                    let label = format!("Actions for {name}");
+                    let menu = ActionMenu::new(name, &label)
+                        .item(MenuItem::new("Remove…").tone(Tone::Error))
+                        .show(ui);
+                    if menu.inner == Some(0) {
+                        trees.confirming = Some(name);
+                    }
+                });
+            }
+            if atoms::button(ui, "Restore the trees", ButtonVariant::Secondary).clicked() {
+                trees.background_clicks += 1;
+            }
+            let title = format!("Remove {}?", trees.confirming.unwrap_or_default());
+            let dialog = ConfirmDialog::new("confirm", &title, "Remove")
+                .tone(Tone::Error)
+                .return_focus(heading.id);
+            let name = trees.confirming.unwrap_or_default();
+            let intent = dialog.show(ui, trees.confirming.is_some(), |ui| {
+                ui.label(format!("{name} leaves the list. You can restore the trees afterwards."))
+            });
+            match intent {
+                Some(ConfirmIntent::Confirm) => {
+                    trees.names.retain(|tree| *tree != name);
+                    trees.status = format!("Removed {name}.");
+                    trees.confirming = None;
+                }
+                Some(ConfirmIntent::Cancel) => {
+                    trees.status = format!("Kept {name}.");
+                    trees.confirming = None;
+                }
+                None => {}
+            }
+        },
+        trees,
+    )
+}
+
+fn ask_to_remove_birch(harness: &mut Harness<'_, Trees>) {
+    harness.get_by_role_and_label(Role::Button, "Actions for Birch").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+#[test]
+fn opening_the_dialog_focuses_cancel_which_comes_before_confirm() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    let dialog = harness.get_by_role_and_label(Role::AlertDialog, "Remove Birch?");
+    assert!(
+        !dialog.accesskit_node().data().described_by().is_empty(),
+        "the explanation describes it"
+    );
+    dialog.get_by_role_and_label(Role::Heading, "Remove Birch?");
+    let cancel = harness.get_by_role_and_label(Role::Button, "Cancel");
+    let confirm = harness.get_by_role_and_label(Role::Button, "Remove");
+    assert!(cancel.is_focused());
+    assert!(cancel.rect().right() < confirm.rect().left(), "Cancel comes first");
+}
+
+#[test]
+fn tab_and_shift_tab_wrap_inside_the_dialog() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    let focused = |h: &Harness<'_, Trees>, name: &str| {
+        h.get_by_role_and_label(Role::Button, name).is_focused()
+    };
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(focused(&harness, "Remove"));
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(focused(&harness, "Cancel"), "Tab wraps to the first control");
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(focused(&harness, "Remove"), "Shift+Tab wraps to the last control");
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(focused(&harness, "Cancel"));
+}
+
+#[test]
+fn the_page_behind_the_dialog_takes_no_input() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    harness.get_by_label("Restore the trees").click();
+    harness.run();
+    assert_eq!(harness.state().background_clicks, 0);
+    harness.get_by_role_and_label(Role::AlertDialog, "Remove Birch?");
+}
+
+#[test]
+fn escape_cancels_and_returns_focus_to_the_opener() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().status, "Kept Birch.");
+    assert!(harness.query_by_role(Role::AlertDialog).is_none());
+    assert!(harness.get_by_role_and_label(Role::Button, "Actions for Birch").is_focused());
+}
+
+#[test]
+fn cancel_keeps_the_tree_and_returns_focus_to_the_opener() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(harness.state().names, ["Alder", "Birch", "Cedar"]);
+    assert!(harness.get_by_role_and_label(Role::Button, "Actions for Birch").is_focused());
+}
+
+#[test]
+fn confirm_removes_the_tree_and_focus_goes_to_the_named_return_target() {
+    let mut harness = trees_harness();
+    ask_to_remove_birch(&mut harness);
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().status, "Removed Birch.");
+    assert_eq!(harness.state().names, ["Alder", "Cedar"]);
+    assert!(harness.query_by_role(Role::AlertDialog).is_none());
+    assert!(harness.get_by_label("Trees").is_focused(), "the opener is gone");
+}
+
+#[test]
+fn a_dialog_can_name_its_cancel_action() {
+    let harness = harness().build_ui(|ui| {
+        let dialog =
+            ConfirmDialog::new("leave", "Leave without saving?", "Leave").cancel_label("Stay");
+        let _ = dialog.show(ui, true, |ui| ui.label("Your changes will be lost."));
+    });
+    harness.get_by_role_and_label(Role::Button, "Stay");
+    harness.get_by_role_and_label(Role::Button, "Leave");
 }

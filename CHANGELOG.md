@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `ConfirmDialog` molecule, Armature's `confirm_dialog`: a modal WAI-ARIA
+  alert dialog named by its title and described by the caller's
+  explanation. Cancel ("Cancel" unless renamed) comes before Confirm and
+  takes the focus on opening; Tab and Shift+Tab wrap between them; Escape
+  cancels; the page behind takes no input. On closing, the focus returns to
+  the widget that opened it, or to the caller's `return_focus` when that
+  widget is gone. `show` returns a `ConfirmIntent`. The gallery shows it
+  with a row menu's "Remove…", as Armature's catalogue does.
+
 - The `MenuItem` atom and the `ActionMenu` organism, Armature's
   `menu_item` and `action_menu`: the WAI-ARIA Menu Button pattern. The
   trigger is an ellipsis icon button named by its label, or a secondary
