@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `layouts` module, Armature's layouts: `stack`, `cluster`, `grid` and
+  `split`. They arrange children with the 16 point gap and add nothing
+  else. A grid fits as many 192 point columns as the width holds, one below
+  520 points; a split stacks its two regions when two 192 point regions no
+  longer fit side by side.
 - The `Tabs` organism and `Tab` atom, Armature's `tabs` and `tab`: the
   WAI-ARIA Tabs pattern with manual activation. The tab list is one Tab
   stop, on the selected tab; the arrow keys move the focus and wrap, Home

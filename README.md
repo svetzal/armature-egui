@@ -89,6 +89,10 @@ egui counterpart.
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
 | Atoms | `tab` | `atoms::Tab` | One tab in a tab list: muted words, or ink with the selected cue bar when selected. |
+| Layouts | `stack` | `layouts::stack` | Children stacked vertically with the 16 point gap. |
+| Layouts | `cluster` | `layouts::cluster` | Children in a row, centred across it, with the 16 point gap; wraps when space runs out. |
+| Layouts | `grid` | `layouts::grid` | Equal columns at least 192 points wide, as many as fit; one column below 520 points. |
+| Layouts | `split` | `layouts::split` | Two equal regions side by side; stacked when two 192 point regions no longer fit. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
