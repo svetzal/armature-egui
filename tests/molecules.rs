@@ -4,7 +4,8 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::molecules::{
-    Field, ListRow, ThemeSwitchLabels, Tone, empty_state, heading, notice, theme_switch,
+    Field, ListRow, PageHeading, ThemeSwitchLabels, Tone, empty_state, notice, page_heading,
+    theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Role, ThemePreference};
@@ -12,11 +13,34 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use support::harness;
 
 #[test]
-fn heading_is_a_level_one_heading_with_its_description() {
-    let harness = harness().build_ui(|ui| heading(ui, "Records", Some("Everything so far.")));
+fn page_heading_is_a_level_one_heading_with_its_context_and_description() {
+    let harness = harness().build_ui(|ui| {
+        let heading =
+            PageHeading::new("Records").eyebrow("Library").description("Everything so far.");
+        page_heading(ui, &heading, |_| ());
+    });
     let title = harness.get_by_role_and_label(Role::Heading, "Records");
     assert_eq!(title.accesskit_node().level(), Some(1));
+    harness.get_by_label("LIBRARY");
+    assert!(harness.query_by_role_and_label(Role::Heading, "LIBRARY").is_none());
     harness.get_by_label("Everything so far.");
+}
+
+#[test]
+fn page_heading_returns_what_its_actions_return() {
+    let mut added = false;
+    let mut harness = harness().build_ui(|ui| {
+        added |= page_heading(ui, &PageHeading::new("Records"), |ui| {
+            atoms::button(ui, "Add record", ButtonVariant::Primary).clicked()
+        });
+    });
+    let title = harness.get_by_role_and_label(Role::Heading, "Records").rect();
+    let action = harness.get_by_role_and_label(Role::Button, "Add record").rect();
+    assert!(action.left() > title.right(), "actions sit at the trailing edge");
+    harness.get_by_label("Add record").click();
+    harness.run();
+    drop(harness);
+    assert!(added);
 }
 
 #[derive(Default)]
@@ -223,26 +247,42 @@ fn list_row_is_a_focusable_named_button_that_reports_selection_and_clicks() {
 }
 
 #[test]
-fn empty_state_has_a_heading_explanation_and_reports_its_action() {
+fn empty_state_title_is_emphasised_words_not_a_heading() {
+    let harness = harness().build_ui(|ui| {
+        empty_state(ui, "No records yet", "Add one to begin.", |_| ());
+    });
+    harness.get_by_label("No records yet");
+    harness.get_by_label("Add one to begin.");
+    assert!(harness.query_by_role(Role::Heading).is_none());
+    assert!(harness.query_by_role(Role::Button).is_none());
+}
+
+#[test]
+fn empty_state_centres_its_words_and_actions() {
+    let harness = harness().build_ui(|ui| {
+        empty_state(ui, "No records yet", "Add one to begin.", |ui| {
+            atoms::button(ui, "Add record", ButtonVariant::Secondary);
+        });
+    });
+    let centre = 400.0;
+    for label in ["No records yet", "Add one to begin.", "Add record"] {
+        let x = harness.get_by_label(label).rect().center().x;
+        assert!((x - centre).abs() < 2.0, "{label} centred at {x}");
+    }
+}
+
+#[test]
+fn empty_state_returns_what_its_actions_return() {
     let mut chosen = false;
     let mut harness = harness().build_ui(|ui| {
-        chosen |= empty_state(ui, "No records yet", "Add one to begin.", Some("Add record"));
+        chosen |= empty_state(ui, "No records yet", "Add one to begin.", |ui| {
+            atoms::button(ui, "Add record", ButtonVariant::Secondary).clicked()
+        });
     });
-    let title = harness.get_by_role_and_label(Role::Heading, "No records yet");
-    assert_eq!(title.accesskit_node().level(), Some(2));
-    harness.get_by_label("Add one to begin.");
     harness.get_by_role_and_label(Role::Button, "Add record").click();
     harness.run();
     drop(harness);
     assert!(chosen);
-}
-
-#[test]
-fn empty_state_without_an_action_offers_no_button() {
-    let harness = harness().build_ui(|ui| {
-        assert!(!empty_state(ui, "Nothing here", "There is nothing to show.", None));
-    });
-    assert!(harness.query_by_role(Role::Button).is_none());
 }
 
 #[test]

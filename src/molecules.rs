@@ -1,9 +1,10 @@
-//! Headings, fields, feedback, choices and rows composed from atoms.
+//! Page headings, fields, feedback, choices, rows and empty states composed
+//! from atoms.
 //!
 //! The application owns every value these show: text, selection and theme.
 //! Each molecule reports what the person did and changes nothing else.
 
-use crate::atoms::{self, ButtonVariant};
+use crate::atoms;
 use crate::foundations::{self, Palette};
 use egui::{
     AsIdSalt, Color32, FontId, IdSalt, Rect, Response, RichText, Role, Sense, Stroke,
@@ -11,18 +12,84 @@ use egui::{
 };
 use std::sync::Arc;
 
-/// A page heading with an optional description beneath it.
-///
-/// The title is exposed to assistive technology as a level 1 heading.
-pub fn heading(ui: &mut Ui, title: &str, description: Option<&str>) {
-    let p = foundations::palette(ui);
-    ui.vertical(|ui| {
-        let response = ui.label(RichText::new(title).size(foundations::TEXT_HEADING));
-        expose_heading(ui, &response, title, 1);
-        if let Some(description) = description {
-            ui.add(egui::Label::new(RichText::new(description).color(p.muted)).wrap());
+/// The words of a [`page_heading`]: its title and optional context.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use = "pass the heading to `page_heading`"]
+pub struct PageHeading<'a> {
+    /// The page's title, exposed as a level 1 heading.
+    pub title: &'a str,
+    /// Context above the title, drawn as an [`atoms::eyebrow`].
+    pub eyebrow: Option<&'a str>,
+    /// A muted sentence beneath the title.
+    pub description: Option<&'a str>,
+}
+
+impl<'a> PageHeading<'a> {
+    /// A heading with only a title.
+    pub fn new(title: &'a str) -> Self {
+        Self {
+            title,
+            eyebrow: None,
+            description: None,
         }
-    });
+    }
+
+    /// Context above the title.
+    pub fn eyebrow(mut self, eyebrow: &'a str) -> Self {
+        self.eyebrow = Some(eyebrow);
+        self
+    }
+
+    /// A muted sentence beneath the title.
+    pub fn description(mut self, description: &'a str) -> Self {
+        self.description = Some(description);
+        self
+    }
+}
+
+/// A page's title, with an optional eyebrow and description, and its actions.
+///
+/// The title is exposed to assistive technology as a level 1 heading; the
+/// eyebrow adds context and is not a heading. `actions` draws the page's
+/// actions or status at the trailing edge, and its value is returned. Pass
+/// `|_| ()` for a page without actions.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::{self, ButtonVariant};
+/// use armature_egui::molecules::{PageHeading, page_heading};
+///
+/// let heading = PageHeading::new("Overview").eyebrow("Library");
+/// let add = page_heading(ui, &heading, |ui| {
+///     atoms::button(ui, "Add record", ButtonVariant::Primary).clicked()
+/// });
+/// # let _ = add;
+/// # });
+/// ```
+pub fn page_heading<R>(
+    ui: &mut Ui,
+    heading: &PageHeading<'_>,
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let p = foundations::palette(ui);
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
+            if let Some(eyebrow) = heading.eyebrow {
+                atoms::eyebrow(ui, eyebrow);
+            }
+            let title = ui.add(
+                egui::Label::new(RichText::new(heading.title).size(foundations::TEXT_PAGE_HEADING))
+                    .wrap(),
+            );
+            expose_heading(ui, &title, heading.title, 1);
+            if let Some(description) = heading.description {
+                ui.add(egui::Label::new(RichText::new(description).color(p.muted)).wrap());
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner
+    })
+    .inner
 }
 
 /// Expose a text label to assistive technology as a heading of `level`.
@@ -507,25 +574,44 @@ fn truncated(ui: &Ui, text: &str, size: f32, colour: Color32, width: f32) -> Arc
     ui.painter().layout_job(job)
 }
 
-/// What a region shows when it has nothing to show, and how to recover.
+/// What an empty list, panel or region means, in words, with a way forward.
 ///
-/// The heading is exposed as a level 2 heading. When `action` is given it is a
-/// secondary button, and the function returns `true` on the frame the person
-/// chooses it.
-pub fn empty_state(ui: &mut Ui, heading: &str, explanation: &str, action: Option<&str>) -> bool {
+/// `title` says what is missing, in emphasised text; it is not a heading.
+/// `explanation` says why, or what would put something here, in muted text.
+/// `actions` draws the controls that move on, such as a button that clears a
+/// search; pass `|_| ()` for none. Its value is returned. Everything is
+/// centred and wraps. The empty state has no surface or border of its own, so
+/// it sits on the region that holds it, and it never announces itself: the
+/// change that emptied the region does that.
+pub fn empty_state<R>(
+    ui: &mut Ui,
+    title: &str,
+    explanation: &str,
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let p = foundations::palette(ui);
-    let inset = foundations::margin(foundations::SPACE_6);
+    let margin = egui::Margin::symmetric(
+        foundations::margin(foundations::SPACE_4),
+        foundations::margin(foundations::SPACE_6),
+    );
     egui::Frame::new()
-        .inner_margin(inset)
+        .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let response = ui.label(RichText::new(heading).size(foundations::TEXT_LARGE));
-            expose_heading(ui, &response, heading, 2);
-            ui.add(egui::Label::new(RichText::new(explanation).color(p.muted)).wrap());
-            action.is_some_and(|action| {
+            ui.vertical_centered(|ui| {
+                ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
+                let centred =
+                    |text: RichText| egui::Label::new(text).wrap().halign(egui::Align::Center);
+                ui.add(centred(
+                    RichText::new(title).size(foundations::TEXT_BASE).strong().color(p.ink),
+                ));
+                ui.add(centred(
+                    RichText::new(explanation).size(foundations::TEXT_CONTROL).color(p.muted),
+                ));
                 ui.add_space(foundations::SPACE_2);
-                atoms::button(ui, action, ButtonVariant::Secondary).clicked()
+                actions(ui)
             })
+            .inner
         })
         .inner
 }

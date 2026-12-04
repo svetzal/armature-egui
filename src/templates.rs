@@ -1,5 +1,6 @@
 //! Complete workflows composed from molecules.
 
+use crate::atoms::{self, ButtonVariant};
 use crate::foundations;
 use crate::molecules::{Field, ListRow, empty_state, expose_heading};
 use egui::{Align, AsIdSalt, IdSalt, Layout, RichText, Ui};
@@ -32,10 +33,11 @@ pub enum ListInspectorIntent<K> {
 /// A searchable list of records beside the details of the selected one.
 ///
 /// It composes a labelled search [`Field`], one [`ListRow`] per record, an
-/// [`empty_state`] when there is nothing to list, and a details region named
-/// by its heading. When the query matches nothing the empty state offers a
-/// "Clear search" action, and choosing it returns the focus to the search
-/// field. The details sit beside the list when there is room and below it
+/// [`empty_state`] when a search finds nothing, and a details region named by
+/// its heading. The empty state names the query and offers a "Clear search"
+/// action; choosing it clears the query, returns the focus to the search
+/// field and leaves the selection alone. With no query and no records the
+/// list shows plain words instead. The details sit beside the list when there is room and below it
 /// when there is not.
 ///
 /// The application owns the records, the query, the filtering and the
@@ -80,8 +82,9 @@ pub struct ListInspector<'a> {
     inspector_title: &'a str,
     search_label: &'a str,
     clear_label: &'a str,
-    no_matches: (&'a str, &'a str),
-    no_records: (&'a str, &'a str),
+    empty_label: &'a str,
+    no_results_title: &'a str,
+    no_results_label: Box<dyn Fn(&str) -> String + 'a>,
 }
 
 impl<'a> ListInspector<'a> {
@@ -92,11 +95,9 @@ impl<'a> ListInspector<'a> {
             inspector_title,
             search_label: "Search records",
             clear_label: "Clear search",
-            no_matches: (
-                "No matching records",
-                "No records match this search. Try other words, or clear the search.",
-            ),
-            no_records: ("No records yet", "Records appear here when there are some."),
+            empty_label: "No records to display.",
+            no_results_title: "No matching records",
+            no_results_label: Box::new(|query| format!("No records match “{query}”.")),
         }
     }
 
@@ -106,21 +107,31 @@ impl<'a> ListInspector<'a> {
         self
     }
 
-    /// The empty state's clear action. Default "Clear search".
+    /// The no-results action that clears the search. Default "Clear search".
     pub fn clear_label(mut self, label: &'a str) -> Self {
         self.clear_label = label;
         self
     }
 
-    /// The empty state's words when the query matches nothing.
-    pub fn no_matches(mut self, heading: &'a str, explanation: &'a str) -> Self {
-        self.no_matches = (heading, explanation);
+    /// The plain words shown when there are no records and no query.
+    /// Default "No records to display.".
+    pub fn empty_label(mut self, label: &'a str) -> Self {
+        self.empty_label = label;
         self
     }
 
-    /// The empty state's words when there is no query and no record.
-    pub fn no_records(mut self, heading: &'a str, explanation: &'a str) -> Self {
-        self.no_records = (heading, explanation);
+    /// The title of the empty state shown when a search finds nothing.
+    /// Default "No matching records".
+    pub fn no_results_title(mut self, title: &'a str) -> Self {
+        self.no_results_title = title;
+        self
+    }
+
+    /// The explanation shown when a search finds nothing, as a function of
+    /// the query, so a translation controls the word order. Default
+    /// "No records match “query”.".
+    pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
+        self.no_results_label = Box::new(label);
         self
     }
 
@@ -181,13 +192,14 @@ impl<'a> ListInspector<'a> {
         if search.changed() {
             intent = Some(ListInspectorIntent::QueryChanged(text));
         }
-        if items.is_empty() {
-            let ((heading, explanation), action) = if query.is_empty() {
-                (self.no_records, None)
-            } else {
-                (self.no_matches, Some(self.clear_label))
-            };
-            if empty_state(ui, heading, explanation, action) {
+        if items.is_empty() && query.is_empty() {
+            ui.label(RichText::new(self.empty_label).size(foundations::TEXT_CONTROL));
+        } else if items.is_empty() {
+            let explanation = (self.no_results_label)(query);
+            let cleared = empty_state(ui, self.no_results_title, &explanation, |ui| {
+                atoms::button(ui, self.clear_label, ButtonVariant::Secondary).clicked()
+            });
+            if cleared {
                 ui.memory_mut(|memory| memory.request_focus(search.id));
                 intent = Some(ListInspectorIntent::ClearSearch);
             }
