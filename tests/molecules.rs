@@ -223,7 +223,7 @@ fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
 }
 
 #[test]
-fn list_row_is_a_focusable_named_button_that_reports_selection_and_clicks() {
+fn list_row_is_a_focusable_named_option_that_reports_selection_and_clicks() {
     let mut clicks = 0;
     let mut harness = harness().build_ui(|ui| {
         let row = ListRow::new("alder", "Alder").secondary("Deciduous").selected(true);
@@ -232,11 +232,11 @@ fn list_row_is_a_focusable_named_button_that_reports_selection_and_clicks() {
         }
         let _ = ui.add(ListRow::new("birch", "Birch"));
     });
-    let alder = harness.get_by_role_and_label(Role::Button, "Alder");
-    assert_eq!(alder.accesskit_node().toggled(), Some(Toggled::True));
+    let alder = harness.get_by_role_and_label(Role::ListBoxOption, "Alder");
+    assert_eq!(alder.accesskit_node().is_selected(), Some(true));
     assert_eq!(alder.accesskit_node().description().as_deref(), Some("Deciduous"));
-    let birch = harness.get_by_role_and_label(Role::Button, "Birch");
-    assert_eq!(birch.accesskit_node().toggled(), Some(Toggled::False));
+    let birch = harness.get_by_role_and_label(Role::ListBoxOption, "Birch");
+    assert_eq!(birch.accesskit_node().is_selected(), Some(false));
     harness.get_by_label("Birch").focus();
     harness.run();
     assert!(harness.get_by_label("Birch").is_focused());
@@ -244,6 +244,25 @@ fn list_row_is_a_focusable_named_button_that_reports_selection_and_clicks() {
     harness.run();
     drop(harness);
     assert_eq!(clicks, 1);
+}
+
+#[test]
+fn list_rows_are_at_least_the_row_height_and_grow_with_wrapped_text() {
+    let long = "A record whose name is far too long to fit on one line of a narrow list";
+    let harness = harness().with_size(egui::vec2(200.0, 600.0)).build_ui(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let _ = ui.add(ListRow::new("one", "Alder"));
+        let _ = ui.add(ListRow::new("two", "Birch").secondary("Pioneer species"));
+        let _ = ui.add(ListRow::new("long", long));
+    });
+    let one = harness.get_by_role_and_label(Role::ListBoxOption, "Alder").rect();
+    let two = harness.get_by_role_and_label(Role::ListBoxOption, "Birch").rect();
+    let wrapped = harness.get_by_role_and_label(Role::ListBoxOption, long).rect();
+    // 12 + 19.5 + 12 and a 1-point divider, above the 44-point minimum.
+    assert!((one.height() - 44.5).abs() < 0.5, "one line is {}", one.height());
+    assert!((two.height() - 61.0).abs() < 0.5, "two lines are {}", two.height());
+    assert!(wrapped.height() > 61.0, "wrapped label is {}", wrapped.height());
+    assert!((two.top() - one.bottom()).abs() < 0.5, "rows meet; the divider is in the row");
 }
 
 #[test]

@@ -126,12 +126,19 @@ impl Gallery {
     fn records(&mut self, ui: &mut egui::Ui) {
         let items = self.matches();
         let selected = RECORDS.iter().find(|record| Some(record.id) == self.selected);
-        let intent = ListInspector::new("records", "Tree details")
+        let status = selected.map(|record| format!("{} selected.", record.name));
+        let mut inspector = ListInspector::new("records", "Trees")
+            .inspector_title("Tree details")
             .search_label("Search trees")
             .empty_label("No trees to display.")
             .no_results_title("No matching trees")
             .no_results_label(|query| format!("No trees match “{query}”."))
-            .show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
+            .count_label(|total| format!("{total} trees"));
+        if let Some(status) = &status {
+            inspector = inspector.selection_label(status);
+        }
+        let intent =
+            inspector.show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
                 Some(record) => {
                     ui.label(record.name);
                     ui.label(record.note);

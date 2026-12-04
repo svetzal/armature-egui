@@ -5,10 +5,20 @@ Accessible [egui](https://github.com/emilk/egui) components that share the
 component names and observable behaviour.
 
 Armature is a Phoenix component library. This crate is its egui companion. It
-shares Armature's contract, not its code. Each component keeps egui's natural
-API: it takes `&mut Ui`, accepts closures for content, and returns a
-`Response` or a value that says what the person asked for. Your application
-owns its data, its selection and its filtering.
+shares Armature's contract, not its code. The rule is idiomatic in each
+language, visually and behaviourally in parity:
+
+- The Rust API is natural egui. Each component takes `&mut Ui`, accepts
+  closures for content, and returns a `Response` or a value that says what the
+  person asked for. Your application owns its data, its selection and its
+  filtering.
+- What a person sees and does matches Armature's Phoenix components: token
+  values, spacing, type scale and weights, radii, borders, focus rings,
+  selected states, default words, keyboard behaviour and focus movement.
+  Armature is the visual reference.
+
+Where egui cannot match Armature, the gap is listed under
+[Known gaps](#known-gaps).
 
 ## Install
 
@@ -58,7 +68,7 @@ cargo run --example gallery
 
 | Armature level | Armature name | armature-egui | Notes |
 | --- | --- | --- | --- |
-| Foundations | token contract | `foundations::{Palette, Theme, install, palette}` | Colour roles and measurements; see below. |
+| Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
 | Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
@@ -66,7 +76,7 @@ cargo run --example gallery
 | Molecules | `notice` | `molecules::notice` | `Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
-| Molecules | (row label of `data_table`) | `molecules::ListRow` | Selectable row, named by its label. |
+| Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
 
 ### Page heading
@@ -97,27 +107,87 @@ replaces the hint. The field fills the width its layout gives it, so constrain
 it with `Ui::set_max_width` or a column. Its id comes from the salt you give
 it, so focus and cursor survive redraws.
 
+### ListRow
+
+`ListRow` is one selectable row: a single-select listbox option named by its
+label, with an optional muted second line that describes it. Put rows in a
+`Ui` whose accessibility role is `ListBox`, named for what it lists:
+
+```rust
+use armature_egui::molecules::ListRow;
+
+fn trees(ui: &mut egui::Ui, alder_selected: bool) -> bool {
+    let listbox = egui::UiBuilder::new()
+        .accessibility_role(egui::accesskit::Role::ListBox)
+        .accessibility_label("Trees");
+    ui.scope_builder(listbox, |ui| {
+        let row = ListRow::new("alder", "Alder").secondary("Wet ground");
+        ui.add(row.selected(alder_selected)).clicked()
+    })
+    .inner
+}
+```
+
+A row is at least 44 points tall, its 1-point `line` divider included, and
+grows with its text, which wraps. The text sits 12 from the top and bottom and
+16 from the sides, so a one-line row is 44.5 and a two-line row is 61. The
+label is 13 points at weight 600 with a 19.5 line height; the second line is
+11 points at weight 400 with a 16.5 line height. Hovered and focused rows take
+the `hover` surface. A selected row takes the `selected` surface and a
+cue-width bar in `accent` along its leading edge. The focus ring is drawn 3
+points inside the row, so on a focused, selected row it covers the bar.
+
 ### ListInspector
 
-`ListInspector` is a searchable list beside the details of the selected
-record. Each frame you pass the query, the records that match it and the
-selected key. `show` returns a `ListInspectorIntent`:
+`ListInspector` is Armature's `list_inspector`: a searchable list beside the
+details of the selected record, on a paper panel with a 1-point `line` border
+and a 6-point radius. `ListInspector::new(id_salt, list_label)` takes the
+name of the list box, such as "Trees"; as in Armature, it has no default.
+Each frame you pass the query, the records that match it and the selected key.
+`show` returns a `ListInspectorIntent`:
 
 - `QueryChanged(text)`: store the text and filter again.
 - `Selected(key)`: store the selection.
-- `ClearSearch`: clear the query. The search field has the focus again.
+- `ClearSearch`: clear the query. The search has the focus again.
+
+The toolbar holds the search and the result count. The search is 240 points
+wide and 32 tall, with a leading search icon. It has no visible label; its
+accessible name is "Search records". While the query is not empty, a clear
+button sits inside its trailing edge. The count ("50 results", with digits
+grouped as in "1,234 results") sits 12 points after the search and is a polite
+live region.
+
+The rows are `ListRow` options in a single-select list box, and the list is
+one Tab stop. Tab lands on the selected row, or on the first row when none is
+selected, and Shift+Tab leaves the list. Up and Down move to the previous and
+next row, and Home and End to the first and last. Movement stops at the ends.
+Selection follows the focus, so each move returns `Selected(key)`; Enter and
+Space also select. Several presses in one frame apply in order, so rapid
+presses end with the focus and the selection on the same row. The focused row
+scrolls into view, and the focus survives redraws.
 
 When a search finds nothing, the list shows an empty state titled "No
 matching records" that names the query ("No records match “alder”.") and
-offers "Clear search". Clearing returns the focus to the search field and
-leaves the selection alone. With no query and no records the list shows the
-plain words "No records to display.". Every word is configurable for
-translation, and the no-results explanation is a function of the query:
+offers "Clear search". Either clear action returns the focus to the search
+and leaves the selection alone. With no query and no records the list shows
+the plain words "No records to display.". The selection status ("No record
+selected." until you pass another) is not drawn; it is a polite live region
+for assistive technology. The details region is headed "Record details" (a
+level 2 heading, 14 points at weight 600) and sits on the `canvas` surface
+beside the list when the template is at least 704 points wide (Armature's
+`44rem` container query), and below it when it is not.
+
+Every word is configurable for translation. The no-results explanation and
+the count are functions, so a translation controls the word order:
 
 | Builder method | Default |
 | --- | --- |
+| `new(id_salt, list_label)` | none: name the list box |
+| `inspector_title` | "Record details" |
+| `selection_label` | "No record selected." |
 | `search_label` | "Search records" |
 | `clear_label` | "Clear search" |
+| `count_label` | a function giving "1,234 results" |
 | `empty_label` | "No records to display." |
 | `no_results_title` | "No matching records" |
 | `no_results_label` | a function giving "No records match “query”." |
@@ -164,10 +234,10 @@ same colour as a translucent `Color32`.
 
 | Armature token | Constant | Value |
 | --- | --- | --- |
-| `--armature-space-2`, `-3`, `-4`, `-6` | `SPACE_2`, `SPACE_3`, `SPACE_4`, `SPACE_6` | 8, 12, 16, 24 |
+| `--armature-space-1`, `-2`, `-3`, `-4`, `-6` | `SPACE_1`, `SPACE_2`, `SPACE_3`, `SPACE_4`, `SPACE_6` | 4, 8, 12, 16, 24 |
 | `--armature-space-control`, `-input`, `-detail` | `SPACE_CONTROL`, `SPACE_INPUT`, `SPACE_DETAIL` | 6, 7, 10 |
 | `--armature-space-notice`, `-text`, `-panel` | `SPACE_NOTICE`, `SPACE_TEXT`, `SPACE_PANEL` | 11, 14, 20 |
-| `--armature-radius-base`, `-pill` | `RADIUS_BASE`, `RADIUS_PILL` | 5, 999 |
+| `--armature-radius-base`, `-panel`, `-pill` | `RADIUS_BASE`, `RADIUS_PANEL`, `RADIUS_PILL` | 5, 6, 999 |
 | `--armature-border-width`, `-cue-width` | `BORDER_WIDTH`, `CUE_WIDTH` | 1, 3 |
 | `--armature-focus-width`, `-focus-offset` | `FOCUS_WIDTH`, `FOCUS_OFFSET` | 3, 3 |
 | `--armature-control-height`, `-compact` | `CONTROL_HEIGHT`, `CONTROL_HEIGHT_COMPACT` | 36, 32 |
@@ -175,9 +245,21 @@ same colour as a translucent `Color32`.
 | `--armature-table-row-height` | `ROW_HEIGHT` | 44 |
 | `--armature-inspector-width` | `INSPECTOR_WIDTH` | 290 |
 | `--armature-layout-min-width` | `LAYOUT_MIN_WIDTH` | 192 |
-| `--armature-text-small`, `-control`, `-base` | `TEXT_SMALL`, `TEXT_CONTROL`, `TEXT_BASE` | 12, 13, 14 |
+| `--armature-search-width` | `SEARCH_WIDTH` | 240 |
+| `--armature-text-micro`, `-small`, `-control`, `-base`, `-large` | `TEXT_MICRO`, `TEXT_SMALL`, `TEXT_CONTROL`, `TEXT_BASE`, `TEXT_LARGE` | 11, 12, 13, 14, 16 |
 | `--armature-text-heading`, `-page-heading` | `TEXT_HEADING`, `TEXT_PAGE_HEADING` | 20, 30 |
+| `--armature-line-height` | `LINE_HEIGHT` | 1.5 |
 | `--armature-text-eyebrow`, `--armature-tracking-eyebrow` | `TEXT_EYEBROW`, `TRACKING_EYEBROW` | 10, 1.6 |
+
+### Typeface
+
+`install` adds Barlow, Armature's typeface, at weight 400 to the front of
+egui's proportional family, and at weight 600 as an emphasis family. Labels,
+titles, headings, buttons and row labels use the emphasis weight;
+`foundations::emphasis(ui, size)` gives you the same font for your own text.
+Fonts your application set before `install` stay as fallbacks. The Barlow files
+are in `assets/fonts/` under the SIL Open Font License 1.1
+(`assets/fonts/OFL.txt`).
 
 Only the tokens the components use have constants. The navigation rail tokens
 are not here yet, because no component uses them.
@@ -205,25 +287,33 @@ Components expose their names, roles and states through AccessKit, which egui
 builds when an integration such as `eframe` enables its `accesskit` feature.
 Headings carry a level. Fields carry their label, description and invalid
 state. Rows report whether they are selected. Theme choices are radio buttons
-named "Theme: System", "Theme: Light" and "Theme: Dark". Every interactive
-component draws Armature's focus ring, and selection never rests on colour
-alone.
+named "Theme: System", "Theme: Light" and "Theme: Dark". The list inspector's
+result count and selection status are AccessKit status nodes marked as polite,
+atomic live regions. Every interactive component draws Armature's focus ring,
+and selection never rests on colour alone.
 
-## Differences from Armature
+## Known gaps
 
-These come from egui, not from a change in the contract:
+These differences from Armature come from egui, not from a change in the
+contract:
 
-- Fonts: the crate uses egui's fonts. Armature's Barlow and its 600 weight are
-  not bundled, so headings, labels and empty-state titles are not emphasised
-  by weight.
-- Live regions: Armature's result notices and result counts announce
-  themselves. egui exposes no live-region API yet, so `notice` has no
-  `result` option and `ListInspector` has no result count. The empty state
-  never announces itself on either side, so a search that finds nothing is
-  not announced in egui yet.
+- Skip link: Armature's inspector templates start with a "Skip to Record
+  details" link. Skip links are a web page mechanism, so `ListInspector` has
+  none, and its toolbar starts at the top of the panel.
+- Live regions: the result count and selection status are marked as live
+  regions, but whether a screen reader announces their changes depends on the
+  AccessKit platform adapter. That has not been verified with a screen reader.
+  `notice` has no `result` option yet, and the empty state never announces
+  itself, on either side.
 - Coarse pointers: Armature grows targets to 44px under a coarse pointer or a
   narrow viewport. egui does not report the pointer type, so targets stay at
   their fine-pointer size.
+- Empty-state actions: several actions stack vertically, centred, where
+  Armature lays them in a wrapping row.
+- Scrolling: egui draws its own thin scroll bar inside the list, where a
+  browser follows the platform's scroll bar style.
+- Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
+  differ slightly from a browser's.
 
 ## License
 

@@ -8,8 +8,19 @@ at `../armature` (Hex package `armature`). Read Armature's `CHARTER.md`,
 
 ## The shared contract
 
-The two libraries share token role names, component names and observable
-behaviour. They do not share code. Each keeps its platform's natural API.
+The standing principle: idiomatic in each language, visually and
+behaviourally in parity. The two libraries share token role names, component
+names, appearance and observable behaviour. They do not share code. Each keeps
+its platform's natural API.
+
+Armature's Phoenix components are the visual reference. Match what a person
+sees and does: token values, spacing, the type scale and weights (Barlow 400
+and 600), radii, borders, focus rings, selected states, default words,
+keyboard behaviour and focus movement. Verify a visual change against the
+Phoenix catalogue (`elixir examples/preview.exs` in an Armature checkout)
+side by side, in light and dark, before you land it. Where egui truly cannot
+match, list the gap in the README under "Known gaps". Do not drop a gap from
+that list until you have verified that it closed.
 
 - Name a colour role after its Armature token, without the `--armature-`
   prefix, in snake case. Name a measurement constant the same way, in upper
@@ -19,7 +30,7 @@ behaviour. They do not share code. Each keeps its platform's natural API.
   table and raise it with Stacey as a contract question.
 - Match Armature's observable behaviour: accessible names, roles, states,
   focus movement, and which words appear. Where egui cannot match it, list the
-  difference in the README under "Differences from Armature".
+  difference in the README under "Known gaps".
 - Components take `&mut Ui`, accept closures for content, and return a
   `Response` or an intent value. The application owns data, selection and
   filtering. A component never stores application state.
@@ -35,7 +46,7 @@ release-time export from Armature is the intended future source.
 
 | Module | Armature level | Holds |
 | --- | --- | --- |
-| `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette` |
+| `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
 | `atoms` | atoms | `button`, `eyebrow` |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state` |
 | `templates` | templates | `ListInspector` |
@@ -64,10 +75,14 @@ cargo deny check
 Every public item has documentation (`missing_docs` is a lint and the gates
 deny warnings). Do not add `#[allow]` without a comment that says why.
 
+The Barlow font files in `assets/fonts/` are under the SIL Open Font License
+1.1. Keep `OFL.txt` beside them and `assets` in the package's `include` list.
+
 ## Publishing
 
-The crate is not yet published and has no remote. Stacey decides when to
-publish to crates.io and when to create the GitHub repository. Do not run
+The crate is not yet published to crates.io. Its repository is
+`github.com/svetzal/armature-egui`; push each commit to `origin/main` after
+the gates pass. Stacey decides when to publish to crates.io. Do not run
 `cargo publish` without her instruction; `cargo publish --dry-run` is fine.
 
 ## Branching
