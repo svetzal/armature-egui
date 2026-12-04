@@ -10,7 +10,7 @@ readme = "README.md"
 repository = "https://github.com/svetzal/armature-egui"
 keywords = ["egui", "design-system", "accessibility", "components", "gui"]
 categories = ["gui", "accessibility"]
-include = ["src/**/*", "examples/**/*", "tests/**/*", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src/**/*", "assets/**/*", "examples/**/*", "tests/**/*", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [dependencies]
 egui = "0.38.0"

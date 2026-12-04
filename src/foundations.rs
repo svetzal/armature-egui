@@ -3,8 +3,19 @@
 //! Colour roles carry Armature's token names without the `--armature-` prefix
 //! (`--armature-control-border` is [`Palette::control_border`]). Measurements
 //! are in egui points, converted from Armature's defaults at 16px per rem.
+//!
+//! [`install`] also installs Barlow, Armature's typeface, at its two weights:
+//! 400 for running text and 600 for [`emphasis`]. The font files are bundled
+//! under the SIL Open Font License 1.1.
 
-use egui::{Color32, Context, FontFamily, FontId, Id, Stroke, Style, TextStyle, Ui, Visuals};
+use egui::{
+    Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Id, Stroke, Style, TextStyle,
+    Ui, Visuals,
+};
+use std::sync::Arc;
+
+/// `--armature-space-1`: the smallest inset, such as a search input's block padding.
+pub const SPACE_1: f32 = 4.0;
 
 /// `--armature-space-2`: compact gap or inset.
 pub const SPACE_2: f32 = 8.0;
@@ -29,6 +40,8 @@ pub const SPACE_PANEL: f32 = 20.0;
 
 /// `--armature-radius-base`: corner radius for controls and surfaces.
 pub const RADIUS_BASE: f32 = 5.0;
+/// `--armature-radius-panel`: corner radius of a panel or workflow frame.
+pub const RADIUS_PANEL: f32 = 6.0;
 /// `--armature-radius-pill`: radius that fully rounds the ends of a pill.
 pub const RADIUS_PILL: f32 = 999.0;
 /// `--armature-border-width`: width of a visible boundary.
@@ -52,11 +65,15 @@ pub const ROW_HEIGHT: f32 = 44.0;
 pub const INSPECTOR_WIDTH: f32 = 290.0;
 /// `--armature-layout-min-width`: minimum region width before split regions stack.
 pub const LAYOUT_MIN_WIDTH: f32 = 192.0;
+/// `--armature-search-width`: preferred width of a toolbar search.
+pub const SEARCH_WIDTH: f32 = 240.0;
 
 /// `--armature-text-eyebrow`: contextual eyebrow size.
 pub const TEXT_EYEBROW: f32 = 10.0;
 /// `--armature-tracking-eyebrow`: contextual eyebrow letter spacing.
 pub const TRACKING_EYEBROW: f32 = 1.6;
+/// `--armature-text-micro`: secondary row lines and other fine print.
+pub const TEXT_MICRO: f32 = 11.0;
 /// `--armature-text-small`: hints, context, counts and fact labels.
 pub const TEXT_SMALL: f32 = 12.0;
 /// `--armature-text-control`: controls, cells and notices.
@@ -65,8 +82,12 @@ pub const TEXT_CONTROL: f32 = 13.0;
 pub const TEXT_BASE: f32 = 14.0;
 /// `--armature-text-heading`: section and record headings.
 pub const TEXT_HEADING: f32 = 20.0;
+/// `--armature-text-large`: icon size.
+pub const TEXT_LARGE: f32 = 16.0;
 /// `--armature-text-page-heading`: application page heading size.
 pub const TEXT_PAGE_HEADING: f32 = 30.0;
+/// `--armature-line-height`: line height as a multiple of the text size.
+pub const LINE_HEIGHT: f32 = 1.5;
 
 /// A spacing token as egui's whole-point [`egui::Margin`] value.
 ///
@@ -346,15 +367,59 @@ fn theme_id() -> Id {
     Id::unique("armature_egui::Theme")
 }
 
-/// Install a theme into egui: its palettes, Armature's type scale and spacing,
-/// and a style for each of egui's light and dark appearances.
+/// The font data name of Barlow at weight 400.
+const BARLOW: &str = "Barlow";
+/// The font data name of Barlow at weight 600.
+const BARLOW_EMPHASIS: &str = "Barlow SemiBold";
+/// The family [`emphasis`] text uses: Barlow 600, then the proportional fonts.
+const EMPHASIS_FAMILY: &str = "armature-emphasis";
+
+/// Add Barlow to `fonts`: first in the proportional family, and first in the
+/// emphasis family, ahead of every proportional fallback.
+fn with_barlow(mut fonts: FontDefinitions) -> FontDefinitions {
+    fonts.font_data.insert(
+        BARLOW.into(),
+        Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Barlow-400.ttf"))),
+    );
+    fonts.font_data.insert(
+        BARLOW_EMPHASIS.into(),
+        Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Barlow-600.ttf"))),
+    );
+    let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
+    proportional.retain(|name| name != BARLOW);
+    proportional.insert(0, BARLOW.into());
+    let emphasis = std::iter::once(BARLOW_EMPHASIS.to_owned())
+        .chain(proportional.iter().cloned())
+        .collect();
+    fonts.families.insert(FontFamily::Name(EMPHASIS_FAMILY.into()), emphasis);
+    fonts
+}
+
+/// Armature's emphasis weight (600) at `size`, for labels, titles and headings.
+///
+/// Before [`install`] has taken effect, or after an application replaces the
+/// fonts, this is the regular proportional font, so text still draws.
+pub fn emphasis(ui: &Ui, size: f32) -> FontId {
+    let family = FontFamily::Name(EMPHASIS_FAMILY.into());
+    if ui.fonts(|fonts| fonts.definitions().families.contains_key(&family)) {
+        FontId::new(size, family)
+    } else {
+        FontId::proportional(size)
+    }
+}
+
+/// Install a theme into egui: its palettes, Barlow, Armature's type scale and
+/// spacing, and a style for each of egui's light and dark appearances.
 ///
 /// Call it once when the application starts, and again only to change
-/// palettes. Choose the appearance with [`egui::Context::set_theme`]; with
+/// palettes. It adds Barlow to the fonts egui already has, so fonts an
+/// application installed earlier stay as fallbacks; fonts set afterwards
+/// replace Barlow. Choose the appearance with [`egui::Context::set_theme`]; with
 /// [`egui::ThemePreference::System`], egui follows the platform and each
 /// appearance keeps its Armature style.
 pub fn install(ctx: &Context, theme: Theme) {
     ctx.data_mut(|data| data.insert_temp(theme_id(), theme));
+    ctx.set_fonts(with_barlow(ctx.fonts(|fonts| fonts.definitions().clone())));
     for appearance in [egui::Theme::Light, egui::Theme::Dark] {
         ctx.set_style_of(appearance, style(appearance, theme.palette(appearance)));
     }
@@ -475,6 +540,32 @@ mod tests {
             assert_eq!(seen, Some(expected));
             assert_eq!(ctx.style_of(appearance).visuals.panel_fill, expected.canvas);
         }
+    }
+
+    #[test]
+    fn barlow_leads_the_proportional_and_emphasis_families_once() {
+        let fonts = with_barlow(with_barlow(FontDefinitions::default()));
+        let proportional = &fonts.families[&FontFamily::Proportional];
+        assert_eq!(proportional[0], BARLOW);
+        assert_eq!(proportional.iter().filter(|name| *name == BARLOW).count(), 1);
+        let emphasis = &fonts.families[&FontFamily::Name(EMPHASIS_FAMILY.into())];
+        assert_eq!(emphasis[0], BARLOW_EMPHASIS);
+        assert_eq!(emphasis[1..], proportional[..]);
+    }
+
+    #[test]
+    fn emphasis_uses_barlow_semibold_once_installed() {
+        let ctx = Context::default();
+        let mut before = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| before = Some(emphasis(ui, 13.0)))
+            .drop_without_applying_deltas();
+        assert_eq!(before, Some(FontId::proportional(13.0)));
+
+        install(&ctx, Theme::default());
+        let mut after = None;
+        ctx.run_ui(egui::RawInput::default(), |ui| after = Some(emphasis(ui, 13.0)))
+            .drop_without_applying_deltas();
+        assert_eq!(after, Some(FontId::new(13.0, FontFamily::Name(EMPHASIS_FAMILY.into()))));
     }
 
     #[test]

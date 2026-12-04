@@ -24,10 +24,14 @@ pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
         ButtonVariant::Secondary => (p.paper, p.ink, p.control_border),
     };
     let response = ui.add(
-        egui::Button::new(RichText::new(label).color(ink))
-            .fill(fill)
-            .stroke(Stroke::new(foundations::BORDER_WIDTH, border))
-            .min_size(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT)),
+        egui::Button::new(
+            RichText::new(label)
+                .font(foundations::emphasis(ui, foundations::TEXT_CONTROL))
+                .color(ink),
+        )
+        .fill(fill)
+        .stroke(Stroke::new(foundations::BORDER_WIDTH, border))
+        .min_size(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT)),
     );
     focus_ring(ui, &response, p);
     response
@@ -40,7 +44,7 @@ pub fn eyebrow(ui: &mut Ui, text: &str) -> Response {
     let p = foundations::palette(ui);
     ui.label(
         RichText::new(text.to_uppercase())
-            .size(foundations::TEXT_EYEBROW)
+            .font(foundations::emphasis(ui, foundations::TEXT_EYEBROW))
             .extra_letter_spacing(foundations::TRACKING_EYEBROW)
             .color(p.muted),
     )

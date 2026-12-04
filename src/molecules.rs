@@ -79,8 +79,11 @@ pub fn page_heading<R>(
                 atoms::eyebrow(ui, eyebrow);
             }
             let title = ui.add(
-                egui::Label::new(RichText::new(heading.title).size(foundations::TEXT_PAGE_HEADING))
-                    .wrap(),
+                egui::Label::new(
+                    RichText::new(heading.title)
+                        .font(foundations::emphasis(ui, foundations::TEXT_PAGE_HEADING)),
+                )
+                .wrap(),
             );
             expose_heading(ui, &title, heading.title, 1);
             if let Some(description) = heading.description {
@@ -177,7 +180,9 @@ impl Widget for Field<'_> {
         let p = foundations::palette(ui);
         let id = ui.make_persistent_id(self.id_salt);
         ui.vertical(|ui| {
-            let label = ui.label(self.label);
+            let label = ui.label(
+                RichText::new(self.label).font(foundations::emphasis(ui, foundations::TEXT_BASE)),
+            );
             let mut edit = egui::TextEdit::singleline(self.value)
                 .id(id)
                 .desired_width(f32::INFINITY)
@@ -268,7 +273,9 @@ pub fn notice<R>(
         ui.set_width(ui.available_width());
         ui.style_mut().override_font_id = Some(FontId::proportional(foundations::TEXT_CONTROL));
         if let Some(title) = title {
-            ui.label(title);
+            ui.label(
+                RichText::new(title).font(foundations::emphasis(ui, foundations::TEXT_CONTROL)),
+            );
         }
         contents(ui)
     });
@@ -603,10 +610,16 @@ pub fn empty_state<R>(
                 let centred =
                     |text: RichText| egui::Label::new(text).wrap().halign(egui::Align::Center);
                 ui.add(centred(
-                    RichText::new(title).size(foundations::TEXT_BASE).strong().color(p.ink),
+                    RichText::new(title)
+                        .font(foundations::emphasis(ui, foundations::TEXT_BASE))
+                        .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT))
+                        .color(p.ink),
                 ));
                 ui.add(centred(
-                    RichText::new(explanation).size(foundations::TEXT_CONTROL).color(p.muted),
+                    RichText::new(explanation)
+                        .size(foundations::TEXT_CONTROL)
+                        .line_height(Some(foundations::TEXT_CONTROL * foundations::LINE_HEIGHT))
+                        .color(p.muted),
                 ));
                 ui.add_space(foundations::SPACE_2);
                 actions(ui)
