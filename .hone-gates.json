@@ -1,0 +1,34 @@
+{
+  "gates": [
+    {
+      "name": "format",
+      "command": "cargo fmt --check",
+      "required": true
+    },
+    {
+      "name": "lint",
+      "command": "cargo clippy --all-targets --all-features -- -D warnings",
+      "required": true
+    },
+    {
+      "name": "test",
+      "command": "cargo test --all-features",
+      "required": true
+    },
+    {
+      "name": "docs",
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo doc --no-deps",
+      "required": true
+    },
+    {
+      "name": "coverage",
+      "command": "cargo tarpaulin --fail-under 80",
+      "required": true
+    },
+    {
+      "name": "deny",
+      "command": "cargo deny check",
+      "required": true
+    }
+  ]
+}
