@@ -80,11 +80,26 @@ They set the build order of the missing components.
 | `table_inspector` | `templates::TableInspector` | Built, gaps | No skip link; no toolbar `actions` slot. |
 | `list_inspector` | `templates::ListInspector` | Built, gaps | No skip link. |
 
+## New in both libraries
+
+Stacey chose these components for both libraries. Armature writes each one's
+section of `UX-CONTRACT.md` as it builds it; the egui version follows that
+section, in this order. Each row moves to its tier's table once Armature's
+registry lists it.
+
+| Armature | armature-egui | State | Gaps or reason |
+| --- | --- | --- | --- |
+| `checkbox` | | Missing | Also a `field` type. Contract: "Checkbox field". |
+| `toast` | | Missing | Contract section not written yet. |
+| `dialog` | | Missing | Contract section not written yet. |
+| `sheet` | | Missing | Contract section not written yet. |
+| `tabs` | | Missing | Contract section not written yet. |
+
 ## Counts
 
 | State | Count |
 | --- | --- |
 | Built | 9 |
 | Built, gaps | 15 |
-| Missing | 13 |
+| Missing | 18 |
 | Web only | 0 |

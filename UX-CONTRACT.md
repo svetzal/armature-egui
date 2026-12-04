@@ -80,6 +80,24 @@ has it or this file says why it is platform-only.
 Each entry gives the APG pattern, the keys, the semantics and the default
 words. Behaviour not listed here follows the APG pattern.
 
+### Checkbox field
+
+- **Pattern:** APG Checkbox, dual-state, on the native checkbox.
+- **Keys:**
+  - **Tab:** the box is one Tab stop. A disabled box is not.
+  - **Space:** checks or unchecks the box.
+- **Behaviour:** a click on the label checks or unchecks the box. An
+  unchecked box submits "false"; a checked box submits "true"; a disabled box
+  submits nothing. The mixed state is not part of the field: no field or
+  group in a consumer needs it, and selection in Armature is single-select.
+  Add it here when a "select all" group needs it.
+- **Semantics:** a checkbox named by its visible label, described by its hint
+  and errors, and invalid while it has errors.
+- **Appearance:** a square box, `--armature-space-4` on a side, in the accent
+  colour, before its label in one row at least `--armature-target-size` tall.
+  The hint and errors sit below the row, as in every field.
+- **Words:** none by default. The label is required.
+
 ### empty_state
 
 - **Pattern:** none. It is not interactive. Its actions are buttons.
