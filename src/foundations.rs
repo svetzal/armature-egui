@@ -39,6 +39,9 @@ pub const SPACE_NOTICE: f32 = 11.0;
 pub const SPACE_NAV: f32 = 9.0;
 /// `--armature-space-rail-gap`: gap between the side navigation's parts and links.
 pub const SPACE_RAIL_GAP: f32 = 5.0;
+/// `--armature-space-shell`: the gutter between the page's content and the
+/// window's edges, which dialogs and toasts keep too.
+pub const SPACE_SHELL: f32 = 28.0;
 /// `--armature-space-text`: notice horizontal inset.
 pub const SPACE_TEXT: f32 = 14.0;
 /// `--armature-space-panel-content`: a panel's inset.

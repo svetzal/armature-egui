@@ -1259,12 +1259,12 @@ impl<'a> ToastGroup<'a> {
         let width = if narrow {
             room.width() - foundations::SPACE_4 * 2.0
         } else {
-            (foundations::SEARCH_WIDTH * 1.5).min(room.width() - SPACE_SHELL * 2.0)
+            (foundations::SEARCH_WIDTH * 1.5).min(room.width() - foundations::SPACE_SHELL * 2.0)
         };
         let corner = if narrow {
             foundations::SPACE_4
         } else {
-            SPACE_SHELL
+            foundations::SPACE_SHELL
         };
         let focused = ui.memory(egui::Memory::focused);
         let button_id = |kind: ToastKind| id.with(("dismiss", kind));
@@ -1377,8 +1377,6 @@ impl<'a> ToastGroup<'a> {
 
 /// Below this window width the toast stack spans the width.
 const NARROW_WIDTH: f32 = 640.0;
-/// `--armature-space-shell`: the stack's distance from the window's corner.
-const SPACE_SHELL: f32 = 28.0;
 
 /// Mark the region `ui` builds as a live region of `politeness`.
 fn live(ui: &Ui, politeness: accesskit::Live) {
