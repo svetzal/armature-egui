@@ -13,6 +13,7 @@
 //! - [`atoms`]: single controls.
 //! - [`molecules`]: headings, fields, notices, the theme switch, list rows
 //!   and empty states.
+//! - [`templates`]: complete workflows, such as a searchable list with details.
 //!
 //! ```no_run
 //! use armature_egui::{foundations, molecules};
@@ -31,3 +32,4 @@
 pub mod atoms;
 pub mod foundations;
 pub mod molecules;
+pub mod templates;
