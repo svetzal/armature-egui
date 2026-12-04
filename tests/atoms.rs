@@ -335,3 +335,13 @@ fn a_button_with_words_fills_a_justified_layout_and_an_icon_button_keeps_its_siz
     assert!((harness.get_by_label("Move up").rect().width() - 300.0).abs() < 0.5);
     assert!(harness.get_by_label("Duplicate").rect().width() < 40.0);
 }
+
+#[test]
+fn eyebrow_is_upper_case_text_one_line_of_armature_line_height_tall() {
+    let harness = harness().build_ui(|ui| {
+        atoms::eyebrow(ui, "Library");
+    });
+    let eyebrow = harness.get_by_label("LIBRARY");
+    assert_eq!(eyebrow.accesskit_node().role(), Role::Label);
+    assert!((eyebrow.rect().height() - 15.0).abs() < 0.01, "10 point text at 1.5");
+}

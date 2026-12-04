@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `eyebrow` is one line of Armature's 1.5 line height tall, 15 points, as
+  Armature's eyebrow is. It was egui's default line height for its size.
 - `theme_switch` is a radio group named "Theme", and its choices are named
   "System", "Light" and "Dark", as the UX contract says. They were radio
   buttons named "Theme: System" and so on. Its glyphs come from the icon set.

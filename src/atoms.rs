@@ -1130,6 +1130,7 @@ pub(crate) fn eyebrow_in(ui: &mut Ui, text: &str, colour: egui::Color32) -> Resp
         RichText::new(text.to_uppercase())
             .font(foundations::emphasis(ui, foundations::TEXT_EYEBROW))
             .extra_letter_spacing(foundations::TRACKING_EYEBROW)
+            .line_height(Some(foundations::TEXT_EYEBROW * foundations::LINE_HEIGHT))
             .color(colour),
     )
 }
