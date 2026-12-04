@@ -66,7 +66,7 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `side_nav` | `organisms::SideNav` | Built, gaps | The footnote is text, where Armature's is a slot. The narrow rail and the row layout come with `app_shell`. |
-| `top_bar` | | Missing | |
+| `top_bar` | `organisms::top_bar` | Built | |
 | `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 24 |
+| Built | 25 |
 | Built, gaps | 16 |
-| Missing | 3 |
+| Missing | 2 |
 | Web only | 0 |

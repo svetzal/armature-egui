@@ -42,6 +42,8 @@ pub const SPACE_RAIL_GAP: f32 = 5.0;
 /// `--armature-space-shell`: the gutter between the page's content and the
 /// window's edges, which dialogs and toasts keep too.
 pub const SPACE_SHELL: f32 = 28.0;
+/// `--armature-space-top-bar`: vertical padding of the top bar.
+pub const SPACE_TOP_BAR: f32 = 15.0;
 /// `--armature-space-text`: notice horizontal inset.
 pub const SPACE_TEXT: f32 = 14.0;
 /// `--armature-space-panel-content`: a panel's inset.
