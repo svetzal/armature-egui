@@ -92,14 +92,14 @@ registry lists it.
 | `field` type `checkbox` | `molecules::CheckboxField` | Built | Contract: "Checkbox field". The application owns the `bool`; there is no form submission, so no "true" or "false" values. |
 | `toast_group` | `organisms::ToastGroup` | Built | The Phoenix flash becomes one application-owned message per kind; `show` returns the kind to clear. Its 8 seconds count egui's input time. |
 | `dialog` | `organisms::Dialog` | Built | The actions slot is `show_with_actions`. |
-| `sheet` | | Missing | Contract: "Sheet". Modal or non-modal. |
+| `sheet` | `organisms::Sheet` | Built | `.modal(false)` for the non-modal sheet. |
 | `tabs` | | Missing | Contract: "Tabs". |
 
 ## Counts
 
 | State | Count |
 | --- | --- |
-| Built | 16 |
+| Built | 17 |
 | Built, gaps | 15 |
-| Missing | 11 |
+| Missing | 10 |
 | Web only | 0 |
