@@ -8,8 +8,8 @@ use crate::atoms::{self, Tone};
 use crate::foundations::{self, Palette};
 use crate::keys;
 use egui::{
-    AsIdSalt, Color32, FontId, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense,
-    Stroke, ThemePreference, Ui, Widget, WidgetInfo, accesskit,
+    AsIdSalt, Color32, FontId, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke,
+    ThemePreference, Ui, Widget, WidgetInfo, accesskit,
 };
 use std::sync::Arc;
 
@@ -179,32 +179,15 @@ impl Widget for Field<'_> {
     /// Returns the text control's response.
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
-        let id = ui.make_persistent_id(self.id_salt);
         ui.vertical(|ui| {
-            let label = ui.label(
-                RichText::new(self.label).font(foundations::emphasis(ui, foundations::TEXT_BASE)),
-            );
-            let mut edit = egui::TextEdit::singleline(self.value)
-                .id(id)
-                .desired_width(f32::INFINITY)
-                .min_size(egui::vec2(0.0, foundations::CONTROL_HEIGHT))
-                .margin(egui::Margin::symmetric(
-                    foundations::margin(foundations::SPACE_DETAIL),
-                    foundations::margin(foundations::SPACE_INPUT),
-                ));
+            let label = atoms::label(ui, self.label);
+            let mut input = atoms::Input::new(self.id_salt, self.value)
+                .labelled_by(label.id)
+                .invalid(self.error.is_some());
             if let Some(placeholder) = self.placeholder {
-                edit = edit.hint_text(placeholder);
+                input = input.placeholder(placeholder);
             }
-            let response = ui.add(edit).labelled_by(label.id);
-            if self.error.is_some() {
-                ui.painter().rect_stroke(
-                    response.rect,
-                    foundations::RADIUS_BASE,
-                    Stroke::new(foundations::BORDER_WIDTH, p.error_emphasis),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            atoms::focus_ring(ui, &response, p);
+            let response = ui.add(input);
             for (text, colour) in [(self.hint, p.muted), (self.error, p.error_emphasis)] {
                 if let Some(text) = text {
                     ui.add(
@@ -1089,277 +1072,13 @@ fn page_size_select(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Opt
     ui.add_space(foundations::SPACE_2);
     let choice = pagination.page_sizes.iter().position(|size| *size == pagination.page_size);
     let words: Vec<String> = pagination.page_sizes.iter().map(ToString::to_string).collect();
-    select(ui, "page-size", label.id, &words, choice.unwrap_or(0), p)
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    atoms::Select::new("page-size", &words, choice.unwrap_or(0))
+        .labelled_by(label.id)
+        .compact()
+        .show(ui)
+        .inner
         .map(|index| pagination.page_sizes[index])
-}
-
-/// What a closed select does with a key, or an open one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SelectKey {
-    /// Show the options with this one active.
-    Open(usize),
-    /// Make this option active.
-    Activate(usize),
-    /// Choose the active option and close.
-    Choose,
-    /// Choose the active option, close, and let the key move the focus on.
-    Leave,
-    /// Close without choosing.
-    Close,
-}
-
-/// How a select answers one unmodified key, as the WAI-ARIA select-only
-/// combobox pattern defines it, or `None` for a key it leaves alone.
-fn select_key(key: Key, open: Option<usize>, chosen: usize, last: usize) -> Option<SelectKey> {
-    match (open, key) {
-        (None, Key::ArrowDown | Key::ArrowUp | Key::Enter | Key::Space) => {
-            Some(SelectKey::Open(chosen))
-        }
-        (None, Key::Home) => Some(SelectKey::Open(0)),
-        (None, Key::End) => Some(SelectKey::Open(last)),
-        (Some(active), Key::ArrowDown) => Some(SelectKey::Activate((active + 1).min(last))),
-        (Some(active), Key::ArrowUp) => Some(SelectKey::Activate(active.saturating_sub(1))),
-        (Some(_), Key::Home) => Some(SelectKey::Activate(0)),
-        (Some(_), Key::End) => Some(SelectKey::Activate(last)),
-        (Some(_), Key::Enter | Key::Space) => Some(SelectKey::Choose),
-        (Some(_), Key::Tab) => Some(SelectKey::Leave),
-        (Some(_), Key::Escape) => Some(SelectKey::Close),
-        _ => None,
-    }
-}
-
-/// A select's open state: the active option while the options show.
-#[derive(Clone, Copy, Debug, Default)]
-struct SelectState {
-    open: Option<usize>,
-    choice: Option<usize>,
-}
-
-/// Apply this frame's keys to a focused select.
-fn select_keys(ui: &mut Ui, mut state: SelectState, chosen: usize, last: usize) -> SelectState {
-    for key in keys::pressed_alone(ui) {
-        let Some(action) = select_key(key, state.open, chosen, last) else {
-            continue;
-        };
-        if action != SelectKey::Leave {
-            ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
-            keys::hold_focus(ui);
-        }
-        match action {
-            SelectKey::Open(active) | SelectKey::Activate(active) => state.open = Some(active),
-            SelectKey::Choose | SelectKey::Leave => {
-                state.choice = state.open;
-                state.open = None;
-            }
-            SelectKey::Close => state.open = None,
-        }
-    }
-    state
-}
-
-/// A select-only combobox: Armature's `<select>`, named by the widget
-/// `label`. Returns the index the person chose when it differs from `chosen`.
-///
-/// Focus stays on the combobox while its options are open, and the active
-/// option is its active descendant. Closed, Down, Up, Enter and Space open
-/// the options at the chosen one, Home and End at the first and last. Open,
-/// Up and Down move through them without wrapping, Home and End go to the
-/// ends, Enter and Space choose, Escape closes, and Tab chooses and moves on.
-fn select(
-    ui: &mut Ui,
-    id_salt: &str,
-    label: egui::Id,
-    options: &[String],
-    chosen: usize,
-    p: Palette,
-) -> Option<usize> {
-    let id = ui.make_persistent_id(id_salt);
-    let open_id = id.with("open");
-    let mut state = SelectState {
-        open: ui.data(|data| data.get_temp::<usize>(open_id)),
-        choice: None,
-    };
-    if ui.memory(|memory| memory.has_focus(id)) {
-        state = select_keys(ui, state, chosen, options.len().saturating_sub(1));
-    }
-    let font = FontId::proportional(foundations::TEXT_CONTROL);
-    let widest = options
-        .iter()
-        .map(|words| ui.painter().layout_no_wrap(words.clone(), font.clone(), p.ink).size().x)
-        .fold(0.0, f32::max);
-    let size = egui::vec2(
-        widest + foundations::SPACE_3 * 3.0 + foundations::SPACE_2,
-        foundations::CONTROL_HEIGHT_COMPACT,
-    );
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    let response = ui.interact(rect, id, Sense::click()).labelled_by(label);
-    let shown = state.choice.unwrap_or(chosen);
-    if response.clicked() {
-        response.request_focus();
-        state.open = if state.open.is_some() {
-            None
-        } else {
-            Some(shown)
-        };
-    }
-    if ui.memory(|memory| memory.focused().is_some_and(|focused| focused != id)) {
-        state.open = None;
-    }
-    paint_select(ui, &response, &options[shown], &font, p);
-
-    let option_id = |index: usize| id.with(("option", index));
-    if let Some(active) = state.open {
-        let options = SelectOptions {
-            under: rect,
-            words: options,
-            active,
-            shown,
-            font: &font,
-        };
-        let (clicked, area) = select_options(ui, &options, option_id, p);
-        if clicked.is_some() {
-            state.choice = clicked;
-            state.open = None;
-            response.request_focus();
-        } else if area.clicked_elsewhere() && !response.clicked() {
-            state.open = None;
-        }
-    }
-
-    ui.ctx().accesskit_node_builder(response.id, |node| {
-        node.set_role(Role::ComboBox);
-        node.set_value(options[state.choice.unwrap_or(chosen)].as_str());
-        node.set_has_popup(accesskit::HasPopup::Listbox);
-        node.set_expanded(state.open.is_some());
-        if let Some(active) = state.open {
-            node.set_active_descendant(option_id(active).accesskit_id());
-        }
-    });
-    // While the options are open, Escape closes them rather than leaving the
-    // select, as egui otherwise would.
-    let filter = egui::EventFilter {
-        escape: state.open.is_some(),
-        ..Default::default()
-    };
-    ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
-    ui.data_mut(|data| match state.open {
-        Some(active) => {
-            data.insert_temp(open_id, active);
-        }
-        None => data.remove::<usize>(open_id),
-    });
-    state.choice.filter(|index| *index != chosen)
-}
-
-/// The closed select: its box, chosen words, chevron and focus ring.
-fn paint_select(ui: &Ui, response: &Response, words: &str, font: &FontId, p: Palette) {
-    let rect = response.rect;
-    let painter = ui.painter();
-    painter.rect(
-        rect,
-        foundations::RADIUS_BASE,
-        p.paper,
-        Stroke::new(foundations::BORDER_WIDTH, p.control_border),
-        egui::StrokeKind::Inside,
-    );
-    painter.text(
-        rect.left_center() + egui::vec2(foundations::SPACE_3, 0.0),
-        egui::Align2::LEFT_CENTER,
-        words,
-        font.clone(),
-        p.ink,
-    );
-    let chevron_rect = Rect::from_center_size(
-        rect.right_center() - egui::vec2(foundations::SPACE_3 * 1.5, 0.0),
-        egui::Vec2::splat(foundations::SPACE_3),
-    );
-    chevron(ui, chevron_rect, p.ink);
-    atoms::focus_ring(ui, response, p);
-}
-
-/// What the open options of a select show.
-struct SelectOptions<'a> {
-    under: Rect,
-    words: &'a [String],
-    active: usize,
-    shown: usize,
-    font: &'a FontId,
-}
-
-/// The open options in a listbox beneath the select. Returns the option
-/// clicked, if any, and the listbox's response.
-fn select_options(
-    ui: &Ui,
-    options: &SelectOptions<'_>,
-    option_id: impl Fn(usize) -> egui::Id,
-    p: Palette,
-) -> (Option<usize>, Response) {
-    let mut clicked = None;
-    let area = egui::Area::new(option_id(usize::MAX))
-        .order(egui::Order::Foreground)
-        .fixed_pos(options.under.left_bottom() + egui::vec2(0.0, foundations::SPACE_1))
-        .show(ui.ctx(), |ui| {
-            let listbox = egui::UiBuilder::new().accessibility_role(Role::ListBox);
-            ui.scope_builder(listbox, |ui| {
-                egui::Frame::new()
-                    .fill(p.paper)
-                    .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
-                    .corner_radius(foundations::RADIUS_BASE)
-                    .inner_margin(foundations::SPACE_1)
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        let size = egui::vec2(
-                            options.under.width() - foundations::SPACE_1 * 2.0,
-                            foundations::TARGET_SIZE + foundations::SPACE_1,
-                        );
-                        for (index, words) in options.words.iter().enumerate() {
-                            let (row, _) = ui.allocate_exact_size(size, Sense::hover());
-                            // The focus stays on the select: an option is
-                            // clickable but never a Tab stop.
-                            let option = ui.interact(row, option_id(index), Sense::CLICK);
-                            option.widget_info(|| {
-                                WidgetInfo::labeled(Role::ListBoxOption, true, words)
-                            });
-                            ui.ctx().accesskit_node_builder(option.id, |node| {
-                                node.set_selected(index == options.shown);
-                            });
-                            if index == options.active || option.hovered() {
-                                ui.painter().rect_filled(row, foundations::RADIUS_BASE, p.hover);
-                            }
-                            let colour = if index == options.shown {
-                                p.accent
-                            } else {
-                                p.ink
-                            };
-                            ui.painter().text(
-                                row.left_center() + egui::vec2(foundations::SPACE_2, 0.0),
-                                egui::Align2::LEFT_CENTER,
-                                words,
-                                options.font.clone(),
-                                colour,
-                            );
-                            if option.clicked() {
-                                clicked = Some(index);
-                            }
-                        }
-                    });
-            });
-        });
-    (clicked, area.response)
-}
-
-/// A downward chevron, drawn as vectors so no font glyph is needed.
-fn chevron(ui: &Ui, rect: Rect, colour: Color32) {
-    let centre = rect.center();
-    let half = rect.width().min(rect.height()) * 0.3;
-    ui.painter().add(egui::Shape::line(
-        vec![
-            centre + egui::vec2(-half, -half / 2.0),
-            centre + egui::vec2(0.0, half / 2.0),
-            centre + egui::vec2(half, -half / 2.0),
-        ],
-        Stroke::new(1.5, colour),
-    ));
 }
 
 /// `count` with its digits grouped in threes by commas, as Armature counts.

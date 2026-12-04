@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `label`, `Input` and `Select` atoms. `Input` is Armature's `input`
+  (and, with `Input::multiline`, its `textarea`): one control tall, named by a
+  visible label or an accessible name, with a placeholder, password mode, a
+  double-weight invalid boundary and Armature's dashed disabled treatment.
+  `Select` is the select-only combobox `pagination` already used, now public,
+  with Armature's 16-point chevron inset and an accent boundary on hover.
+  `Field` draws its control with `Input`, at Armature's 13-point control text.
+
 - The `link` atom (accent, underlined, a 24-point target; Enter follows it,
   Space does not), the `facts` molecule (a description list of small muted
   labels and emphasised values), the `record_header` molecule (a level 2

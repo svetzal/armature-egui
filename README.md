@@ -79,6 +79,10 @@ egui counterpart.
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
 | Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
+| Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
+| Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
+| Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
+| Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `status` | `atoms::badge` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
@@ -428,6 +432,8 @@ contract:
 - Record header inset: Armature's `record_header` has a 20px inline inset
   outside an inspector. `record_header` never has one, so it lines up with
   the panel or inspector content that holds it.
+- Select: `Select` chooses one option. Armature's `select` can also be a
+  native multiple select (a list box); there is no egui counterpart yet.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 
