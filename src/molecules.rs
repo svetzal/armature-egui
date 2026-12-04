@@ -410,12 +410,8 @@ fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
         egui::pos2(square.right() + foundations::SPACE_2, rect.center().y - words.size().y / 2.0);
     painter.galley(at, words, ink);
     if response.has_focus() {
-        painter.rect_stroke(
-            square.expand(foundations::FOCUS_OFFSET),
-            foundations::RADIUS_SMALL + foundations::FOCUS_OFFSET,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Outside,
-        );
+        // The browser draws a square outline around a native checkbox.
+        atoms::focus_outline(ui, square, 0.0, p);
     }
     response
 }
