@@ -254,6 +254,13 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** "Go"; the prompt "Choose a destination"; the hint "Choose a
   page, then Go."
 
+### side_nav
+
+- **Appearance:** the brand title wraps only between words. In the narrow
+  rail the title steps down to three quarters of `--armature-text-brand`, so
+  a one-word title fits; a single word still too long for the rail breaks
+  rather than overflow it.
+
 ### Skip links
 
 - **Behaviour:** `app_shell`'s skip link moves focus to the page heading.
@@ -290,9 +297,11 @@ words. Behaviour not listed here follows the APG pattern.
   not select. Only the selected tab's panel shows. Focus stays on a tab when
   it is selected, and across a redraw.
 - **Semantics:** a tablist named by the application's label, with its
-  orientation; tabs with a selected state, each controlling its panel; a
-  tabpanel named by its tab. The panel is focusable, so the keyboard reaches
-  a panel that holds no control.
+  orientation; tabs with a selected state; the selected tab controls its
+  panel, a tabpanel named by that tab. An unselected tab's panel need not
+  exist; where a library renders it, it is hidden and empty, and its tab may
+  control it. The panel is focusable, so the keyboard reaches a panel that
+  holds no control.
 - **Appearance:** the tabs sit in a row above the panel, on a line that
   spans the row. A tab is at least `--armature-target-size` tall. The
   selected tab has ink words and a `--armature-cue-width` bar in
