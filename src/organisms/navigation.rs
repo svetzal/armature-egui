@@ -57,6 +57,22 @@ pub struct SideNav<'a> {
     home_label: Option<&'a str>,
     mark: Option<egui::Image<'a>>,
     footnote: Option<&'a str>,
+    layout: RailLayout,
+    fill_height: bool,
+}
+
+/// How the app shell lays out its rail for the shell's width.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RailLayout {
+    /// A column of the brand, caption, links and footnote.
+    #[default]
+    Column,
+    /// A column whose brand title steps down to three quarters of its size,
+    /// so a one-word title fits the narrow rail.
+    Narrow,
+    /// A wrapping row across the top: the brand title, then the links. The
+    /// subtitle, caption and footnote hide.
+    Row,
 }
 
 /// What [`SideNav`] reports in a frame.
@@ -83,6 +99,8 @@ impl<'a> SideNav<'a> {
             home_label: None,
             mark: None,
             footnote: None,
+            layout: RailLayout::Column,
+            fill_height: false,
         }
     }
 
@@ -141,55 +159,99 @@ impl<'a> SideNav<'a> {
         self
     }
 
+    /// Lay the rail out for the app shell's width.
+    pub(crate) fn layout(mut self, layout: RailLayout) -> Self {
+        self.layout = layout;
+        self
+    }
+
+    /// Fill the available height, with the footnote at the foot of the rail.
+    pub(crate) fn fill_height(mut self) -> Self {
+        self.fill_height = true;
+        self
+    }
+
     /// Draw the rail across the available width.
     pub fn show(self, ui: &mut Ui) -> SideNavResponse {
         let p = foundations::palette(ui);
-        let frame = Frame::new().fill(p.rail_surface).inner_margin(Margin::symmetric(
-            foundations::margin(foundations::SPACE_TEXT),
-            foundations::margin(foundations::SPACE_6),
-        ));
+        let row = self.layout == RailLayout::Row;
+        let padding = if row {
+            Margin::same(foundations::margin(foundations::SPACE_3))
+        } else {
+            Margin::symmetric(
+                foundations::margin(foundations::SPACE_TEXT),
+                foundations::margin(foundations::SPACE_6),
+            )
+        };
+        let frame = Frame::new().fill(p.rail_surface).inner_margin(padding);
         let id = ui.make_persistent_id(self.id_salt);
         frame
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                if self.fill_height {
+                    ui.set_min_height(ui.available_height());
+                }
                 ui.spacing_mut().item_spacing = Vec2::new(0.0, foundations::SPACE_RAIL_GAP);
                 let home = self.brand(ui, p);
-                if let Some(caption) = self.section_label {
+                if let Some(caption) = self.section_label.filter(|_| !row) {
                     inset(ui, foundations::SPACE_DETAIL, foundations::SPACE_DETAIL, |ui| {
                         atoms::eyebrow_in(ui, caption, p.rail_muted)
                     });
                 }
-                let nav = UiBuilder::new()
-                    .accessibility_role(Role::Navigation)
-                    .accessibility_label(self.label);
-                let chosen = ui
-                    .scope_builder(nav, |ui| {
-                        let mut chosen = None;
-                        for (index, words) in self.links.iter().enumerate() {
-                            let link = id.with(("link", index));
-                            if rail_link(ui, link, words, self.current == Some(index), p).clicked()
-                            {
-                                chosen = Some(index);
-                            }
-                        }
-                        chosen
-                    })
-                    .inner;
-                if let Some(footnote) = self.footnote {
-                    inset(ui, foundations::SPACE_6, 0.0, |ui| {
-                        ui.label(
-                            RichText::new(footnote)
-                                .size(foundations::TEXT_MICRO)
-                                .line_height(Some(
-                                    foundations::TEXT_MICRO * foundations::LINE_HEIGHT,
-                                ))
-                                .color(p.rail_muted),
-                        )
+                let chosen = self.links(ui, id, p);
+                if let Some(footnote) = self.footnote.filter(|_| !row) {
+                    let at_foot = if self.fill_height {
+                        egui::Layout::bottom_up(egui::Align::Min)
+                    } else {
+                        *ui.layout()
+                    };
+                    ui.with_layout(at_foot, |ui| {
+                        inset(ui, foundations::SPACE_6, 0.0, |ui| {
+                            ui.label(
+                                RichText::new(footnote)
+                                    .size(foundations::TEXT_MICRO)
+                                    .line_height(Some(
+                                        foundations::TEXT_MICRO * foundations::LINE_HEIGHT,
+                                    ))
+                                    .color(p.rail_muted),
+                            )
+                        });
                     });
                 }
                 SideNavResponse { chosen, home }
             })
             .inner
+    }
+
+    /// The navigation landmark and its links: a column, or a wrapping row
+    /// of links as wide as their words. Returns the link chosen.
+    fn links(&self, ui: &mut Ui, id: Id, p: Palette) -> Option<usize> {
+        let nav = UiBuilder::new()
+            .accessibility_role(Role::Navigation)
+            .accessibility_label(self.label);
+        ui.scope_builder(nav, |ui| {
+            let row = self.layout == RailLayout::Row;
+            let mut chosen = None;
+            let mut draw = |ui: &mut Ui| {
+                for (index, words) in self.links.iter().enumerate() {
+                    let link = id.with(("link", index));
+                    let current = self.current == Some(index);
+                    if rail_link(ui, link, words, current, !row, p).clicked() {
+                        chosen = Some(index);
+                    }
+                }
+            };
+            if row {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::splat(foundations::SPACE_RAIL_GAP);
+                    draw(ui);
+                });
+            } else {
+                draw(ui);
+            }
+            chosen
+        })
+        .inner
     }
 
     /// Draw the brand, if there is one, with the divider under it. Returns
@@ -198,13 +260,18 @@ impl<'a> SideNav<'a> {
         if self.title.is_none() && self.subtitle.is_none() {
             return false;
         }
-        let shown = inset(ui, 0.0, foundations::SPACE_6, |ui| {
+        let row = self.layout == RailLayout::Row;
+        if row && self.title.is_none() {
+            return false;
+        }
+        let below = if row { 0.0 } else { foundations::SPACE_6 };
+        let shown = inset(ui, 0.0, below, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let (home, indent) = match self.title {
                 Some(title) => self.brand_title(ui, title, p),
                 None => (false, 0.0),
             };
-            if let Some(subtitle) = self.subtitle {
+            if let Some(subtitle) = self.subtitle.filter(|_| !row) {
                 let mut beside_mark = ui.available_rect_before_wrap();
                 beside_mark.min.x += indent;
                 ui.scope_builder(UiBuilder::new().max_rect(beside_mark), |ui| {
@@ -218,6 +285,9 @@ impl<'a> SideNav<'a> {
             }
             home
         });
+        if row {
+            return shown.inner;
+        }
         let edge = ui.min_rect();
         ui.painter().hline(
             edge.x_range(),
@@ -243,10 +313,15 @@ impl<'a> SideNav<'a> {
             (mark, size)
         });
         let indent = mark.as_ref().map_or(0.0, |(_, size)| size.x + foundations::SPACE_2);
+        let size = if self.layout == RailLayout::Narrow {
+            foundations::TEXT_BRAND * 0.75
+        } else {
+            foundations::TEXT_BRAND
+        };
         let format = egui::TextFormat {
-            font_id: foundations::emphasis(ui, foundations::TEXT_BRAND),
+            font_id: foundations::emphasis(ui, size),
             extra_letter_spacing: foundations::TRACKING_BRAND,
-            line_height: Some(foundations::TEXT_BRAND * foundations::LINE_HEIGHT),
+            line_height: Some(size * foundations::LINE_HEIGHT),
             color: p.rail_text,
             ..Default::default()
         };
@@ -303,15 +378,16 @@ fn inset<R>(
 }
 
 /// One link in the rail: rail text, or the current page's surface and
-/// emphasis, at least [`foundations::TARGET_ENHANCED`] tall.
-fn rail_link(ui: &mut Ui, id: Id, words: &str, current: bool, p: Palette) -> Response {
+/// emphasis, at least [`foundations::TARGET_ENHANCED`] tall, across the rail
+/// when it `fill`s and as wide as its words otherwise.
+fn rail_link(ui: &mut Ui, id: Id, words: &str, current: bool, fill: bool, p: Palette) -> Response {
     let (font, colour) = if current {
         (foundations::emphasis(ui, foundations::TEXT_BASE), p.rail_current_text)
     } else {
         (egui::FontId::proportional(foundations::TEXT_BASE), p.rail_text)
     };
     let padding = Vec2::new(foundations::SPACE_3, foundations::SPACE_NAV);
-    let link = nav_link(ui, id, words, current, font, padding);
+    let link = nav_link(ui, id, words, current, font, padding, fill);
     let painter = ui.painter();
     if current {
         painter.rect_filled(link.rect, foundations::RADIUS_BASE, p.rail_current_surface);
@@ -362,8 +438,9 @@ impl NavLink {
 
 /// Lay out a link named by its `words`, at least
 /// [`foundations::TARGET_ENHANCED`] tall with `padding` around the words,
-/// marked as the current page when `current`. Enter or a click follows it
-/// and Space does not, as on the web.
+/// marked as the current page when `current`, across the available width
+/// when it `fill`s and as wide as its words otherwise. Enter or a click
+/// follows it and Space does not, as on the web.
 fn nav_link(
     ui: &mut Ui,
     id: Id,
@@ -371,14 +448,20 @@ fn nav_link(
     current: bool,
     font: egui::FontId,
     padding: Vec2,
+    fill: bool,
 ) -> NavLink {
-    let width = ui.available_width();
+    let room = ui.available_width();
     let galley = ui.painter().layout(
         words.to_owned(),
         font,
         egui::Color32::PLACEHOLDER,
-        width - 2.0 * padding.x,
+        room - 2.0 * padding.x,
     );
+    let width = if fill {
+        room
+    } else {
+        galley.size().x + 2.0 * padding.x
+    };
     let height = (galley.size().y + 2.0 * padding.y).max(foundations::TARGET_ENHANCED);
     let rect = ui.allocate_space(Vec2::new(width, height)).1;
     let mut response = ui.interact(rect, id, Sense::click());
@@ -653,7 +736,7 @@ fn grouped_link(ui: &mut Ui, id: Id, words: &str, current: bool, p: Palette) -> 
         egui::FontId::proportional(foundations::TEXT_CONTROL)
     };
     let padding = Vec2::new(foundations::SPACE_NAV, foundations::SPACE_INPUT);
-    let link = nav_link(ui, id, words, current, font, padding);
+    let link = nav_link(ui, id, words, current, font, padding, true);
     let painter = ui.painter();
     if current {
         painter.rect_filled(link.rect, foundations::RADIUS_SMALL, p.selected);

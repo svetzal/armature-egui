@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `page_heading` title is one line of Armature's 1.5 line height per
+  line, 45 points, as Armature's `h1` is. It was egui's default line height
+  for its size. It takes the focus when asked to, which the app shell's skip
+  link does, and draws the focus ring while it has it.
 - `eyebrow` is one line of Armature's 1.5 line height tall, 15 points, as
   Armature's eyebrow is. It was egui's default line height for its size.
 - `theme_switch` is a radio group named "Theme", and its choices are named
@@ -19,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `AppShell` template, Armature's `app_shell`: a skip link to the page
+  heading, the side navigation as a rail, the top bar, and a main landmark
+  named by the page heading. The rail narrows under 800 points and becomes a
+  row of links above the page under 520. The content area is a nav layout.
+  `ShellPart` tells the application which part to draw.
 - The `GroupedNav` organism, Armature's `grouped_nav`: captioned groups of
   links in a navigation landmark, with `NavGroup` for each group and
   `Destination` for the link chosen. Inside a nav layout narrower than 760

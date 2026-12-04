@@ -24,6 +24,17 @@ use egui::{Frame, Margin, RichText, Role, Stroke, Ui, UiBuilder};
 /// # });
 /// ```
 pub fn top_bar<R>(ui: &mut Ui, context: &str, actions: impl FnOnce(&mut Ui) -> R) -> R {
+    top_bar_inset(ui, context, foundations::SPACE_SHELL, actions)
+}
+
+/// A [`top_bar`] whose context and actions stand `inline` in from its
+/// edges, as in the app shell's narrowest layout.
+pub(crate) fn top_bar_inset<R>(
+    ui: &mut Ui,
+    context: &str,
+    inline: f32,
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let p = foundations::palette(ui);
     let banner = UiBuilder::new().accessibility_role(Role::Banner).accessibility_label(context);
     ui.scope_builder(banner, |ui| {
@@ -32,7 +43,7 @@ pub fn top_bar<R>(ui: &mut Ui, context: &str, actions: impl FnOnce(&mut Ui) -> R
         let frame = Frame::new()
             .fill(p.paper)
             .inner_margin(Margin::symmetric(
-                foundations::margin(foundations::SPACE_SHELL),
+                foundations::margin(inline),
                 foundations::margin(foundations::SPACE_TOP_BAR),
             ))
             .outer_margin(Margin {

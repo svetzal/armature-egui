@@ -29,6 +29,20 @@ fn page_heading_is_a_level_one_heading_with_its_context_and_description() {
 }
 
 #[test]
+fn the_page_title_is_30_points_on_armatures_line_height_and_wraps() {
+    let harness = harness().with_size(egui::vec2(240.0, 300.0)).build_ui(|ui| {
+        page_heading(ui, &PageHeading::new("Records"), |_| ());
+        page_heading(ui, &PageHeading::new("Records held for the library"), |_| ());
+    });
+    let one = harness.get_by_role_and_label(Role::Heading, "Records").rect();
+    assert!((one.height() - 45.0).abs() < 0.5, "30 points at 1.5: {}", one.height());
+    let two = harness
+        .get_by_role_and_label(Role::Heading, "Records held for the library")
+        .rect();
+    assert!((two.height() - 90.0).abs() < 0.5, "two lines: {}", two.height());
+}
+
+#[test]
 fn page_heading_returns_what_its_actions_return() {
     let mut added = false;
     let mut harness = harness().build_ui(|ui| {

@@ -18,7 +18,8 @@
 //!   and empty states.
 //! - [`organisms`]: side and grouped navigation, the top bar, menus, dialogs,
 //!   sheets, tabs, toasts and the data table.
-//! - [`templates`]: complete workflows, such as a searchable list with details.
+//! - [`templates`]: the application shell, and complete workflows, such as a
+//!   searchable list with details.
 //!
 //! ```no_run
 //! use armature_egui::{foundations, molecules};

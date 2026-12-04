@@ -13,8 +13,10 @@ use egui::{
 mod navigation;
 mod top_bar;
 
+pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
 pub use top_bar::top_bar;
+pub(crate) use top_bar::top_bar_inset;
 
 /// An action menu: Armature's `action_menu` organism, the WAI-ARIA Menu
 /// Button pattern.

@@ -1,15 +1,21 @@
-//! Complete workflows composed from molecules.
+//! Complete workflows and the application frame, composed from organisms,
+//! molecules and atoms.
 
 use crate::atoms::{self, ButtonVariant};
 use crate::foundations;
 use crate::keys;
+use crate::layouts;
 use crate::molecules::{
-    ListRow, Pagination, PaginationIntent, announce, empty_state, expose_heading, group_digits,
-    pagination,
+    ListRow, PageHeading, Pagination, PaginationIntent, announce, empty_state, expose_heading,
+    group_digits, page_heading_title, pagination,
 };
-use crate::organisms::{Column, DataTable, DataTableIntent, Density, SortDirection, SortLabel};
+use crate::organisms::{
+    self, Column, DataTable, DataTableIntent, Density, RailLayout, SideNav, SideNavResponse,
+    SortDirection, SortLabel,
+};
 use egui::{
-    Align, AsIdSalt, FontId, IdSalt, Layout, Rect, RichText, Sense, Stroke, Ui, WidgetInfo,
+    Align, AsIdSalt, FontId, IdSalt, Layout, Rect, RichText, Role, Sense, Stroke, Ui, Vec2,
+    WidgetInfo,
 };
 
 /// One record a [`ListInspector`] lists. The application builds these from
@@ -798,4 +804,252 @@ fn moved_to(ui: &Ui, from: usize, last: usize) -> Option<usize> {
             _ => at,
         }
     })
+}
+
+/// A part of the page that an [`AppShell`] asks the application to draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellPart {
+    /// The actions at the trailing end of the top bar.
+    TopActions,
+    /// The actions beside the page heading.
+    HeadingActions,
+    /// The page's content, under the heading.
+    Content,
+}
+
+/// The application's frame: a skip link, the side navigation, the top bar,
+/// and a main region with the page heading over the content. Armature's
+/// `app_shell` template.
+///
+/// The skip link is the first Tab stop and shows only while it has the
+/// focus. Enter or a click on it moves the focus to the page heading, so a
+/// keyboard reaches the page without passing every link in the rail. The
+/// main region is a main landmark named by the page heading.
+///
+/// [`AppShell::show`] fills the available space with the canvas colour. The
+/// rail is 210 points wide; when the shell is narrower than 800 points it
+/// is 155 points wide and the brand title steps down to three quarters of
+/// its size; when the shell is narrower than 520 points the rail becomes a
+/// wrapping row across the top, without its subtitle, caption or footnote.
+/// The content area is a [`crate::layouts::nav_layout`].
+///
+/// `part` draws each [`ShellPart`] in turn. The application owns the
+/// current page, the navigation and the theme.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::PageHeading;
+/// use armature_egui::organisms::SideNav;
+/// use armature_egui::templates::{AppShell, ShellPart};
+///
+/// let mut current = 0;
+/// let nav = SideNav::new("rail", &["Overview", "Guidance"]).title("Library").current(current);
+/// let chosen = AppShell::new("shell", nav, "Library / Examples", PageHeading::new("Overview"))
+///     .show(ui, |ui, part| {
+///         if part == ShellPart::Content {
+///             ui.label("Synthetic content");
+///         }
+///     })
+///     .chosen;
+/// if let Some(chosen) = chosen {
+///     current = chosen;
+/// }
+/// # });
+/// ```
+#[must_use = "show the shell with `AppShell::show`"]
+pub struct AppShell<'a> {
+    id_salt: IdSalt,
+    nav: SideNav<'a>,
+    context: &'a str,
+    heading: PageHeading<'a>,
+    skip_label: &'a str,
+}
+
+/// Below this shell width the rail narrows.
+const RAIL_NARROW_BELOW: f32 = 800.0;
+/// Below this shell width the rail becomes a row across the top.
+const RAIL_ROW_BELOW: f32 = 520.0;
+/// `--armature-rail-width`: the rail's width.
+const RAIL_WIDTH: f32 = 210.0;
+/// `--armature-rail-width-narrow`: the rail's width in a narrow shell.
+const RAIL_WIDTH_NARROW: f32 = 155.0;
+
+impl<'a> AppShell<'a> {
+    /// A shell with the side navigation `nav`, the top bar's `context`, and
+    /// the page's `heading`.
+    pub fn new(
+        id_salt: impl AsIdSalt,
+        nav: SideNav<'a>,
+        context: &'a str,
+        heading: PageHeading<'a>,
+    ) -> Self {
+        Self {
+            id_salt: IdSalt::new(id_salt),
+            nav,
+            context,
+            heading,
+            skip_label: "Skip to main content",
+        }
+    }
+
+    /// The skip link's words, instead of "Skip to main content".
+    pub fn skip_label(mut self, label: &'a str) -> Self {
+        self.skip_label = label;
+        self
+    }
+
+    /// Draw the shell across the available space, asking `part` for each
+    /// [`ShellPart`]. Returns what the side navigation reported.
+    pub fn show(self, ui: &mut Ui, mut part: impl FnMut(&mut Ui, ShellPart)) -> SideNavResponse {
+        let p = foundations::palette(ui);
+        let id = ui.make_persistent_id(self.id_salt);
+        let area = ui.available_rect_before_wrap();
+        ui.painter().rect_filled(area, 0.0, p.canvas);
+        let skip = skip_link(ui, id.with("skip"), self.skip_label, area, p);
+        let width = area.width();
+        let layout = if width < RAIL_ROW_BELOW {
+            RailLayout::Row
+        } else if width < RAIL_NARROW_BELOW {
+            RailLayout::Narrow
+        } else {
+            RailLayout::Column
+        };
+        let nav = self.nav.layout(layout);
+        let main = Main {
+            context: self.context,
+            heading: &self.heading,
+            skip,
+            spacing: ui.spacing().item_spacing,
+        };
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::ZERO;
+            if layout == RailLayout::Row {
+                let chosen = nav.show(ui);
+                main.show(ui, foundations::SPACE_4, &mut part);
+                return chosen;
+            }
+            let rail = if layout == RailLayout::Narrow {
+                RAIL_WIDTH_NARROW
+            } else {
+                RAIL_WIDTH
+            };
+            ui.horizontal_top(|ui| {
+                let column = |width: f32| Vec2::new(width, area.height());
+                let top_down = Layout::top_down(Align::Min);
+                let chosen = ui
+                    .allocate_ui_with_layout(column(rail), top_down, |ui| {
+                        ui.set_width(rail);
+                        nav.fill_height().show(ui)
+                    })
+                    .inner;
+                let rest = ui.available_width();
+                ui.allocate_ui_with_layout(column(rest), top_down, |ui| {
+                    ui.set_width(rest);
+                    main.show(ui, foundations::SPACE_SHELL, &mut part);
+                });
+                chosen
+            })
+            .inner
+        })
+        .inner
+    }
+}
+
+/// The shell's main column: the top bar, then the main landmark with the
+/// page heading over the content.
+struct Main<'a> {
+    context: &'a str,
+    heading: &'a PageHeading<'a>,
+    /// Whether the skip link was activated this frame.
+    skip: bool,
+    /// The caller's spacing, which the content keeps.
+    spacing: Vec2,
+}
+
+impl Main<'_> {
+    /// Draw the column with its parts standing `inline` in from its edges.
+    fn show(&self, ui: &mut Ui, inline: f32, part: &mut impl FnMut(&mut Ui, ShellPart)) {
+        // The shell's own parts sit flush; what the application draws keeps
+        // the caller's spacing.
+        let mut draw = |ui: &mut Ui, which: ShellPart| {
+            ui.spacing_mut().item_spacing = self.spacing;
+            part(ui, which);
+        };
+        organisms::top_bar_inset(ui, self.context, inline, |ui| draw(ui, ShellPart::TopActions));
+        let main = egui::UiBuilder::new().accessibility_role(Role::Main);
+        ui.scope_builder(main, |ui| {
+            let region = ui.unique_id();
+            let side = foundations::margin(inline);
+            let heading = egui::Frame::new().inner_margin(egui::Margin {
+                left: side,
+                right: side,
+                top: foundations::margin(foundations::SPACE_6),
+                bottom: foundations::margin(foundations::SPACE_4),
+            });
+            let title = heading
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    page_heading_title(ui, self.heading, |ui| draw(ui, ShellPart::HeadingActions)).0
+                })
+                .inner;
+            ui.ctx().accesskit_node_builder(region, |node| {
+                node.push_labelled_by(title.id.accesskit_id());
+            });
+            if self.skip {
+                title.request_focus();
+            }
+            let content = egui::Frame::new().inner_margin(egui::Margin {
+                left: side,
+                right: side,
+                top: 0,
+                bottom: foundations::margin(foundations::SPACE_SHELL),
+            });
+            content.show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                layouts::nav_layout(ui, |ui| draw(ui, ShellPart::Content));
+            });
+        });
+    }
+}
+
+/// The shell's skip link at its top-left corner, shown only while it has
+/// the focus. Returns whether it was activated.
+fn skip_link(ui: &mut Ui, id: egui::Id, words: &str, area: Rect, p: foundations::Palette) -> bool {
+    let format = egui::TextFormat {
+        font_id: FontId::proportional(foundations::TEXT_BASE),
+        color: p.ink,
+        underline: Stroke::new(foundations::BORDER_WIDTH, p.ink),
+        line_height: Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT),
+        ..Default::default()
+    };
+    let galley = ui
+        .painter()
+        .layout_job(egui::text::LayoutJob::single_section(words.to_owned(), format));
+    let padding = Vec2::splat(foundations::SPACE_3);
+    let rect = Rect::from_min_size(
+        area.min + Vec2::splat(foundations::SPACE_4),
+        galley.size() + padding * 2.0,
+    );
+    // Hidden, it is a Tab stop and nothing more, so a click on what lies
+    // beneath it reaches that.
+    let sense = if ui.memory(|memory| memory.has_focus(id)) {
+        Sense::click()
+    } else {
+        Sense::FOCUSABLE
+    };
+    let mut response = ui.interact(rect, id, sense);
+    response.widget_info(|| WidgetInfo::labeled(egui::Role::Link, ui.is_enabled(), words));
+    atoms::activate_as_link(ui, &mut response);
+    if response.has_focus() {
+        let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, id));
+        painter.rect_filled(rect, 0.0, p.paper);
+        painter.galley(rect.min + padding, galley, p.ink);
+        painter.rect_stroke(
+            rect.expand(foundations::FOCUS_OFFSET),
+            0.0,
+            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
+            egui::StrokeKind::Outside,
+        );
+    }
+    response.clicked()
 }
