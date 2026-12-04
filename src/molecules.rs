@@ -472,22 +472,49 @@ fn theme_icon(ui: &Ui, rect: Rect, choice: ThemePreference, colour: Color32) {
     }
 }
 
-/// A selectable row with a label and an optional secondary line.
+/// A selectable row with a label and an optional secondary line: Armature's
+/// `list_row`.
 ///
-/// The whole row is one button named by its label, which reports whether it
-/// is selected (pressed). A selected row has the selected surface and a cue
-/// bar along its leading edge, so selection never rests on colour alone. The
-/// secondary line describes the row. Long text ends in an ellipsis.
+/// The row is one single-select listbox option named by its label, which
+/// reports whether it is selected. Place rows in a [`Ui`] whose
+/// accessibility role is a list box, named for what it lists, as
+/// [`crate::templates::ListInspector`] does. A selected row has the selected
+/// surface and an accent bar along its leading edge, so selection never rests
+/// on colour alone. The secondary line describes the row. Each row ends in a
+/// one-point divider.
+///
+/// The row is at least [`foundations::ROW_HEIGHT`] tall, divider included,
+/// and grows with its text, which wraps: a row with a secondary line is 61
+/// points tall. The label is [`foundations::TEXT_CONTROL`] at the emphasis
+/// weight; the secondary line is muted [`foundations::TEXT_MICRO`]. The focus
+/// ring sits inside the row and covers the selected bar.
 ///
 /// The caller owns selection: check [`Response::clicked`] and pass the new
 /// state back on the next frame. Give each row an `id_salt` drawn from the
 /// record it shows, so focus follows the record when the list changes.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::ListRow;
+///
+/// let listbox = egui::UiBuilder::new()
+///     .accessibility_role(egui::accesskit::Role::ListBox)
+///     .accessibility_label("Trees");
+/// ui.scope_builder(listbox, |ui| {
+///     let row = ListRow::new("alder", "Alder").secondary("Wet ground").selected(true);
+///     if ui.add(row).clicked() {
+///         // Select the alder.
+///     }
+/// });
+/// # });
+/// ```
 #[must_use = "add the row with `ui.add(row)`"]
 pub struct ListRow<'a> {
     id_salt: IdSalt,
     label: &'a str,
     secondary: Option<&'a str>,
     selected: bool,
+    tab_stop: bool,
 }
 
 impl<'a> ListRow<'a> {
@@ -498,7 +525,15 @@ impl<'a> ListRow<'a> {
             label,
             secondary: None,
             selected: false,
+            tab_stop: true,
         }
+    }
+
+    /// Whether Tab can reach the row. A list that is one Tab stop makes
+    /// only one row reachable and moves the focus between rows itself.
+    pub(crate) fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.tab_stop = tab_stop;
+        self
     }
 
     /// A second, muted line beneath the label.
@@ -515,51 +550,68 @@ impl<'a> ListRow<'a> {
 }
 
 impl Widget for ListRow<'_> {
+    /// Returns the row's response. Its rectangle includes the divider.
     fn ui(self, ui: &mut Ui) -> Response {
-        const INSET: f32 = foundations::SPACE_DETAIL + foundations::CUE_WIDTH;
         let p = foundations::palette(ui);
-        let (_, rect) =
-            ui.allocate_space(egui::vec2(ui.available_width(), foundations::ROW_HEIGHT));
-        let response = ui.interact(rect, ui.make_persistent_id(self.id_salt), Sense::click());
-        response.widget_info(|| {
-            WidgetInfo::selected(Role::Button, ui.is_enabled(), self.selected, self.label)
-        });
-        if let Some(secondary) = self.secondary {
-            ui.ctx().accesskit_node_builder(response.id, |node| {
+        let width = ui.available_width();
+        let text_width = (width - foundations::SPACE_4 * 2.0).max(0.0);
+        let label_font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+        let lines: Vec<_> =
+            std::iter::once(text_block(ui, self.label, label_font, p.ink, text_width))
+                .chain(self.secondary.map(|text| {
+                    let font = FontId::proportional(foundations::TEXT_MICRO);
+                    text_block(ui, text, font, p.muted, text_width)
+                }))
+                .collect();
+        let text_height: f32 = lines.iter().map(|line| line.height).sum();
+        let height = (text_height + foundations::SPACE_3 * 2.0 + foundations::BORDER_WIDTH)
+            .max(foundations::ROW_HEIGHT);
+        let (_, rect) = ui.allocate_space(egui::vec2(width, height));
+        let sense = if self.tab_stop {
+            Sense::click()
+        } else {
+            Sense::CLICK
+        };
+        let response = ui.interact(rect, ui.make_persistent_id(self.id_salt), sense);
+        response
+            .widget_info(|| WidgetInfo::labeled(Role::ListBoxOption, ui.is_enabled(), self.label));
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_selected(self.selected);
+            if let Some(secondary) = self.secondary {
                 node.set_description(secondary);
-            });
-        }
+            }
+        });
         if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
             let fill = if self.selected {
                 p.selected
-            } else if response.hovered() {
+            } else if response.hovered() || response.has_focus() {
                 p.hover
             } else {
                 Color32::TRANSPARENT
             };
-            ui.painter().rect_filled(rect, 0.0, fill);
+            painter.rect_filled(rect, 0.0, fill);
+            let divider_top = rect.bottom() - foundations::BORDER_WIDTH;
             if self.selected {
-                let cue = Rect::from_min_size(
+                let cue = Rect::from_min_max(
                     rect.min,
-                    egui::vec2(foundations::CUE_WIDTH, rect.height()),
+                    egui::pos2(rect.left() + foundations::CUE_WIDTH, divider_top),
                 );
-                ui.painter().rect_filled(cue, 0.0, p.selected_cue);
+                painter.rect_filled(cue, 0.0, p.accent);
             }
-            let width = (rect.width() - INSET * 2.0).max(0.0);
-            let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-            let lines: Vec<_> = std::iter::once((self.label, foundations::TEXT_BASE, p.ink))
-                .chain(self.secondary.map(|text| (text, foundations::TEXT_SMALL, p.muted)))
-                .map(|(text, size, colour)| (truncated(ui, text, size, colour, width), colour))
-                .collect();
-            let height: f32 = lines.iter().map(|(galley, _)| galley.size().y).sum();
-            let mut top = rect.center().y - height / 2.0;
-            for (galley, colour) in lines {
-                let line_height = galley.size().y;
-                painter.galley(egui::pos2(rect.left() + INSET, top), galley, colour);
-                top += line_height;
+            let divider = Rect::from_min_max(egui::pos2(rect.left(), divider_top), rect.max);
+            painter.rect_filled(divider, 0.0, p.line);
+            let mut top = rect.top() + (divider_top - rect.top() - text_height) / 2.0;
+            for line in lines {
+                painter.galley(
+                    egui::pos2(rect.left() + foundations::SPACE_4, top),
+                    line.galley,
+                    p.ink,
+                );
+                top += line.height;
             }
             if response.has_focus() {
-                ui.painter().rect_stroke(
+                painter.rect_stroke(
                     rect,
                     0.0,
                     Stroke::new(foundations::FOCUS_WIDTH, p.focus),
@@ -571,14 +623,29 @@ impl Widget for ListRow<'_> {
     }
 }
 
-/// One line of text, cut with an ellipsis to fit `width`.
-fn truncated(ui: &Ui, text: &str, size: f32, colour: Color32, width: f32) -> Arc<egui::Galley> {
-    let mut job =
-        egui::text::LayoutJob::simple(text.into(), FontId::proportional(size), colour, width);
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = true;
-    job.break_on_newline = false;
-    ui.painter().layout_job(job)
+/// Laid-out text and the height Armature's line height gives it.
+struct TextBlock {
+    galley: Arc<egui::Galley>,
+    height: f32,
+}
+
+/// Wrapping text at Armature's line height. The height is exact, where the
+/// galley's own height is rounded to whole pixels.
+fn text_block(ui: &Ui, text: &str, font_id: FontId, colour: Color32, width: f32) -> TextBlock {
+    let line_height = font_id.size * foundations::LINE_HEIGHT;
+    let format = egui::TextFormat {
+        line_height: Some(line_height),
+        font_id,
+        color: colour,
+        ..Default::default()
+    };
+    let mut job = egui::text::LayoutJob::single_section(text.into(), format);
+    job.wrap.max_width = width;
+    let galley = ui.painter().layout_job(job);
+    // A row count is small, so it is exact as a float.
+    #[allow(clippy::cast_precision_loss)]
+    let height = galley.rows.len() as f32 * line_height;
+    TextBlock { galley, height }
 }
 
 /// What an empty list, panel or region means, in words, with a way forward.
