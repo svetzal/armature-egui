@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Toolbar` molecule, Armature's `toolbar`: the WAI-ARIA Toolbar
+  pattern. Its groups, named or not, are divided by separators, in a
+  wrapping row or vertically. It is one Tab stop, on the control last
+  focused; the arrow keys move between enabled controls and wrap, Home and
+  End go to the ends, and a control added with `add_field` keeps its own
+  keys.
+- In a layout that justifies across, a `Button` with words fills the width,
+  as a vertical toolbar's buttons do; an icon-only button keeps its size.
 - The `layouts` module, Armature's layouts: `stack`, `cluster`, `grid` and
   `split`. They arrange children with the 16 point gap and add nothing
   else. A grid fits as many 192 point columns as the width holds, one below

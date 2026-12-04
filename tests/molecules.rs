@@ -6,7 +6,7 @@ use armature_egui::atoms::{self, ButtonVariant, Tone, status};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::{
     CheckboxField, Field, IconButton, ListRow, PageHeading, Pagination, PaginationIntent,
-    RecordHeader, ThemeSwitchLabels, empty_state, facts, notice, page_heading, pagination,
+    RecordHeader, ThemeSwitchLabels, Toolbar, empty_state, facts, notice, page_heading, pagination,
     record_header, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
@@ -1004,4 +1004,245 @@ fn checkbox_is_one_tab_stop_and_a_disabled_one_is_none() {
     subscribe.click();
     harness.run();
     assert!(!harness.state().1);
+}
+
+struct Editing {
+    items: usize,
+    hidden_shown: bool,
+    arranged: usize,
+}
+
+/// The catalogue's toolbar example between two buttons, and a vertical one.
+fn toolbar_harness() -> egui_kittest::Harness<'static, Editing> {
+    harness().build_ui_state(
+        |ui, state: &mut Editing| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            Toolbar::new("actions", "Item actions").show(ui, |bar| {
+                bar.group(|group| {
+                    if group.add(IconButton::new("Add", Icon::Plus)).clicked() {
+                        state.items += 1;
+                    }
+                    group.add(IconButton::new("Edit", Icon::Pencil));
+                    let delete = state.items > 0;
+                    if group
+                        .add(|ui: &mut egui::Ui| {
+                            ui.add_enabled(delete, IconButton::new("Delete", Icon::Trash2))
+                        })
+                        .clicked()
+                    {
+                        state.items -= 1;
+                    }
+                });
+                bar.named_group("View", |group| {
+                    let shown =
+                        IconButton::new("Show hidden items", Icon::Eye).pressed(state.hidden_shown);
+                    if group.add(shown).clicked() {
+                        state.hidden_shown = !state.hidden_shown;
+                    }
+                });
+                bar.group(|group| group.add(IconButton::new("More actions", Icon::Ellipsis)));
+            });
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+            Toolbar::new("arrangement", "Arrangement").vertical().show(ui, |bar| {
+                bar.group(|group| {
+                    for words in ["Move up", "Move down"] {
+                        if group.add(atoms::Button::new(words)).clicked() {
+                            state.arranged += 1;
+                        }
+                    }
+                });
+                bar.group(|group| group.add(IconButton::new("Duplicate", Icon::Copy)));
+            });
+        },
+        Editing {
+            items: 1,
+            hidden_shown: false,
+            arranged: 0,
+        },
+    )
+}
+
+fn focused_name<State>(harness: &egui_kittest::Harness<'_, State>) -> Option<String> {
+    harness
+        .query_all(egui_kittest::kittest::By::new())
+        .find(egui_kittest::Node::is_focused)
+        .and_then(|node| node.accesskit_node().label())
+}
+
+fn press<State>(
+    harness: &mut egui_kittest::Harness<'_, State>,
+    modifiers: Modifiers,
+    key: Key,
+) -> Option<String> {
+    harness.key_press_modifiers(modifiers, key);
+    harness.run();
+    focused_name(harness)
+}
+
+#[test]
+fn toolbar_is_named_with_its_orientation_and_named_groups() {
+    let harness = toolbar_harness();
+    let before = harness.get_by_label("Before").rect();
+    let add = harness.get_by_label("Add").rect();
+    assert!(add.top() - before.bottom() < 16.0, "the row follows, not centred in the window");
+    let toolbar = harness.get_by_role_and_label(Role::Toolbar, "Item actions");
+    assert_eq!(
+        toolbar.accesskit_node().data().orientation(),
+        Some(egui::accesskit::Orientation::Horizontal)
+    );
+    toolbar
+        .get_by_role_and_label(Role::Group, "View")
+        .get_by_label("Show hidden items");
+    let vertical = harness.get_by_role_and_label(Role::Toolbar, "Arrangement");
+    assert_eq!(
+        vertical.accesskit_node().data().orientation(),
+        Some(egui::accesskit::Orientation::Vertical)
+    );
+}
+
+#[test]
+fn toolbar_is_one_tab_stop() {
+    let mut harness = toolbar_harness();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("Add"));
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    harness.run();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Add"));
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    harness.run();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Before"));
+}
+
+#[test]
+fn arrows_move_between_enabled_controls_and_wrap() {
+    let mut harness = toolbar_harness();
+    harness.get_by_label("Add").focus();
+    harness.run();
+    let right = |harness: &mut egui_kittest::Harness<'_, Editing>| {
+        press(harness, Modifiers::NONE, Key::ArrowRight)
+    };
+    assert_eq!(right(&mut harness).as_deref(), Some("Edit"));
+    assert_eq!(right(&mut harness).as_deref(), Some("Delete"));
+    assert_eq!(right(&mut harness).as_deref(), Some("Show hidden items"));
+    assert_eq!(right(&mut harness).as_deref(), Some("More actions"));
+    assert_eq!(right(&mut harness).as_deref(), Some("Add"), "wraps");
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::ArrowLeft).as_deref(),
+        Some("More actions")
+    );
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Home).as_deref(), Some("Add"));
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::End).as_deref(), Some("More actions"));
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown).as_deref(),
+        Some("More actions")
+    );
+    harness.state_mut().items = 0;
+    harness.run();
+    press(&mut harness, Modifiers::NONE, Key::Home);
+    assert_eq!(right(&mut harness).as_deref(), Some("Edit"));
+    assert_eq!(
+        right(&mut harness).as_deref(),
+        Some("Show hidden items"),
+        "disabled Delete is skipped"
+    );
+}
+
+#[test]
+fn tab_returns_to_the_control_last_focused_and_enter_activates_it() {
+    let mut harness = toolbar_harness();
+    harness.get_by_label("Add").focus();
+    harness.run();
+    press(&mut harness, Modifiers::NONE, Key::End);
+    press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    harness.run();
+    assert_eq!(focused_name(&harness).as_deref(), Some("Show hidden items"));
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert!(harness.state().hidden_shown);
+    harness.get_by_label("Before").focus();
+    harness.run();
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(),
+        Some("Show hidden items")
+    );
+}
+
+#[test]
+fn a_disabled_stop_gives_way_to_the_first_control() {
+    let mut harness = toolbar_harness();
+    harness.get_by_label("Add").focus();
+    harness.run();
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    press(&mut harness, Modifiers::NONE, Key::ArrowRight);
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
+    harness.state_mut().items = 0;
+    harness.run();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("Add"));
+}
+
+#[test]
+fn a_vertical_toolbar_moves_with_up_and_down_and_its_word_buttons_share_a_width() {
+    let mut harness = toolbar_harness();
+    let up = harness.get_by_label("Move up").rect();
+    let down = harness.get_by_label("Move down").rect();
+    let duplicate = harness.get_by_label("Duplicate").rect();
+    assert!((up.width() - down.width()).abs() < 0.5, "{up:?} and {down:?}");
+    assert!(down.top() > up.bottom(), "stacked");
+    assert!(
+        duplicate.width() < up.width(),
+        "the icon button keeps its size: {duplicate:?} {up:?}"
+    );
+    harness.get_by_label("Move up").focus();
+    harness.run();
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown).as_deref(),
+        Some("Move down")
+    );
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::ArrowDown).as_deref(),
+        Some("Duplicate")
+    );
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::ArrowDown).as_deref(), Some("Move up"));
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::ArrowUp).as_deref(), Some("Duplicate"));
+    assert_eq!(
+        press(&mut harness, Modifiers::NONE, Key::ArrowRight).as_deref(),
+        Some("Duplicate")
+    );
+    harness.get_by_label("Move up").focus();
+    harness.run();
+    press(&mut harness, Modifiers::NONE, Key::Enter);
+    assert_eq!(harness.state().arranged, 1);
+}
+
+#[test]
+fn a_field_in_a_toolbar_keeps_its_own_keys() {
+    let mut harness = harness().build_ui_state(
+        |ui, query: &mut String| {
+            Toolbar::new("search", "Search tools").show(ui, |bar| {
+                bar.group(|group| {
+                    group.add_field(egui::TextEdit::singleline(query).hint_text("Search"));
+                    group.add(IconButton::new("Find", Icon::Search));
+                });
+            });
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+        },
+        "ab".to_owned(),
+    );
+    harness.get_by_role(Role::TextInput).click();
+    harness.run();
+    assert!(harness.get_by_role(Role::TextInput).is_focused());
+    for key in [Key::ArrowLeft, Key::ArrowRight, Key::End, Key::Home] {
+        press(&mut harness, Modifiers::NONE, key);
+        let field = harness.get_by_role(Role::TextInput);
+        assert!(field.is_focused(), "the field keeps {key:?}");
+    }
+    assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
 }

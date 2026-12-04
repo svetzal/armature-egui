@@ -322,3 +322,16 @@ fn clicking_a_tab_reports_it_and_gives_it_the_focus() {
     harness.run();
     assert!(harness.get_by_label("Second").is_focused(), "the selected tab is the Tab stop");
 }
+
+#[test]
+fn a_button_with_words_fills_a_justified_layout_and_an_icon_button_keeps_its_size() {
+    let harness = harness().build_ui(|ui| {
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            ui.set_max_width(300.0);
+            ui.add(Button::new("Move up"));
+            ui.add(armature_egui::molecules::IconButton::new("Duplicate", Icon::Copy));
+        });
+    });
+    assert!((harness.get_by_label("Move up").rect().width() - 300.0).abs() < 0.5);
+    assert!(harness.get_by_label("Duplicate").rect().width() < 40.0);
+}

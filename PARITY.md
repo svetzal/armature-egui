@@ -57,7 +57,7 @@ They set the build order of the missing components.
 | `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates, with no `actions` slot. |
 | `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
-| `toolbar` | | Missing | |
+| `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
 | `record_header` | `molecules::record_header` | Built, gaps | No inline inset of its own, as in Armature's inspector. |
 
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 23 |
+| Built | 24 |
 | Built, gaps | 15 |
-| Missing | 5 |
+| Missing | 4 |
 | Web only | 0 |
