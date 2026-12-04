@@ -3,11 +3,13 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{Tone, badge};
+use armature_egui::atoms::{Tone, badge, link};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::Pagination;
-use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels, page_heading};
-use armature_egui::organisms::{Column, Density, SortDirection, cell_detail, cell_text};
+use armature_egui::molecules::{
+    self, Field, PageHeading, RecordHeader, ThemeSwitchLabels, facts, page_heading, record_header,
+};
+use armature_egui::organisms::{Column, Density, SortDirection, cell_detail, cell_text, panel};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };
@@ -79,6 +81,24 @@ const RECORDS: [Record; 8] = [
         note: "Sharp, square needles.",
     },
 ];
+
+/// Open Armature's guidance on tones, as a link in an application would.
+fn open_tones(ui: &egui::Ui) {
+    ui.ctx().open_url(egui::OpenUrl::new_tab("https://hex.pm/packages/armature"));
+}
+
+/// A tree's details: its header, then its facts.
+fn details(ui: &mut egui::Ui, record: &Record) {
+    let context = format!("T-{:03}", record.id);
+    let header = RecordHeader::new(record.name).context(&context).status("Available");
+    record_header(ui, &header, |_| ());
+    facts(ui, |list| {
+        list.text("Group", record.group);
+        list.text("Height", &format!("{} m", record.height));
+        list.fact("Seed source", |ui| badge(ui, "Open", Tone::Success));
+    });
+    ui.label(record.note);
+}
 
 struct Gallery {
     theme: ThemePreference,
@@ -155,13 +175,23 @@ impl Gallery {
                     .placeholder("Alder")
                     .error(error),
             );
-            for (tone, title, body) in [
-                (Tone::Neutral, "Guidance", "Search by name or by group."),
-                (Tone::Success, "Saved", "Your changes are saved."),
-                (Tone::Warning, "Check the dates", "Two records end before they start."),
-                (Tone::Error, "Not saved", "The file is read only."),
-            ] {
-                molecules::notice(&mut columns[1], tone, Some(title), |ui| ui.label(body));
+            let (about, ()) = panel(
+                &mut columns[1],
+                "Feedback",
+                |ui| link(ui, "About tones").clicked(),
+                |ui| {
+                    for (tone, title, body) in [
+                        (Tone::Neutral, "Guidance", "Search by name or by group."),
+                        (Tone::Success, "Saved", "Your changes are saved."),
+                        (Tone::Warning, "Check the dates", "Two records end before they start."),
+                        (Tone::Error, "Not saved", "The file is read only."),
+                    ] {
+                        molecules::notice(ui, tone, Some(title), |ui| ui.label(body));
+                    }
+                },
+            );
+            if about {
+                open_tones(&columns[1]);
             }
         });
     }
@@ -182,11 +212,7 @@ impl Gallery {
         }
         let intent =
             inspector.show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
-                Some(record) => {
-                    ui.label(record.name);
-                    badge(ui, "Available", Tone::Success);
-                    ui.label(record.note);
-                }
+                Some(record) => details(ui, record),
                 None => {
                     ui.label("Select a tree to see its details.");
                 }
@@ -263,11 +289,7 @@ impl Gallery {
                 }
             },
             |ui| match selected {
-                Some(record) => {
-                    ui.label(record.name);
-                    badge(ui, "Available", Tone::Success);
-                    ui.label(record.note);
-                }
+                Some(record) => details(ui, record),
                 None => {
                     ui.label("Select a tree to see its details.");
                 }

@@ -703,6 +703,182 @@ pub fn empty_state<R>(
         .inner
 }
 
+/// Labelled facts about one record, added by the closure given to [`facts`].
+pub struct Facts<'u> {
+    ui: &'u mut Ui,
+}
+
+impl Facts<'_> {
+    /// A fact whose value is words.
+    pub fn text(&mut self, label: &str, value: &str) {
+        self.fact(label, |ui| {
+            ui.add(egui::Label::new(value).wrap());
+        });
+    }
+
+    /// A fact whose value `contents` draws, such as an [`atoms::badge`].
+    /// Text in it is emphasised. Returns what `contents` returns.
+    pub fn fact<R>(&mut self, label: &str, contents: impl FnOnce(&mut Ui) -> R) -> R {
+        let p = foundations::palette(self.ui);
+        self.ui
+            .scope_builder(egui::UiBuilder::new().accessibility_role(Role::Group), |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.scope_builder(egui::UiBuilder::new().accessibility_role(Role::Term), |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(label)
+                                .size(foundations::TEXT_SMALL)
+                                .line_height(Some(
+                                    foundations::TEXT_SMALL * foundations::LINE_HEIGHT,
+                                ))
+                                .color(p.muted),
+                        )
+                        .wrap(),
+                    );
+                });
+                ui.scope_builder(
+                    egui::UiBuilder::new().accessibility_role(Role::Definition),
+                    |ui| {
+                        let font = foundations::emphasis(ui, foundations::TEXT_BASE);
+                        let style = ui.style_mut();
+                        style.override_font_id = Some(font);
+                        style.visuals.override_text_color = Some(p.ink);
+                        contents(ui)
+                    },
+                )
+                .inner
+            })
+            .inner
+    }
+}
+
+/// A list of labelled facts: each label small and muted, each value
+/// emphasised beneath it. It is a description list for assistive
+/// technology, each label a term and each value its definition.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::{self, Tone};
+/// use armature_egui::molecules::facts;
+///
+/// facts(ui, |list| {
+///     list.text("Identifier", "R-001");
+///     list.fact("State", |ui| atoms::badge(ui, "Available", Tone::Success));
+/// });
+/// # });
+/// ```
+pub fn facts<R>(ui: &mut Ui, add: impl FnOnce(&mut Facts<'_>) -> R) -> R {
+    // A browser's 1em margin above and below a description list.
+    foundations::gap(ui, foundations::TEXT_BASE);
+    let inner = ui
+        .scope_builder(egui::UiBuilder::new().accessibility_role(Role::DescriptionList), |ui| {
+            ui.spacing_mut().item_spacing.y = foundations::SPACE_DETAIL;
+            add(&mut Facts { ui })
+        })
+        .inner;
+    foundations::gap(ui, foundations::TEXT_BASE);
+    inner
+}
+
+/// The words of a [`record_header`]: the record's title and optional context
+/// and status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use = "pass the header to `record_header`"]
+pub struct RecordHeader<'a> {
+    /// The record's name, exposed as a level 2 heading.
+    pub title: &'a str,
+    /// Small muted words beneath the title, such as an identifier.
+    pub context: Option<&'a str>,
+    /// The record's state in words, drawn as a neutral [`atoms::badge`].
+    pub status: Option<&'a str>,
+}
+
+impl<'a> RecordHeader<'a> {
+    /// A header with only a title.
+    pub fn new(title: &'a str) -> Self {
+        Self {
+            title,
+            context: None,
+            status: None,
+        }
+    }
+
+    /// Small muted words beneath the title, such as an identifier.
+    pub fn context(mut self, context: &'a str) -> Self {
+        self.context = Some(context);
+        self
+    }
+
+    /// The record's state in words.
+    pub fn status(mut self, status: &'a str) -> Self {
+        self.status = Some(status);
+        self
+    }
+}
+
+/// The head of one record's details: its title, context and status on the
+/// leading side, `actions` on the trailing side, and a divider beneath.
+///
+/// Returns what `actions` returns. It has no inline inset, so it lines up
+/// with the content of the panel or inspector that holds it.
+pub fn record_header<R>(
+    ui: &mut Ui,
+    header: &RecordHeader<'_>,
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let p = foundations::palette(ui);
+    let block = foundations::margin(foundations::SPACE_PANEL);
+    let shown = egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(0, block))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let title = ui.add(
+                        egui::Label::new(
+                            RichText::new(header.title)
+                                .font(foundations::emphasis(ui, foundations::TEXT_HEADING))
+                                .line_height(Some(
+                                    foundations::TEXT_HEADING * foundations::LINE_HEIGHT,
+                                ))
+                                .color(p.ink),
+                        )
+                        .wrap(),
+                    );
+                    expose_heading(ui, &title, header.title, 2);
+                    if let Some(context) = header.context {
+                        ui.add_space(foundations::SPACE_1);
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(context)
+                                    .size(foundations::TEXT_SMALL)
+                                    .line_height(Some(
+                                        foundations::TEXT_SMALL * foundations::LINE_HEIGHT,
+                                    ))
+                                    .color(p.muted),
+                            )
+                            .wrap(),
+                        );
+                        ui.add_space(foundations::SPACE_1);
+                    }
+                    if let Some(status) = header.status {
+                        atoms::badge(ui, status, Tone::Neutral);
+                    }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner
+            })
+            .inner
+        });
+    let edge = shown.response.rect;
+    ui.painter().line_segment(
+        [edge.left_bottom(), edge.right_bottom()],
+        Stroke::new(foundations::BORDER_WIDTH, p.line),
+    );
+    ui.add_space(foundations::BORDER_WIDTH);
+    shown.inner
+}
+
 /// The page state and words of a [`pagination`]. The application owns the
 /// page state; the defaults for the words are Armature's.
 #[must_use = "pass the pagination to `pagination`"]

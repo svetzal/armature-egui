@@ -37,6 +37,8 @@ pub const SPACE_DETAIL: f32 = 10.0;
 pub const SPACE_NOTICE: f32 = 11.0;
 /// `--armature-space-text`: notice horizontal inset.
 pub const SPACE_TEXT: f32 = 14.0;
+/// `--armature-space-panel-content`: a panel's inset.
+pub const SPACE_PANEL_CONTENT: f32 = 22.0;
 /// `--armature-space-panel`: record header and inspector inset.
 pub const SPACE_PANEL: f32 = 20.0;
 
@@ -104,6 +106,12 @@ pub const LINE_HEIGHT: f32 = 1.5;
 #[allow(clippy::cast_possible_truncation)]
 pub(crate) const fn margin(points: f32) -> i8 {
     points as i8
+}
+
+/// Leave `amount` points between the item above and the next one, counting
+/// the item spacing egui has already left below the item above.
+pub(crate) fn gap(ui: &mut egui::Ui, amount: f32) {
+    ui.add_space((amount - ui.spacing().item_spacing.y).max(0.0));
 }
 
 /// The colour roles of one appearance, light or dark.

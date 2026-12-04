@@ -24,7 +24,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `eyebrow` | `atoms::eyebrow` | Built | |
 | `button` | `atoms::button` | Built | |
-| `link` | | Missing | Used 164 times. |
+| `link` | `atoms::link` | Built | |
 | `icon` | | Missing | Used 60 times. |
 | `input` | | Missing | Used 88 times. `molecules::Field` covers a labelled text input. |
 | `select` | | Missing | A private select-only combobox exists inside `pagination`. |
@@ -51,12 +51,12 @@ They set the build order of the missing components.
 | `notice` | `molecules::notice` | Built, gaps | No `result` option. |
 | `empty_state` | `molecules::empty_state` | Built, gaps | Several actions stack vertically instead of a wrapping row. |
 | `list_row` | `molecules::ListRow` | Built | |
-| `facts` | | Missing | |
+| `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates, with no `actions` slot. |
 | `icon_button` | | Missing | |
 | `toolbar` | | Missing | |
 | `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
-| `record_header` | | Missing | |
+| `record_header` | `molecules::record_header` | Built, gaps | No inline inset of its own, as in Armature's inspector. |
 
 ## Organisms
 
@@ -65,7 +65,7 @@ They set the build order of the missing components.
 | `side_nav` | | Missing | |
 | `top_bar` | | Missing | |
 | `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
-| `panel` | | Missing | Used 158 times. |
+| `panel` | `organisms::panel` | Built | |
 | `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view; no tabular figures. |
 | `inspector` | | Built, gaps | Private: drawn only inside the inspector templates. |
 
@@ -89,9 +89,9 @@ They set the build order of the missing components.
 
 | State | Count |
 | --- | --- |
-| Built | 7 |
-| Built, gaps | 9 |
-| Missing | 21 |
+| Built | 9 |
+| Built, gaps | 11 |
+| Missing | 17 |
 | Web only | 0 |
 
 `status` and `badge` are one egui component, counted in both rows.

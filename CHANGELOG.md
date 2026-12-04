@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `link` atom (accent, underlined, a 24-point target; Enter follows it,
+  Space does not), the `facts` molecule (a description list of small muted
+  labels and emphasised values), the `record_header` molecule (a level 2
+  title, context, a status badge, trailing actions and a divider) and the
+  `panel` organism (a paper region named by its level 2 heading, with
+  trailing actions). The gallery's details use the header and facts.
+
 - The `badge` atom, Armature's `status`: short words in an 11-point
   emphasised chip with a line border, tinted by tone (ink on canvas, or a
   tone's emphasis colour on its surface). It is a label, not a Tab stop. The
