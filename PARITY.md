@@ -55,7 +55,7 @@ They set the build order of the missing components.
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates, with no `actions` slot. |
-| `icon_button` | | Missing | |
+| `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
 | `toolbar` | | Missing | |
 | `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
 | `record_header` | `molecules::record_header` | Built, gaps | No inline inset of its own, as in Armature's inspector. |
@@ -100,6 +100,6 @@ registry lists it.
 | State | Count |
 | --- | --- |
 | Built | 10 |
-| Built, gaps | 14 |
-| Missing | 18 |
+| Built, gaps | 15 |
+| Missing | 17 |
 | Web only | 0 |

@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `IconButton` molecule, Armature's `icon_button`: a square icon-only
+  button named in words, shown as its hover text, in either variant.
+  `.pressed(bool)` makes it a toggle that reports its pressed state and shows
+  the selected surface with a marker bar along its lower edge.
+
 - The `Button` widget behind `atoms::button`: `Button::new(label)` with
   `.variant`, `.tone(Tone::Error)` for a destructive action, and `.icon` and
   `.trailing_icon` for a glyph before or after the words. A button is 33.5

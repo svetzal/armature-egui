@@ -48,6 +48,8 @@ pub struct Button<'a> {
     icon: Option<Icon>,
     trailing_icon: Option<Icon>,
     held: bool,
+    icon_only: bool,
+    pressed: Option<bool>,
 }
 
 impl<'a> Button<'a> {
@@ -60,6 +62,8 @@ impl<'a> Button<'a> {
             icon: None,
             trailing_icon: None,
             held: false,
+            icon_only: false,
+            pressed: None,
         }
     }
 
@@ -97,8 +101,81 @@ impl<'a> Button<'a> {
         self
     }
 
+    /// Show the icon alone in a square button, the label naming it only for
+    /// assistive technology and as its hover text.
+    pub(crate) fn icon_only(mut self) -> Self {
+        self.icon_only = true;
+        self
+    }
+
+    /// Make the button a toggle in this state: a pressed toggle shows the
+    /// selected surface with a marker bar along its lower edge.
+    pub(crate) fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self
+    }
+
+    /// Paint the button's surface for its state and return the colour of
+    /// its words and glyphs.
+    fn paint_surface(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        p: Palette,
+        enabled: bool,
+        hovered: bool,
+    ) -> egui::Color32 {
+        if enabled {
+            let (fill, ink, border) = self.colours(p);
+            let fill = if hovered {
+                foundations::mix(fill, p.ink, HOVER_MIX)
+            } else {
+                fill
+            };
+            painter.rect(
+                rect,
+                foundations::RADIUS_BASE,
+                fill,
+                Stroke::new(foundations::BORDER_WIDTH, border),
+                egui::StrokeKind::Inside,
+            );
+            if self.pressed == Some(true) {
+                let bar = Rect::from_min_max(
+                    egui::pos2(rect.left(), rect.bottom() - foundations::CUE_WIDTH),
+                    rect.max,
+                );
+                painter.rect_filled(
+                    bar,
+                    egui::CornerRadius {
+                        nw: 0,
+                        ne: 0,
+                        sw: RADIUS_BASE_U8,
+                        se: RADIUS_BASE_U8,
+                    },
+                    border,
+                );
+            }
+            if hovered && (self.variant == ButtonVariant::Secondary || self.pressed == Some(true)) {
+                painter.rect_stroke(
+                    rect.shrink(foundations::BORDER_WIDTH),
+                    foundations::RADIUS_BASE - foundations::BORDER_WIDTH,
+                    Stroke::new(foundations::BORDER_WIDTH, border),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            ink
+        } else {
+            painter.rect_filled(rect, foundations::RADIUS_BASE, p.canvas);
+            dashed_outline(painter, rect, p.control_border);
+            p.muted
+        }
+    }
+
     /// The fill, words colour and boundary of an enabled button.
     fn colours(&self, p: Palette) -> (egui::Color32, egui::Color32, egui::Color32) {
+        if self.pressed == Some(true) {
+            return (p.selected, p.ink, p.selected_cue);
+        }
         let error = self.tone == Tone::Error;
         match (self.variant, error) {
             (ButtonVariant::Primary, false) => (p.accent, p.on_accent, p.accent),
@@ -114,9 +191,9 @@ impl egui::Widget for Button<'_> {
         let p = foundations::palette(ui);
         let enabled = ui.is_enabled() && !self.held;
         let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+        let words = if self.icon_only { "" } else { self.label };
         let galley =
-            ui.painter()
-                .layout_no_wrap(self.label.to_owned(), font, egui::Color32::PLACEHOLDER);
+            ui.painter().layout_no_wrap(words.to_owned(), font, egui::Color32::PLACEHOLDER);
         let glyph = foundations::TEXT_LARGE;
         let glyphs = [self.icon, self.trailing_icon].iter().flatten().count();
         #[allow(clippy::cast_precision_loss)]
@@ -126,10 +203,21 @@ impl egui::Widget for Button<'_> {
             foundations::SPACE_3 + foundations::BORDER_WIDTH,
             foundations::SPACE_CONTROL + foundations::BORDER_WIDTH,
         );
-        let size = (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
-            .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT));
+        let size = if self.icon_only {
+            egui::Vec2::splat(foundations::CONTROL_HEIGHT_COMPACT.max(foundations::TARGET_SIZE))
+        } else {
+            (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
+                .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT))
+        };
         let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, self.label));
+        response.widget_info(|| {
+            let mut info = WidgetInfo::labeled(Role::Button, enabled, self.label);
+            info.selected = self.pressed;
+            info
+        });
+        if self.icon_only {
+            response = response.on_hover_text(self.label);
+        }
         if !enabled {
             response.flags.remove(egui::response::Flags::CLICKED);
             response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
@@ -140,36 +228,12 @@ impl egui::Widget for Button<'_> {
         painter.set_opacity(1.0);
         let pressed = enabled && response.is_pointer_button_down_on();
         let rect = rect.translate(egui::vec2(0.0, if pressed { PRESS_OFFSET } else { 0.0 }));
-        let ink = if enabled {
-            let (fill, ink, border) = self.colours(p);
-            let hovered = response.hovered();
-            let fill = if hovered {
-                foundations::mix(fill, p.ink, HOVER_MIX)
-            } else {
-                fill
-            };
-            painter.rect(
-                rect,
-                foundations::RADIUS_BASE,
-                fill,
-                Stroke::new(foundations::BORDER_WIDTH, border),
-                egui::StrokeKind::Inside,
-            );
-            if hovered && self.variant == ButtonVariant::Secondary {
-                painter.rect_stroke(
-                    rect.shrink(foundations::BORDER_WIDTH),
-                    foundations::RADIUS_BASE - foundations::BORDER_WIDTH,
-                    Stroke::new(foundations::BORDER_WIDTH, border),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            ink
+        let ink = self.paint_surface(&painter, rect, p, enabled, response.hovered());
+        let content = if self.icon_only {
+            glyph
         } else {
-            painter.rect_filled(rect, foundations::RADIUS_BASE, p.canvas);
-            dashed_outline(&painter, rect, p.control_border);
-            p.muted
+            galley.size().x + glyph_room
         };
-        let content = galley.size().x + glyph_room;
         let mut x = rect.center().x - content / 2.0;
         let glyph_at = |painter: &egui::Painter, icon: Icon, x: &mut f32| {
             let square = Rect::from_min_size(
@@ -182,8 +246,11 @@ impl egui::Widget for Button<'_> {
         if let Some(icon) = self.icon {
             glyph_at(&painter, icon, &mut x);
         }
-        painter.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley.clone(), ink);
-        x += galley.size().x + foundations::SPACE_CONTROL;
+        if !self.icon_only {
+            let width = galley.size().x;
+            painter.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley, ink);
+            x += width + foundations::SPACE_CONTROL;
+        }
         if let Some(icon) = self.trailing_icon {
             glyph_at(&painter, icon, &mut x);
         }
@@ -194,6 +261,9 @@ impl egui::Widget for Button<'_> {
 
 /// `--armature-hover-mix`: how much ink a hovered button's fill takes.
 const HOVER_MIX: f32 = 0.05;
+/// [`foundations::RADIUS_BASE`] as a corner radius.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+const RADIUS_BASE_U8: u8 = foundations::RADIUS_BASE as u8;
 /// `--armature-press-offset`: how far a pressed button moves down.
 const PRESS_OFFSET: f32 = 1.0;
 
