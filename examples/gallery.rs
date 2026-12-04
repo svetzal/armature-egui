@@ -3,8 +3,9 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{Input, Select, Tone, badge, label, link};
+use armature_egui::atoms::{self, Input, Select, Tone, badge, label, link};
 use armature_egui::foundations::{self, Theme};
+use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, Field, PageHeading, RecordHeader, ThemeSwitchLabels, facts, page_heading, record_header,
@@ -85,6 +86,27 @@ const RECORDS: [Record; 8] = [
 /// Open Armature's guidance on tones, as a link in an application would.
 fn open_tones(ui: &egui::Ui) {
     ui.ctx().open_url(egui::OpenUrl::new_tab("https://hex.pm/packages/armature"));
+}
+
+/// Every glyph in the base icon set, each with its Lucide name.
+fn icon_set(ui: &mut egui::Ui) {
+    panel(
+        ui,
+        "Icons",
+        |_| (),
+        |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for glyph in Icon::ALL {
+                    ui.allocate_ui(egui::vec2(120.0, 24.0), |ui| {
+                        ui.horizontal(|ui| {
+                            atoms::icon(ui, glyph);
+                            ui.label(glyph.name());
+                        });
+                    });
+                }
+            });
+        },
+    );
 }
 
 /// A tree's details: its header, then its facts.
@@ -347,6 +369,8 @@ impl eframe::App for Gallery {
                 self.records(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.table(ui);
+                ui.add_space(foundations::SPACE_6);
+                icon_set(ui);
             });
         });
     }

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `icon` atom and the `icons::Icon` set: Armature's 33 Lucide glyphs,
+  vendored under the ISC licence and drawn as vectors with round caps at 16
+  points, hidden from assistive technology. The search, clear and sort
+  glyphs of the templates and the data table now come from the set.
+
 - The `label`, `Input` and `Select` atoms. `Input` is Armature's `input`
   (and, with `Input::multiline`, its `textarea`): one control tall, named by a
   visible label or an accessible name, with a placeholder, password mode, a

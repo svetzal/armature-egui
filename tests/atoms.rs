@@ -3,6 +3,7 @@
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Input, Select, label};
+use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -179,4 +180,19 @@ fn select_without_options_shows_no_value() {
     });
     let select = harness.get_by_role_and_label(Role::ComboBox, "Nothing");
     assert_eq!(select.accesskit_node().data().value(), Some(""));
+}
+
+#[test]
+fn icon_is_a_sixteen_point_glyph_hidden_from_assistive_technology() {
+    let plain = harness().build_ui(|_| ());
+    let with_icon = harness().build_ui_state(
+        |ui, drawn: &mut egui::Rect| *drawn = atoms::icon(ui, Icon::Plus),
+        egui::Rect::NOTHING,
+    );
+    assert_eq!(with_icon.state().size(), egui::vec2(16.0, 16.0));
+    assert_eq!(
+        with_icon.root().query_all(egui_kittest::kittest::By::new()).count(),
+        plain.root().query_all(egui_kittest::kittest::By::new()).count(),
+        "an icon adds nothing to the accessibility tree"
+    );
 }

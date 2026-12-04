@@ -83,6 +83,7 @@ egui counterpart.
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. |
+| Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `status` | `atoms::badge` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
@@ -333,6 +334,10 @@ Fonts your application set before `install` stay as fallbacks. The Barlow files
 are in `assets/fonts/` under the SIL Open Font License 1.1
 (`assets/fonts/OFL.txt`).
 
+The icon glyphs are Armature's, vendored unchanged from Lucide 1.58.0, in
+`assets/icons/lucide.txt` under the ISC licence (`assets/icons/LICENSE.txt`).
+The crate draws them as vectors with egui's painter.
+
 Only the tokens the components use have constants. The navigation rail tokens
 are not here yet, because no component uses them.
 
@@ -434,6 +439,9 @@ contract:
   the panel or inspector content that holds it.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
+- Icons: Armature's `icon` also takes the consumer's own inline SVG. Here
+  `atoms::icon` takes an `Icon` from the base set only; draw any other glyph
+  with egui's painter or an `egui::Image`. A button cannot hold an icon yet.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 
