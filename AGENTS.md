@@ -22,6 +22,15 @@ side by side, in light and dark, before you land it. Where egui truly cannot
 match, list the gap in the README under "Known gaps". Do not drop a gap from
 that list until you have verified that it closed.
 
+Full keyboard behaviour is the norm, not the exception (Stacey, 2026-12-04).
+Every interactive component gets the keyboard model its WAI-ARIA Authoring
+Practices pattern defines, in Armature and here: its Tab stops, the keys that
+move focus inside it, and the keys that act. Document the keys in the README's
+Keyboard table, and test each key with egui_kittest. A composite widget is one
+Tab stop and moves focus itself: cancel egui's own arrow-key focus move with
+`keys::hold_focus`, and make the focus target focusable in the same frame you
+move to it.
+
 - Name a colour role after its Armature token, without the `--armature-`
   prefix, in snake case. Name a measurement constant the same way, in upper
   case.
@@ -48,7 +57,8 @@ release-time export from Armature is the intended future source.
 | --- | --- | --- |
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
 | `atoms` | atoms | `button`, `eyebrow` |
-| `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state` |
+| `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination` |
+| `keys` | (private) | The key presses composite widgets read |
 | `templates` | templates | `ListInspector` |
 
 ## Tests

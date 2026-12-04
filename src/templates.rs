@@ -2,7 +2,8 @@
 
 use crate::atoms::{self, ButtonVariant};
 use crate::foundations;
-use crate::molecules::{ListRow, empty_state, expose_heading};
+use crate::keys;
+use crate::molecules::{ListRow, announce, empty_state, expose_heading, group_digits};
 use egui::{
     Align, AsIdSalt, Color32, FontId, IdSalt, Layout, Rect, RichText, Sense, Stroke, Ui, WidgetInfo,
 };
@@ -465,12 +466,8 @@ fn rows<K: Clone + PartialEq + AsIdSalt>(
     let focused = ui.memory(|memory| ids.iter().position(|id| memory.has_focus(*id)));
     let moved = focused.and_then(|from| moved_to(ui, from, items.len() - 1));
     if let Some(to) = moved {
-        ui.memory_mut(|memory| {
-            // The list moves the focus itself; egui must not also move it
-            // to the nearest widget in the arrow's direction.
-            memory.move_focus(egui::FocusDirection::None);
-            memory.request_focus(ids[to]);
-        });
+        keys::hold_focus(ui);
+        ui.memory_mut(|memory| memory.request_focus(ids[to]));
     }
     let tab_stop = moved
         .or(focused)
@@ -499,53 +496,16 @@ fn rows<K: Clone + PartialEq + AsIdSalt>(
 /// The row the movement keys pressed this frame lead to from row `from`,
 /// in a list whose last row is `last`, or `None` when none was pressed.
 fn moved_to(ui: &Ui, from: usize, last: usize) -> Option<usize> {
-    ui.input(|input| {
-        input.events.iter().fold(None, |at: Option<usize>, event| {
-            let egui::Event::Key {
-                key,
-                pressed: true,
-                modifiers,
-                ..
-            } = event
-            else {
-                return at;
-            };
-            if modifiers.any() {
-                return at;
-            }
-            let here = at.unwrap_or(from);
-            match key {
-                egui::Key::ArrowUp => Some(here.saturating_sub(1)),
-                egui::Key::ArrowDown => Some((here + 1).min(last)),
-                egui::Key::Home => Some(0),
-                egui::Key::End => Some(last),
-                _ => at,
-            }
-        })
-    })
-}
-
-/// Make `node` a polite, atomic status that assistive technology announces
-/// as `text` whenever `text` changes.
-fn announce(node: &mut egui::accesskit::Node, text: &str) {
-    use egui::accesskit::{Live, Role};
-    node.set_role(Role::Status);
-    node.set_label(text);
-    node.set_live(Live::Polite);
-    node.set_live_atomic();
-}
-
-/// `count` with its digits grouped in threes by commas, as Armature counts.
-fn group_digits(count: usize) -> String {
-    let digits = count.to_string();
-    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            grouped.push(',');
+    keys::pressed_alone(ui).into_iter().fold(None, |at, key| {
+        let here = at.unwrap_or(from);
+        match key {
+            egui::Key::ArrowUp => Some(here.saturating_sub(1)),
+            egui::Key::ArrowDown => Some((here + 1).min(last)),
+            egui::Key::Home => Some(0),
+            egui::Key::End => Some(last),
+            _ => at,
         }
-        grouped.push(digit);
-    }
-    grouped
+    })
 }
 
 /// A magnifying glass, drawn as vectors so no font glyph is needed.
@@ -562,18 +522,4 @@ fn clear_icon(ui: &Ui, rect: Rect, colour: Color32) {
     let point = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
     ui.painter().line_segment([point(0.25, 0.25), point(0.75, 0.75)], stroke);
     ui.painter().line_segment([point(0.75, 0.25), point(0.25, 0.75)], stroke);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn counts_group_their_digits_in_threes() {
-        assert_eq!(group_digits(0), "0");
-        assert_eq!(group_digits(999), "999");
-        assert_eq!(group_digits(1_234), "1,234");
-        assert_eq!(group_digits(50_000), "50,000");
-        assert_eq!(group_digits(1_234_567), "1,234,567");
-    }
 }

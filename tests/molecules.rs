@@ -4,11 +4,11 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::molecules::{
-    Field, ListRow, PageHeading, ThemeSwitchLabels, Tone, empty_state, notice, page_heading,
-    theme_switch,
+    Field, ListRow, PageHeading, Pagination, PaginationIntent, ThemeSwitchLabels, Tone,
+    empty_state, notice, page_heading, pagination, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
-use egui::{Key, Role, ThemePreference};
+use egui::{Key, Modifiers, Role, ThemePreference};
 use egui_kittest::kittest::{NodeT, Queryable};
 use support::harness;
 
@@ -223,6 +223,65 @@ fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
 }
 
 #[test]
+fn theme_switch_up_and_down_move_too_and_the_ends_wrap() {
+    let mut harness =
+        harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Dark));
+    harness.get_by_label("Theme: Dark").focus();
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert_eq!(harness.state().current, ThemePreference::System, "Down wraps to the first");
+    assert!(harness.get_by_label("Theme: System").is_focused());
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(harness.state().current, ThemePreference::Dark, "Up wraps to the last");
+    assert!(harness.get_by_label("Theme: Dark").is_focused());
+}
+
+/// A focusable button on each side of a widget, so Tab traversal shows how
+/// many stops the widget takes.
+fn between(ui: &mut egui::Ui, widget: impl FnOnce(&mut egui::Ui)) {
+    atoms::button(ui, "Before", ButtonVariant::Secondary);
+    widget(ui);
+    atoms::button(ui, "After", ButtonVariant::Secondary);
+}
+
+#[test]
+fn theme_switch_is_one_tab_stop_that_lands_on_the_checked_choice() {
+    let mut harness = harness().build_ui_state(
+        |ui, bench: &mut ThemeBench| between(ui, |ui| draw_theme_switch(ui, bench)),
+        theme_bench(ThemePreference::Dark),
+    );
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused());
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Before").is_focused());
+}
+
+#[test]
+fn theme_switch_space_keeps_the_focused_choice_checked_without_reporting_again() {
+    let mut harness =
+        harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
+    harness.get_by_label("Theme: Light").focus();
+    harness.run();
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(harness.state().current, ThemePreference::Light);
+    assert!(harness.state().chosen.iter().all(|choice| *choice == ThemePreference::Light));
+    assert!(harness.get_by_label("Theme: Light").is_focused());
+}
+
+#[test]
 fn list_row_is_a_focusable_named_option_that_reports_selection_and_clicks() {
     let mut clicks = 0;
     let mut harness = harness().build_ui(|ui| {
@@ -314,4 +373,298 @@ fn button_variants_are_named_by_their_words() {
     harness.run();
     assert!(harness.get_by_role_and_label(Role::Button, "Save").is_focused());
     harness.get_by_role_and_label(Role::Button, "Cancel");
+}
+
+#[test]
+fn buttons_are_tab_stops_that_enter_and_space_activate() {
+    for key in [Key::Enter, Key::Space] {
+        let mut presses = 0;
+        let mut harness = harness().build_ui(|ui| {
+            between(ui, |ui| {
+                if atoms::button(ui, "Save", ButtonVariant::Primary).clicked() {
+                    presses += 1;
+                }
+            });
+        });
+        harness.get_by_label("Before").focus();
+        harness.run();
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert!(harness.get_by_label("Save").is_focused());
+        harness.key_press(key);
+        harness.run();
+        drop(harness);
+        assert_eq!(presses, 1, "{key:?}");
+    }
+}
+
+#[test]
+fn a_disabled_button_is_named_but_skipped_by_tab_and_cannot_be_activated() {
+    let mut presses = 0;
+    let mut harness = harness().build_ui(|ui| {
+        between(ui, |ui| {
+            let save =
+                ui.add_enabled_ui(false, |ui| atoms::button(ui, "Save", ButtonVariant::Primary));
+            if save.inner.clicked() {
+                presses += 1;
+            }
+        });
+    });
+    let save = harness.get_by_role_and_label(Role::Button, "Save");
+    assert!(save.accesskit_node().is_disabled());
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused());
+    harness.get_by_label("Save").click();
+    harness.run();
+    drop(harness);
+    assert_eq!(presses, 0);
+}
+
+#[test]
+fn field_is_one_tab_stop_that_takes_typing() {
+    let mut harness = harness().build_ui_state(
+        |ui, bench: &mut FieldBench| between(ui, |ui| draw_field(ui, bench)),
+        FieldBench::default(),
+    );
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::TextInput, "Name").is_focused());
+    harness.get_by_role_and_label(Role::TextInput, "Name").type_text("Alder");
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused());
+    assert_eq!(harness.state().value, "Alder");
+}
+
+#[test]
+fn empty_state_actions_are_tab_stops_in_reading_order() {
+    let mut harness = harness().build_ui(|ui| {
+        between(ui, |ui| {
+            empty_state(ui, "No records yet", "Add one to begin.", |ui| {
+                atoms::button(ui, "Add record", ButtonVariant::Primary);
+                atoms::button(ui, "Import", ButtonVariant::Secondary);
+            });
+        });
+    });
+    harness.get_by_label("Before").focus();
+    harness.run();
+    for expected in ["Add record", "Import", "After"] {
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert!(harness.get_by_label(expected).is_focused(), "{expected}");
+    }
+}
+
+struct PageBench {
+    page: usize,
+    page_size: usize,
+    intents: Vec<PaginationIntent>,
+}
+
+fn draw_pagination(ui: &mut egui::Ui, bench: &mut PageBench) {
+    let total: usize = 2_000;
+    let pages = total.div_ceil(bench.page_size);
+    let first = (bench.page - 1) * bench.page_size + 1;
+    let last = (bench.page * bench.page_size).min(total);
+    let controls = Pagination::new(bench.page, pages, first, last, total)
+        .page_sizes(&[10, 25, 50], bench.page_size);
+    if let Some(intent) = pagination(ui, &controls) {
+        match intent {
+            PaginationIntent::Page(page) => bench.page = page,
+            PaginationIntent::PageSize(size) => {
+                bench.page_size = size;
+                bench.page = 1;
+            }
+        }
+        bench.intents.push(intent);
+    }
+}
+
+fn page_bench(page: usize) -> PageBench {
+    PageBench {
+        page,
+        page_size: 25,
+        intents: vec![],
+    }
+}
+
+#[test]
+fn pagination_announces_its_range_in_a_named_group() {
+    let harness = harness().build_ui_state(draw_pagination, page_bench(2));
+    harness.get_by_role_and_label(Role::Navigation, "Table pages");
+    let status = harness.get_by_role_and_label(Role::Status, "26–50 of 2,000");
+    assert_eq!(status.accesskit_node().live(), egui::accesskit::Live::Polite);
+}
+
+#[test]
+fn pagination_previous_is_disabled_on_the_first_page_and_next_on_the_last() {
+    let first = harness().build_ui_state(draw_pagination, page_bench(1));
+    assert!(
+        first
+            .get_by_role_and_label(Role::Button, "Previous")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(!first.get_by_role_and_label(Role::Button, "Next").accesskit_node().is_disabled());
+    let last = harness().build_ui_state(draw_pagination, page_bench(80));
+    assert!(
+        !last
+            .get_by_role_and_label(Role::Button, "Previous")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(last.get_by_role_and_label(Role::Button, "Next").accesskit_node().is_disabled());
+}
+
+#[test]
+fn pagination_reports_the_page_the_person_asks_for() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(2));
+    harness.get_by_label("Next").click();
+    harness.run();
+    harness.get_by_label("Previous").click();
+    harness.run();
+    harness.get_by_label("Previous").click();
+    harness.run();
+    assert_eq!(
+        harness.state().intents,
+        vec![
+            PaginationIntent::Page(3),
+            PaginationIntent::Page(2),
+            PaginationIntent::Page(1)
+        ]
+    );
+}
+
+#[test]
+fn pagination_controls_sit_at_the_trailing_edge_and_tab_in_reading_order() {
+    let mut harness = harness().build_ui_state(
+        |ui, bench: &mut PageBench| between(ui, |ui| draw_pagination(ui, bench)),
+        page_bench(2),
+    );
+    let range = harness.get_by_role(Role::Status).rect();
+    let next = harness.get_by_role_and_label(Role::Button, "Next").rect();
+    assert!((next.right() - 800.0).abs() < 16.0, "Next ends at {}", next.right());
+    assert!((next.center().y - range.center().y).abs() < 1.0, "one line");
+    harness.get_by_label("Before").focus();
+    harness.run();
+    for expected in ["Records per page", "Previous", "Next", "After"] {
+        harness.key_press(Key::Tab);
+        harness.run();
+        let focused = harness.query_all_by_label(expected).any(|node| node.is_focused());
+        assert!(focused, "{expected}");
+    }
+}
+
+#[test]
+fn pagination_page_size_select_is_labelled_and_reports_the_size_chosen() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    let select = harness.get_by_role(Role::ComboBox);
+    assert_eq!(select.accesskit_node().label().as_deref(), Some("Records per page"));
+    select.click();
+    harness.run();
+    harness.get_by_label("50").click();
+    harness.run();
+    assert_eq!(harness.state().intents, vec![PaginationIntent::PageSize(50)]);
+    assert_eq!(harness.state().page, 1);
+}
+
+fn focus_page_size(harness: &mut egui_kittest::Harness<'_, PageBench>) {
+    harness.get_by_role(Role::ComboBox).focus();
+    harness.run();
+}
+
+fn expanded(harness: &egui_kittest::Harness<'_, PageBench>) -> bool {
+    harness.get_by_role(Role::ComboBox).accesskit_node().data().is_expanded() == Some(true)
+}
+
+#[test]
+fn pagination_page_size_opens_at_the_chosen_size_and_enter_chooses_the_active_one() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    focus_page_size(&mut harness);
+    assert!(!expanded(&harness));
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert!(expanded(&harness));
+    let select = harness.get_by_role(Role::ComboBox);
+    let active = select.accesskit_node().active_descendant().expect("an active option");
+    assert_eq!(active.label().as_deref(), Some("25"), "opens at the chosen size");
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    let select = harness.get_by_role(Role::ComboBox);
+    let active = select.accesskit_node().active_descendant().expect("an active option");
+    assert_eq!(active.label().as_deref(), Some("50"), "Down stops at the last option");
+    assert_eq!(harness.state().intents, vec![], "moving does not choose");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(!expanded(&harness));
+    assert!(harness.get_by_role(Role::ComboBox).is_focused(), "focus stays on the select");
+    assert_eq!(harness.state().intents, vec![PaginationIntent::PageSize(50)]);
+}
+
+#[test]
+fn pagination_page_size_home_end_and_escape() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    focus_page_size(&mut harness);
+    harness.key_press(Key::End);
+    harness.run();
+    let active = |harness: &egui_kittest::Harness<'_, PageBench>| {
+        let select = harness.get_by_role(Role::ComboBox);
+        select.accesskit_node().active_descendant().and_then(|node| node.label())
+    };
+    assert_eq!(active(&harness).as_deref(), Some("50"));
+    harness.key_press(Key::Home);
+    harness.run();
+    assert_eq!(active(&harness).as_deref(), Some("10"));
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(active(&harness).as_deref(), Some("10"), "Up stops at the first option");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(!expanded(&harness));
+    assert!(harness.get_by_role(Role::ComboBox).is_focused());
+    assert_eq!(harness.state().intents, vec![], "Escape does not choose");
+    assert_eq!(
+        harness.get_by_role(Role::ComboBox).accesskit_node().value().as_deref(),
+        Some("25")
+    );
+}
+
+#[test]
+fn pagination_page_size_tab_chooses_the_active_option_and_moves_on() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    focus_page_size(&mut harness);
+    harness.key_press(Key::Space);
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(!expanded(&harness));
+    assert_eq!(harness.state().intents, vec![PaginationIntent::PageSize(10)]);
+    assert!(!harness.get_by_role(Role::ComboBox).is_focused());
+}
+
+#[test]
+fn pagination_page_size_closes_without_choosing_when_clicked_again_or_left() {
+    let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    assert!(expanded(&harness));
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    assert!(!expanded(&harness), "a second click closes");
+    harness.get_by_role(Role::ComboBox).click();
+    harness.run();
+    harness.get_by_label("Next").focus();
+    harness.run();
+    assert!(!expanded(&harness), "moving focus away closes");
+    assert_eq!(harness.state().intents, vec![]);
 }
