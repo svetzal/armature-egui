@@ -34,6 +34,7 @@ pub mod atoms;
 pub mod foundations;
 mod keys;
 pub mod molecules;
+pub mod organisms;
 pub mod templates;
 
 /// Compiles and runs the README's examples as doctests.
