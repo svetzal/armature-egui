@@ -27,6 +27,9 @@ behaviour. They do not share code.
 1. **Appearance.** Token values, colours in light and dark, the type scale and
    weights (Barlow 400 and 600), spacing, radii, borders, dividers, row and
    control heights, focus rings, and the hover, selected and disabled states.
+   Every weight Armature uses is a Barlow face it ships, so neither library
+   ever synthesizes a weight. The faces are Barlow 400 and 600; the brand
+   uses 600.
 2. **Keyboard behaviour.** Each interactive component implements the keyboard
    model of its [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/)
    pattern: its Tab stops, the keys that move focus inside it, and the keys
