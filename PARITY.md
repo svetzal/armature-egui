@@ -90,7 +90,7 @@ registry lists it.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `field` type `checkbox` | `molecules::CheckboxField` | Built | Contract: "Checkbox field". The application owns the `bool`; there is no form submission, so no "true" or "false" values. |
-| `toast_group` | | Missing | Contract: "Toast". Its Phoenix flash rules become an application-owned message list. |
+| `toast_group` | `organisms::ToastGroup` | Built | The Phoenix flash becomes one application-owned message per kind; `show` returns the kind to clear. Its 8 seconds count egui's input time. |
 | `dialog` | | Missing | Contract: "Dialog". Shares the confirmation dialog's mechanics. |
 | `sheet` | | Missing | Contract: "Sheet". Modal or non-modal. |
 | `tabs` | | Missing | Contract section not written yet. |
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 14 |
+| Built | 15 |
 | Built, gaps | 15 |
-| Missing | 13 |
+| Missing | 12 |
 | Web only | 0 |

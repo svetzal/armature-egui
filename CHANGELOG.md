@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `ToastGroup` organism, Armature's `toast_group`: at most one toast of
+  each kind (error, warning, success, info) and a connection toast, stacked
+  at the top trailing corner, or across the width in a narrow window. Errors
+  and the connection toast sit in an assertive alert region, the others in a
+  polite status region, both always present. A toast never takes the focus;
+  its "Dismiss" icon button returns the focus to where it was before. An
+  error stays until dismissed; the others leave after 8 seconds of egui's
+  input time, paused while hovered or focused. A new message restarts its
+  kind's time.
+
 - The `CheckboxField` molecule, Armature's `field` of type `checkbox`: a
   dual-state checkbox before its label in one row at least the target size
   tall, with the field's hint and error beneath. A click on the row or Space
