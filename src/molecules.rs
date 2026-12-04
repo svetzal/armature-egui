@@ -9,6 +9,7 @@ use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
 use crate::modal::{self, DialogFocus, Initial};
+use egui::text::LayoutJob;
 use egui::{
     AsIdSalt, Color32, FontId, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke,
     ThemePreference, Ui, Widget, WidgetInfo, accesskit,
@@ -133,28 +134,65 @@ pub fn page_heading<R>(
     heading: &PageHeading<'_>,
     actions: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    page_heading_title(ui, heading, actions).1
+}
+
+/// Draw a [`page_heading`] and return its title's response with what the
+/// actions returned. The title takes the focus only when asked to, as a
+/// skip link asks: it is then in the Tab order, with the focus ring, until
+/// the focus moves on.
+pub(crate) fn page_heading_title<R>(
+    ui: &mut Ui,
+    heading: &PageHeading<'_>,
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> (Response, R) {
     let p = foundations::palette(ui);
     ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
-            if let Some(eyebrow) = heading.eyebrow {
-                atoms::eyebrow(ui, eyebrow);
-            }
-            let title = ui.add(
-                egui::Label::new(
-                    RichText::new(heading.title)
-                        .font(foundations::emphasis(ui, foundations::TEXT_PAGE_HEADING)),
-                )
-                .wrap(),
-            );
-            expose_heading(ui, &title, heading.title, 1);
-            if let Some(description) = heading.description {
-                ui.add(egui::Label::new(RichText::new(description).color(p.muted)).wrap());
-            }
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner
+        let title = ui
+            .vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
+                if let Some(eyebrow) = heading.eyebrow {
+                    atoms::eyebrow(ui, eyebrow);
+                }
+                let title = page_title(ui, heading.title, p);
+                expose_heading(ui, &title, heading.title, 1);
+                if title.has_focus() {
+                    atoms::focus_outline(ui, title.rect, 0.0, p.focus);
+                }
+                if let Some(description) = heading.description {
+                    ui.add(egui::Label::new(RichText::new(description).color(p.muted)).wrap());
+                }
+                title
+            })
+            .inner;
+        let actions = ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner;
+        (title, actions)
     })
     .inner
+}
+
+/// The page heading's title, wrapped to the available width. It takes the
+/// focus only when asked to. While it has the focus it is focusable, so egui
+/// keeps the focus there and Tab and Shift+Tab move on from its place.
+/// Otherwise it is not, which keeps it out of the Tab order.
+fn page_title(ui: &mut Ui, title: &str, p: Palette) -> Response {
+    let focused = ui.memory(|memory| memory.has_focus(ui.next_auto_id()));
+    let sense = if focused {
+        Sense::FOCUSABLE
+    } else {
+        Sense::hover()
+    };
+    let font = foundations::emphasis(ui, foundations::TEXT_PAGE_HEADING);
+    let mut job = LayoutJob::simple(title.to_owned(), font, p.ink, ui.available_width());
+    for section in &mut job.sections {
+        section.format.line_height =
+            Some(foundations::TEXT_PAGE_HEADING * foundations::LINE_HEIGHT);
+    }
+    let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let (rect, response) = ui.allocate_exact_size(galley.size(), sense);
+    ui.painter().galley(rect.min, galley, p.ink);
+    response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, title));
+    response
 }
 
 /// Expose a text label to assistive technology as a heading of `level`.

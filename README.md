@@ -118,6 +118,7 @@ egui counterpart.
 | Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
+| Templates | `app_shell` | `templates::AppShell` | The application frame: a skip link, the side navigation as a rail (narrower under 800 points, a row above the page under 520), the top bar, and the main region named by its page heading. The application draws the top bar's actions, the heading's actions and the content, which is a nav layout. Returns what the rail returns. |
 | Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
 
@@ -418,6 +419,7 @@ and moves the focus inside itself with the keys below.
 | `organisms::ToastGroup` | Alert and status live regions | One per dismiss button, where the application draws the group; a toast itself is none | Enter or Space on Dismiss dismisses the toast and returns the focus to where it was before it entered the stack. A toast never takes the focus. |
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
+| `templates::AppShell` | Skip link, then the rail, banner and main landmarks | The skip link first, shown only while it has the focus; then the rail's links, the top bar's actions, the heading's actions and the content | Enter on the skip link moves the focus to the page heading, which takes no other focus and is no Tab stop; Tab and Shift+Tab move on from it to the next or previous control. A click on the hidden skip link does nothing. |
 | `templates::TableInspector` | Search field, grid, pagination | The search, its clear button, the grid as one stop, the page-size select, Previous, Next | As for each part. A page button that becomes disabled while focused (Next onto the last page) keeps the focus, reported as disabled; once left, it is no Tab stop. |
 | `templates::ListInspector` | Search field, single-select listbox | The search field, its clear button, then the list as one stop | In the list, Up and Down move to the previous or next row without wrapping, Home and End to the first or last; the selection follows the focus. Enter or Space selects the focused row. |
 
@@ -435,7 +437,8 @@ The side navigation is a navigation landmark, named "Main" by default, whose
 current link is marked as the current page. Grouped navigation is the same
 kind of landmark; its picker is a combobox labelled by the navigation's name
 and described by its hint, whose options sit in groups named as the link
-groups are. The top bar is a banner landmark named by its context. The list inspector's
+groups are. The top bar is a banner landmark named by its context. The app shell's main
+region is a main landmark labelled by its page heading. The list inspector's
 result count and selection status are AccessKit status nodes marked as polite,
 atomic live regions. Every interactive component draws Armature's focus ring,
 and selection never rests on colour alone.
@@ -446,8 +449,9 @@ These differences from Armature come from egui, not from a change in the
 contract:
 
 - Skip link: Armature's inspector templates start with a "Skip to Record
-  details" link. Skip links are a web page mechanism, so `ListInspector` has
-  none, and its toolbar starts at the top of the panel.
+  details" link. `ListInspector` and `TableInspector` have none, and their
+  toolbar starts at the top of the panel. `AppShell` has its skip link, since
+  a keyboard user otherwise passes every rail link to reach the page.
 - Live regions: the result count and selection status are marked as live
   regions, but whether a screen reader announces their changes depends on the
   AccessKit platform adapter. That has not been verified with a screen reader.
