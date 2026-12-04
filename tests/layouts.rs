@@ -33,6 +33,7 @@ fn cluster_puts_the_gap_between_children_in_a_row_that_wraps() {
     };
     let wide = harness().build_ui(draw);
     let alpha = wide.get_by_label("Alpha").rect();
+    assert!(alpha.top() < 16.0, "the row starts at the top, not centred in the window");
     let beta = wide.get_by_label("Beta").rect();
     assert!((beta.left() - alpha.right() - 16.0).abs() < 0.5);
     assert!((beta.center().y - alpha.center().y).abs() < 0.5, "one row");

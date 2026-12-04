@@ -105,12 +105,13 @@ egui counterpart.
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words; a toggle when `pressed`. |
+| Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
 | Organisms | `sheet` | `organisms::Sheet` | A dialog the full height of the window at its trailing edge, for the details of one thing; modal, or non-modal beside a usable page. |
-| `organisms::Tabs` | Tab list with its orientation; tabs with a selected state, each controlling its panel; a tab panel named by its tab | One Tab stop on the selected tab, then the panel | Left and Right (Up and Down when vertical) move the focus and wrap; Home and End go to the first and last tab; moving does not select. Enter or Space selects the focused tab, and the focus stays on it. Shift+Tab from the panel returns to the selected tab. |
+| `organisms::Tabs` | Tab list with its orientation; tabs with a selected state; the selected tab controls its panel, a tab panel named by that tab | One Tab stop on the selected tab, then the panel | Left and Right (Up and Down when vertical) move the focus and wrap; Home and End go to the first and last tab; moving does not select. Enter or Space selects the focused tab, and the focus stays on it. Shift+Tab from the panel returns to the selected tab. |
 | Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
@@ -397,6 +398,7 @@ and moves the focus inside itself with the keys below.
 | --- | --- | --- | --- |
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
+| `molecules::Toolbar` | Toolbar with its orientation; a named group is a group | One: the control last focused, at first the first | Left and Right (Up and Down when vertical) move between enabled controls and wrap; Home and End go to the ends. A control added with `add_field` keeps its own keys. Tab and Shift+Tab leave the toolbar. |
 | `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
 | `molecules::CheckboxField` | Checkbox, dual-state | One: the row; none when disabled | Space checks or unchecks it; Enter does not. A click on the label checks or unchecks it. |
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |

@@ -30,6 +30,12 @@ pub enum ButtonVariant {
 /// disabled treatment for every variant and tone: the canvas surface, muted
 /// words and a dashed boundary. It cannot be focused or clicked.
 ///
+/// In a layout that justifies across, such as [`Layout::top_down_justified`],
+/// a button with words fills the width, as a vertical toolbar's buttons do.
+/// An icon-only button keeps its size.
+///
+/// [`Layout::top_down_justified`]: egui::Layout::top_down_justified
+///
 /// ```
 /// # egui::__run_test_ui(|ui| {
 /// use armature_egui::atoms::{Button, Tone};
@@ -226,10 +232,18 @@ impl<'a> Button<'a> {
 
 impl egui::Widget for Button<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
+        if self.icon_only && ui.layout().horizontal_justify() {
+            // An icon-only button keeps its size, hit area included.
+            let natural = ui.layout().with_cross_justify(false);
+            return ui.with_layout(natural, |ui| ui.add(self)).inner;
+        }
         let p = foundations::palette(ui);
         let enabled = ui.is_enabled() && !self.held;
         let glyph = foundations::TEXT_LARGE;
-        let (galley, glyph_room, size) = self.layout(ui);
+        let (galley, glyph_room, mut size) = self.layout(ui);
+        if !self.icon_only && ui.layout().horizontal_justify() {
+            size.x = size.x.max(ui.available_width());
+        }
         let (rect, mut response) = match self.id {
             Some(id) => {
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
