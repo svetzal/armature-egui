@@ -2,7 +2,7 @@
 
 mod support;
 
-use armature_egui::atoms::{self, ButtonVariant, Input, Select, label};
+use armature_egui::atoms::{self, Button, ButtonVariant, Input, Select, Tone, label};
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
@@ -195,4 +195,43 @@ fn icon_is_a_sixteen_point_glyph_hidden_from_assistive_technology() {
         plain.root().query_all(egui_kittest::kittest::By::new()).count(),
         "an icon adds nothing to the accessibility tree"
     );
+}
+
+#[test]
+fn button_is_named_by_its_words_and_its_icons_widen_it() {
+    let harness = harness().build_ui(|ui| {
+        ui.add(Button::new("Actions"));
+        ui.add(Button::new("Menu").icon(Icon::Plus).trailing_icon(Icon::ChevronDown));
+    });
+    let plain = harness.get_by_role_and_label(Role::Button, "Actions").rect();
+    let iconic = harness.get_by_role_and_label(Role::Button, "Menu").rect();
+    assert!(
+        (plain.height() - 33.5).abs() < 0.01,
+        "13-point words, 6 above and below, a border"
+    );
+    assert!(iconic.width() > plain.width() + 30.0, "each glyph adds 22 points");
+}
+
+#[test]
+fn error_tone_button_activates_like_any_button_and_not_when_disabled() {
+    let mut harness = harness().build_ui_state(
+        |ui, removed: &mut usize| {
+            if ui.add(Button::new("Remove").tone(Tone::Error)).clicked() {
+                *removed += 1;
+            }
+            ui.add_enabled_ui(false, |ui| {
+                if ui.add(Button::new("Remove all").tone(Tone::Error)).clicked() {
+                    *removed += 10;
+                }
+            });
+        },
+        0,
+    );
+    harness.get_by_label("Remove").click();
+    harness.run();
+    let all = harness.get_by_label("Remove all");
+    assert!(all.accesskit_node().is_disabled());
+    all.click();
+    harness.run();
+    assert_eq!(*harness.state(), 1);
 }

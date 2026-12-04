@@ -108,6 +108,22 @@ pub(crate) const fn margin(points: f32) -> i8 {
     points as i8
 }
 
+/// `from` mixed with `amount` (0 to 1) of `to`, as CSS `color-mix` in sRGB.
+pub(crate) fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {
+    let channel = |a: u8, b: u8| {
+        let mixed = f32::from(a) * (1.0 - amount) + f32::from(b) * amount;
+        // The mix of two channels stays within 0 to 255.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let mixed = mixed.round() as u8;
+        mixed
+    };
+    Color32::from_rgb(
+        channel(from.r(), to.r()),
+        channel(from.g(), to.g()),
+        channel(from.b(), to.b()),
+    )
+}
+
 /// Leave `amount` points between the item above and the next one, counting
 /// the item spacing egui has already left below the item above.
 pub(crate) fn gap(ui: &mut egui::Ui, amount: f32) {
@@ -505,6 +521,14 @@ fn style(appearance: egui::Theme, p: Palette) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mix_blends_each_channel_like_css_color_mix() {
+        let white = Color32::from_rgb(255, 255, 255);
+        let black = Color32::from_rgb(0, 0, 0);
+        assert_eq!(mix(white, black, 0.05), Color32::from_rgb(242, 242, 242));
+        assert_eq!(mix(white, black, 0.0), white);
+    }
 
     #[test]
     fn armature_default_palettes_meet_the_contrast_contract() {

@@ -23,9 +23,9 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `eyebrow` | `atoms::eyebrow` | Built | |
-| `button` | `atoms::button` | Built, gaps | No error tone yet. Cannot hold an icon. |
+| `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
-| `icon` | `atoms::icon`, `icons::Icon` | Built, gaps | Base set only: no consumer inline SVG. `button` cannot hold an icon. |
+| `icon` | `atoms::icon`, `icons::Icon` | Built, gaps | Base set only: no consumer inline SVG. |
 | `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date, email or checkbox types. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
@@ -99,7 +99,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 9 |
-| Built, gaps | 15 |
+| Built | 10 |
+| Built, gaps | 14 |
 | Missing | 18 |
 | Web only | 0 |
