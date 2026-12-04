@@ -7,6 +7,7 @@ authors = ["Stacey Vetzal <stacey@vetzal.com>"]
 license = "MIT"
 description = "Accessible egui components that share the Armature design system's tokens, names and behaviour"
 readme = "README.md"
+repository = "https://github.com/svetzal/armature-egui"
 keywords = ["egui", "design-system", "accessibility", "components", "gui"]
 categories = ["gui", "accessibility"]
 include = ["src/**/*", "examples/**/*", "tests/**/*", "README.md", "CHANGELOG.md", "LICENSE"]
