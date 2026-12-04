@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `Tone` moved from `molecules` to `atoms`, beside `badge`, which uses it.
+  `notice` takes the same `atoms::Tone`.
+
 ### Added
+
+- The `badge` atom, Armature's `status`: short words in an 11-point
+  emphasised chip with a line border, tinted by tone (ink on canvas, or a
+  tone's emphasis colour on its surface). It is a label, not a Tab stop. The
+  `SPACE_HALF` and `RADIUS_SMALL` tokens give its insets and corners.
+  `PARITY.md` lists every Armature component and the state of its egui
+  counterpart.
 
 - Armature's light and dark palettes as a typed `Palette`, with Armature's
   token role names, its spacing, shape, control and type measurements, and a

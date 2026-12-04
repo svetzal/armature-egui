@@ -2,10 +2,10 @@
 
 mod support;
 
-use armature_egui::atoms::{self, ButtonVariant};
+use armature_egui::atoms::{self, ButtonVariant, Tone, badge};
 use armature_egui::molecules::{
-    Field, ListRow, PageHeading, Pagination, PaginationIntent, ThemeSwitchLabels, Tone,
-    empty_state, notice, page_heading, pagination, theme_switch,
+    Field, ListRow, PageHeading, Pagination, PaginationIntent, ThemeSwitchLabels, empty_state,
+    notice, page_heading, pagination, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
@@ -748,4 +748,35 @@ fn pagination_page_size_home_and_end_open_the_options_at_the_ends() {
     harness.key_press(Key::End);
     harness.run();
     assert_eq!(active(&harness).as_deref(), Some("50"), "End goes to the last option");
+}
+
+#[test]
+fn badge_shows_its_words_as_a_label_that_is_not_a_tab_stop() {
+    let mut harness = harness().build_ui(|ui| {
+        atoms::button(ui, "Before", ButtonVariant::Secondary);
+        badge(ui, "Available", Tone::Success);
+        atoms::button(ui, "After", ButtonVariant::Secondary);
+    });
+    let label = harness.get_by_role_and_label(Role::Label, "Available");
+    assert!(!label.accesskit_node().data().supports_action(egui::accesskit::Action::Focus));
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused(), "Tab passes over the badge");
+}
+
+#[test]
+fn badge_is_eleven_point_text_inside_armature_insets() {
+    let harness = harness().build_ui(|ui| {
+        for tone in [Tone::Neutral, Tone::Success, Tone::Warning, Tone::Error] {
+            badge(ui, "Ready", tone);
+        }
+    });
+    let badges = harness.query_all_by_label("Ready").collect::<Vec<_>>();
+    assert_eq!(badges.len(), 4);
+    for node in badges {
+        // 11pt at line height 1.5, 2pt above and below, and a 1pt border.
+        assert!((node.rect().height() - 22.5).abs() < 0.01, "height {}", node.rect().height());
+    }
 }

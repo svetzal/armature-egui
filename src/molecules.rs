@@ -4,7 +4,7 @@
 //! The application owns every value these show: text, selection and theme.
 //! Each molecule reports what the person did and changes nothing else.
 
-use crate::atoms;
+use crate::atoms::{self, Tone};
 use crate::foundations::{self, Palette};
 use crate::keys;
 use egui::{
@@ -228,20 +228,6 @@ impl Widget for Field<'_> {
         })
         .inner
     }
-}
-
-/// The tone of feedback. Tone supports words; it never carries meaning alone.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tone {
-    /// Guidance or information.
-    #[default]
-    Neutral,
-    /// Something finished as intended.
-    Success,
-    /// Something needs attention.
-    Warning,
-    /// Something failed.
-    Error,
 }
 
 fn cue_colour(tone: Tone, p: Palette) -> Color32 {

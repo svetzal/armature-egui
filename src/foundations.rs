@@ -25,6 +25,8 @@ pub const SPACE_3: f32 = 12.0;
 pub const SPACE_4: f32 = 16.0;
 /// `--armature-space-6`: gap between content groups.
 pub const SPACE_6: f32 = 24.0;
+/// `--armature-space-half`: the inset above and below a badge's label.
+pub const SPACE_HALF: f32 = 2.0;
 /// `--armature-space-control`: button inset and icon gap.
 pub const SPACE_CONTROL: f32 = 6.0;
 /// `--armature-space-input`: input and chip inset.
@@ -42,6 +44,8 @@ pub const SPACE_PANEL: f32 = 20.0;
 pub const RADIUS_BASE: f32 = 5.0;
 /// `--armature-radius-panel`: corner radius of a panel or workflow frame.
 pub const RADIUS_PANEL: f32 = 6.0;
+/// `--armature-radius-small`: corner radius of a badge and a small control.
+pub const RADIUS_SMALL: f32 = 4.0;
 /// `--armature-radius-pill`: radius that fully rounds the ends of a pill.
 pub const RADIUS_PILL: f32 = 999.0;
 /// `--armature-border-width`: width of a visible boundary.
