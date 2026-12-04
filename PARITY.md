@@ -38,10 +38,10 @@ They set the build order of the missing components.
 
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
-| `stack` | | Missing | |
-| `cluster` | | Missing | |
-| `grid` | | Missing | |
-| `split` | | Missing | |
+| `stack` | `layouts::stack` | Built | |
+| `cluster` | `layouts::cluster` | Built | |
+| `grid` | `layouts::grid` | Built | |
+| `split` | `layouts::split` | Built | |
 
 ## Molecules
 
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 19 |
+| Built | 23 |
 | Built, gaps | 15 |
-| Missing | 9 |
+| Missing | 5 |
 | Web only | 0 |

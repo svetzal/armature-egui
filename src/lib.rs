@@ -12,8 +12,10 @@
 //! - [`foundations`]: colour palettes, measurements and their installation.
 //! - [`atoms`]: single controls and the eyebrow label.
 //! - [`icons`]: Armature's base icon set, drawn as vectors.
+//! - [`layouts`]: stack, cluster, grid and split, which arrange children.
 //! - [`molecules`]: page headings, fields, notices, the theme switch, list rows
 //!   and empty states.
+//! - [`organisms`]: menus, dialogs, sheets, tabs, toasts and the data table.
 //! - [`templates`]: complete workflows, such as a searchable list with details.
 //!
 //! ```no_run
@@ -35,6 +37,7 @@ pub mod atoms;
 pub mod foundations;
 pub mod icons;
 mod keys;
+pub mod layouts;
 mod modal;
 pub mod molecules;
 pub mod organisms;
