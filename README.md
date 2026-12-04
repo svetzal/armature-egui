@@ -108,6 +108,7 @@ egui counterpart.
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote; marks the current page and returns the link chosen. |
+| Organisms | `top_bar` | `organisms::top_bar` | A banner named by its context, shown in small muted words, with the actions at the trailing end, or under the context when they do not fit. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
@@ -427,7 +428,8 @@ Headings carry a level. Fields carry their label, description and invalid
 state. Rows report whether they are selected. The theme switch is a radio group
 named "Theme" whose radio buttons are named "System", "Light" and "Dark".
 The side navigation is a navigation landmark, named "Main" by default, whose
-current link is marked as the current page. The list inspector's
+current link is marked as the current page. The top bar is a banner landmark
+named by its context. The list inspector's
 result count and selection status are AccessKit status nodes marked as polite,
 atomic live regions. Every interactive component draws Armature's focus ring,
 and selection never rests on colour alone.

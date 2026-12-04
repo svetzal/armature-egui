@@ -11,8 +11,10 @@ use egui::{
 };
 
 mod navigation;
+mod top_bar;
 
 pub use navigation::{SideNav, SideNavResponse};
+pub use top_bar::top_bar;
 
 /// An action menu: Armature's `action_menu` organism, the WAI-ARIA Menu
 /// Button pattern.

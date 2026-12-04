@@ -1,8 +1,10 @@
-//! The side navigation, observed through the accessibility tree.
+//! The side navigation and the top bar, observed through the accessibility
+//! tree.
 
 mod support;
 
-use armature_egui::organisms::SideNav;
+use armature_egui::atoms::{self, ButtonVariant};
+use armature_egui::organisms::{SideNav, top_bar};
 use egui::accesskit::AriaCurrent;
 use egui::{Key, Role};
 use egui_kittest::Harness;
@@ -231,4 +233,61 @@ fn a_long_title_wraps_and_a_word_too_long_for_the_rail_breaks() {
         let row = harness.get_by_label(title).rect();
         assert!(row.height() >= 72.0, "{title} takes more than one line: {}", row.height());
     }
+}
+
+/// The catalogue's `top_bar` example in a window `width` wide, counting
+/// activations.
+fn top(width: f32) -> Harness<'static, usize> {
+    harness().with_size(egui::vec2(width, 300.0)).build_ui_state(
+        |ui, activated: &mut usize| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let clicked = top_bar(ui, "Library / Examples", |ui| {
+                atoms::button(ui, "Activate", ButtonVariant::Secondary).clicked()
+            });
+            if clicked {
+                *activated += 1;
+            }
+            ui.label("Below");
+        },
+        0,
+    )
+}
+
+#[test]
+fn top_bar_is_a_banner_named_by_its_context_holding_the_actions() {
+    let mut harness = top(800.0);
+    let banner = harness.get_by_role_and_label(Role::Banner, "Library / Examples");
+    banner.get_by_role_and_label(Role::Label, "Library / Examples");
+    banner.get_by_role_and_label(Role::Button, "Activate");
+    harness.get_by_label("Activate").click();
+    harness.run();
+    assert_eq!(*harness.state(), 1, "the bar returns what its actions return");
+}
+
+#[test]
+fn top_bar_spreads_the_context_and_actions_across_one_line() {
+    let harness = top(800.0);
+    let context = harness.get_by_role_and_label(Role::Label, "Library / Examples").rect();
+    let action = harness.get_by_label("Activate").rect();
+    let below = harness.get_by_label("Below").rect();
+    let window = harness.ctx.content_rect();
+    let panel_left = context.left() - 28.0;
+    let panel_right = window.right() - (panel_left - window.left());
+    assert!((action.right() - (panel_right - 28.0)).abs() < 0.5, "actions end 28 in");
+    assert!((context.center().y - action.center().y).abs() < 1.0, "centred on one line");
+    // 15 points of padding above and below, then the 1 point border.
+    let top = action.top() - 15.0;
+    assert!((below.top() - (top + 15.0 + action.height() + 15.0 + 1.0)).abs() < 0.5);
+}
+
+#[test]
+fn top_bar_moves_the_actions_under_the_context_when_they_do_not_fit() {
+    let harness = top(200.0);
+    let context = harness.get_by_role_and_label(Role::Label, "Library / Examples").rect();
+    let action = harness.get_by_label("Activate").rect();
+    assert!((action.left() - context.left()).abs() < 0.5, "the actions start the line");
+    assert!(
+        (action.top() - context.bottom() - 16.0).abs() < 0.5,
+        "16 points under the context"
+    );
 }

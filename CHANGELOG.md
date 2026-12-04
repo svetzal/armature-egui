@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `top_bar` organism, Armature's `top_bar`: a banner landmark named by
+  its context, which it shows in small muted words, with the page's actions
+  at the trailing end. The actions move under the context when they do not
+  fit beside it.
+- `foundations::SPACE_TOP_BAR`.
 - The `SideNav` organism, Armature's `side_nav`: a navigation landmark of
   links on the rail's dark surface, named "Main" unless labelled. It marks the
   application's current page as the current link and reports the link a
