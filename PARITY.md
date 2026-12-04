@@ -67,7 +67,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `side_nav` | `organisms::SideNav` | Built, gaps | The footnote is text, where Armature's is a slot. The narrow rail and the row layout come with `app_shell`. |
 | `top_bar` | `organisms::top_bar` | Built | |
-| `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
+| `grouped_nav` | `organisms::GroupedNav` | Built | The picker shows inside a `layouts::nav_layout` narrower than 760 points, as inside Armature's `armature-nav-layout` container. |
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
 | `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view; no tabular figures. |
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 25 |
+| Built | 26 |
 | Built, gaps | 16 |
-| Missing | 2 |
+| Missing | 1 |
 | Web only | 0 |

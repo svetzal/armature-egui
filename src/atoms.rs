@@ -716,12 +716,23 @@ enum SelectKey {
     Leave,
     /// Close without choosing.
     Close,
+    /// Submit the form the select is in, as Enter on a closed native select
+    /// does.
+    Submit,
 }
 
 /// How a select answers one unmodified key, as the WAI-ARIA select-only
-/// combobox pattern defines it, or `None` for a key it leaves alone.
-fn select_key(key: Key, open: Option<usize>, chosen: usize, last: usize) -> Option<SelectKey> {
+/// combobox pattern defines it, or `None` for a key it leaves alone. A
+/// select that submits its form takes Enter, while closed, to submit.
+fn select_key(
+    key: Key,
+    open: Option<usize>,
+    chosen: usize,
+    last: usize,
+    submits: bool,
+) -> Option<SelectKey> {
     match (open, key) {
+        (None, Key::Enter) if submits => Some(SelectKey::Submit),
         (None, Key::ArrowDown | Key::ArrowUp | Key::Enter | Key::Space) => {
             Some(SelectKey::Open(chosen))
         }
@@ -743,12 +754,19 @@ fn select_key(key: Key, open: Option<usize>, chosen: usize, last: usize) -> Opti
 struct SelectState {
     open: Option<usize>,
     choice: Option<usize>,
+    submitted: bool,
 }
 
 /// Apply this frame's keys to a focused select.
-fn select_keys(ui: &mut Ui, mut state: SelectState, chosen: usize, last: usize) -> SelectState {
+fn select_keys(
+    ui: &mut Ui,
+    mut state: SelectState,
+    chosen: usize,
+    last: usize,
+    submits: bool,
+) -> SelectState {
     for key in keys::pressed_alone(ui) {
-        let Some(action) = select_key(key, state.open, chosen, last) else {
+        let Some(action) = select_key(key, state.open, chosen, last, submits) else {
             continue;
         };
         if action != SelectKey::Leave {
@@ -762,6 +780,7 @@ fn select_keys(ui: &mut Ui, mut state: SelectState, chosen: usize, last: usize) 
                 state.open = None;
             }
             SelectKey::Close => state.open = None,
+            SelectKey::Submit => state.submitted = true,
         }
     }
     state
@@ -809,6 +828,28 @@ pub struct Select<'a> {
     chosen: usize,
     name: SelectName<'a>,
     compact: bool,
+    groups: &'a [OptionGroup<'a>],
+    fill: bool,
+    submits: bool,
+}
+
+/// A named run of a select's options, as an HTML `optgroup`.
+#[derive(Clone, Debug)]
+pub(crate) struct OptionGroup<'a> {
+    /// The group's name, shown above its options.
+    pub(crate) label: &'a str,
+    /// The indices of the options in the group.
+    pub(crate) options: std::ops::Range<usize>,
+}
+
+/// What a [`Select`] reported in a frame.
+pub(crate) struct SelectShown {
+    /// The select's response.
+    pub(crate) response: Response,
+    /// The option the person chose, when it differs from the chosen one.
+    pub(crate) choice: Option<usize>,
+    /// Whether the person pressed Enter on the closed select to submit.
+    pub(crate) submitted: bool,
 }
 
 impl<'a> Select<'a> {
@@ -820,6 +861,9 @@ impl<'a> Select<'a> {
             chosen,
             name: SelectName::None,
             compact: false,
+            groups: &[],
+            fill: false,
+            submits: false,
         }
     }
 
@@ -841,9 +885,60 @@ impl<'a> Select<'a> {
         self
     }
 
+    /// Name runs of the options as groups in the open list.
+    pub(crate) fn groups(mut self, groups: &'a [OptionGroup<'a>]) -> Self {
+        self.groups = groups;
+        self
+    }
+
+    /// Fill the width the layout gives the select.
+    pub(crate) fn fill(mut self) -> Self {
+        self.fill = true;
+        self
+    }
+
+    /// Let Enter on the closed select submit its form rather than open it.
+    pub(crate) fn submits(mut self) -> Self {
+        self.submits = true;
+        self
+    }
+
     /// Draw the select. `inner` is the index the person chose when it
     /// differs from the chosen one.
     pub fn show(self, ui: &mut Ui) -> egui::InnerResponse<Option<usize>> {
+        let shown = self.draw(ui);
+        egui::InnerResponse::new(shown.choice, shown.response)
+    }
+
+    /// The closed select's size: wide enough for its widest option, or the
+    /// whole width when it fills, and one control tall.
+    fn size(&self, ui: &Ui, font: &egui::FontId) -> egui::Vec2 {
+        let height = if self.compact {
+            foundations::CONTROL_HEIGHT_COMPACT
+        } else {
+            foundations::CONTROL_HEIGHT
+        };
+        if self.fill {
+            return egui::vec2(ui.available_width(), height);
+        }
+        let widest = self
+            .options
+            .iter()
+            .map(|words| {
+                ui.painter()
+                    .layout_no_wrap((*words).to_owned(), font.clone(), egui::Color32::PLACEHOLDER)
+                    .size()
+                    .x
+            })
+            .fold(0.0, f32::max);
+        let inline = foundations::BORDER_WIDTH * 2.0
+            + foundations::SPACE_DETAIL
+            + foundations::CONTROL_HEIGHT_COMPACT;
+        egui::vec2(widest + inline, height)
+    }
+
+    /// Draw the select and report what the person did with it.
+    pub(crate) fn draw(self, ui: &mut Ui) -> SelectShown {
         let p = foundations::palette(ui);
         let id = ui.make_persistent_id(self.id_salt);
         let open_id = id.with("open");
@@ -852,27 +947,13 @@ impl<'a> Select<'a> {
         let mut state = SelectState {
             open: ui.data(|data| data.get_temp::<usize>(open_id)),
             choice: None,
+            submitted: false,
         };
         if ui.memory(|memory| memory.has_focus(id)) {
-            state = select_keys(ui, state, chosen, last);
+            state = select_keys(ui, state, chosen, last, self.submits);
         }
         let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
-        let widest = self
-            .options
-            .iter()
-            .map(|words| {
-                ui.painter().layout_no_wrap((*words).to_owned(), font.clone(), p.ink).size().x
-            })
-            .fold(0.0, f32::max);
-        let height = if self.compact {
-            foundations::CONTROL_HEIGHT_COMPACT
-        } else {
-            foundations::CONTROL_HEIGHT
-        };
-        let inline = foundations::BORDER_WIDTH * 2.0
-            + foundations::SPACE_DETAIL
-            + foundations::CONTROL_HEIGHT_COMPACT;
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(widest + inline, height), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(self.size(ui, &font), Sense::hover());
         let mut response = ui.interact(rect, id, Sense::click());
         match self.name {
             SelectName::LabelledBy(label) => response = response.labelled_by(label),
@@ -901,6 +982,7 @@ impl<'a> Select<'a> {
             let options = SelectOptions {
                 under: rect,
                 words: self.options,
+                groups: self.groups,
                 active,
                 shown,
                 font: &font,
@@ -938,7 +1020,11 @@ impl<'a> Select<'a> {
             }
             None => data.remove::<usize>(open_id),
         });
-        egui::InnerResponse::new(state.choice.filter(|index| *index != chosen), response)
+        SelectShown {
+            response,
+            choice: state.choice.filter(|index| *index != chosen),
+            submitted: state.submitted,
+        }
     }
 }
 
@@ -995,9 +1081,76 @@ fn chevron(ui: &Ui, rect: Rect, colour: egui::Color32) {
 struct SelectOptions<'a> {
     under: Rect,
     words: &'a [&'a str],
+    groups: &'a [OptionGroup<'a>],
     active: usize,
     shown: usize,
     font: &'a egui::FontId,
+}
+
+/// The runs of a select's options in list order: each group, named, and
+/// each run of options outside a group. The groups are in order and do not
+/// overlap.
+fn option_runs<'a>(
+    len: usize,
+    groups: &[OptionGroup<'a>],
+) -> Vec<(Option<&'a str>, std::ops::Range<usize>)> {
+    let mut runs = Vec::new();
+    let mut next = 0;
+    for group in groups {
+        if group.options.start > next {
+            runs.push((None, next..group.options.start));
+        }
+        runs.push((Some(group.label), group.options.clone()));
+        next = group.options.end;
+    }
+    if next < len {
+        runs.push((None, next..len));
+    }
+    runs
+}
+
+/// Where one option of an open select goes: its index, the row's size and
+/// how far its words stand in beyond the list's own inset.
+struct OptionRow {
+    index: usize,
+    size: egui::Vec2,
+    inset: f32,
+}
+
+/// Draw one option of an open select. Returns whether it was clicked.
+fn option_row(
+    ui: &mut Ui,
+    options: &SelectOptions<'_>,
+    row: &OptionRow,
+    option_id: &impl Fn(usize) -> egui::Id,
+    p: Palette,
+) -> bool {
+    let index = row.index;
+    let words = options.words[index];
+    let (rect, _) = ui.allocate_exact_size(row.size, Sense::hover());
+    // The focus stays on the select: an option is clickable but never a Tab
+    // stop.
+    let option = ui.interact(rect, option_id(index), Sense::CLICK);
+    option.widget_info(|| WidgetInfo::labeled(Role::ListBoxOption, true, words));
+    ui.ctx().accesskit_node_builder(option.id, |node| {
+        node.set_selected(index == options.shown);
+    });
+    if index == options.active || option.hovered() {
+        ui.painter().rect_filled(rect, foundations::RADIUS_BASE, p.hover);
+    }
+    let colour = if index == options.shown {
+        p.accent
+    } else {
+        p.ink
+    };
+    ui.painter().text(
+        rect.left_center() + egui::vec2(foundations::SPACE_2 + row.inset, 0.0),
+        egui::Align2::LEFT_CENTER,
+        words,
+        options.font.clone(),
+        colour,
+    );
+    option.clicked()
 }
 
 /// The open options in a listbox beneath the select. Returns the option
@@ -1026,35 +1179,33 @@ fn select_options(
                             options.under.width() - foundations::SPACE_1 * 2.0,
                             foundations::TARGET_SIZE + foundations::SPACE_1,
                         );
-                        for (index, words) in options.words.iter().enumerate() {
-                            let (row, _) = ui.allocate_exact_size(size, Sense::hover());
-                            // The focus stays on the select: an option is
-                            // clickable but never a Tab stop.
-                            let option = ui.interact(row, option_id(index), Sense::CLICK);
-                            option.widget_info(|| {
-                                WidgetInfo::labeled(Role::ListBoxOption, true, words)
-                            });
-                            ui.ctx().accesskit_node_builder(option.id, |node| {
-                                node.set_selected(index == options.shown);
-                            });
-                            if index == options.active || option.hovered() {
-                                ui.painter().rect_filled(row, foundations::RADIUS_BASE, p.hover);
+                        let mut rows = |ui: &mut Ui, run: std::ops::Range<usize>, inset: f32| {
+                            for index in run {
+                                let row = OptionRow { index, size, inset };
+                                if option_row(ui, options, &row, &option_id, p) {
+                                    clicked = Some(index);
+                                }
                             }
-                            let colour = if index == options.shown {
-                                p.accent
-                            } else {
-                                p.ink
+                        };
+                        for (label, run) in option_runs(options.words.len(), options.groups) {
+                            let Some(label) = label else {
+                                rows(ui, run, 0.0);
+                                continue;
                             };
-                            ui.painter().text(
-                                row.left_center() + egui::vec2(foundations::SPACE_2, 0.0),
-                                egui::Align2::LEFT_CENTER,
-                                words,
-                                options.font.clone(),
-                                colour,
-                            );
-                            if option.clicked() {
-                                clicked = Some(index);
-                            }
+                            let group = egui::UiBuilder::new()
+                                .accessibility_role(Role::Group)
+                                .accessibility_label(label);
+                            ui.scope_builder(group, |ui| {
+                                let (heading, _) = ui.allocate_exact_size(size, Sense::hover());
+                                ui.painter().text(
+                                    heading.left_center() + egui::vec2(foundations::SPACE_2, 0.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    label,
+                                    foundations::emphasis(ui, options.font.size),
+                                    p.ink,
+                                );
+                                rows(ui, run, foundations::SPACE_2);
+                            });
                         }
                     });
             });
@@ -1303,6 +1454,30 @@ pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, colour: egui::Colo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn option_runs_name_each_group_and_keep_the_options_between_them() {
+        let groups = [
+            OptionGroup {
+                label: "Examples",
+                options: 1..3,
+            },
+            OptionGroup {
+                label: "Reference",
+                options: 3..4,
+            },
+        ];
+        assert_eq!(
+            option_runs(5, &groups),
+            [
+                (None, 0..1),
+                (Some("Examples"), 1..3),
+                (Some("Reference"), 3..4),
+                (None, 4..5)
+            ]
+        );
+        assert_eq!(option_runs(2, &[]), [(None, 0..2)]);
+    }
 
     #[test]
     fn error_tone_fills_a_primary_button_and_colours_a_secondary_one() {

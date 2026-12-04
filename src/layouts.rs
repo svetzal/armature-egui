@@ -134,6 +134,48 @@ fn region<A, B>(
     (first.inner, second.inner)
 }
 
+/// Draw `add` as a nav layout: a region whose width decides whether a
+/// [`crate::organisms::GroupedNav`] inside it shows its links or its picker,
+/// as Armature's `armature-nav-layout` container does. A grouped navigation
+/// cannot tell from its own width whether it sits in a side column or across
+/// a narrow page, so the region around it says. The app shell's content area
+/// is one; draw a page without the shell inside one too.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::organisms::{GroupedNav, NavGroup};
+///
+/// let groups = [NavGroup { label: "Examples", links: &["Overview", "Guidance"] }];
+/// armature_egui::layouts::nav_layout(ui, |ui| {
+///     let _ = GroupedNav::new("components", "Example components", &groups).show(ui);
+/// });
+/// # });
+/// ```
+pub fn nav_layout<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let key = nav_layout_key();
+    let width = ui.available_width();
+    let outer: Option<f32> = ui.data(|data| data.get_temp(key));
+    ui.data_mut(|data| data.insert_temp(key, width));
+    let inner = add(ui);
+    ui.data_mut(|data| match outer {
+        Some(outer) => {
+            data.insert_temp(key, outer);
+        }
+        None => data.remove::<f32>(key),
+    });
+    inner
+}
+
+/// The width of the nav layout being drawn, if one is.
+pub(crate) fn nav_layout_width(ui: &Ui) -> Option<f32> {
+    ui.data(|data| data.get_temp(nav_layout_key()))
+}
+
+/// Where a [`nav_layout`] keeps its width while its contents draw.
+fn nav_layout_key() -> egui::Id {
+    egui::Id::unique("armature_nav_layout")
+}
+
 /// How many columns a grid `width` wide gives `count` items: as many of the
 /// minimum width as fit with the gaps, never more than the items, and at
 /// least one.
