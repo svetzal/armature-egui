@@ -398,8 +398,8 @@ buttons, so `theme_switch` has none.
 Components expose their names, roles and states through AccessKit, which egui
 builds when an integration such as `eframe` enables its `accesskit` feature.
 Headings carry a level. Fields carry their label, description and invalid
-state. Rows report whether they are selected. Theme choices are radio buttons
-named "Theme: System", "Theme: Light" and "Theme: Dark". The list inspector's
+state. Rows report whether they are selected. The theme switch is a radio group
+named "Theme" whose radio buttons are named "System", "Light" and "Dark". The list inspector's
 result count and selection status are AccessKit status nodes marked as polite,
 atomic live regions. Every interactive component draws Armature's focus ring,
 and selection never rests on colour alone.

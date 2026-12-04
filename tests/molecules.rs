@@ -186,10 +186,12 @@ fn theme_bench(current: ThemePreference) -> ThemeBench {
 #[test]
 fn theme_switch_offers_three_named_radios_with_the_current_one_checked() {
     let harness = harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
+    let group = harness.get_by_role_and_label(Role::RadioGroup, "Theme");
+    assert_eq!(group.query_all_by_role(Role::RadioButton).count(), 3);
     for (label, checked) in [
-        ("Theme: System", Toggled::False),
-        ("Theme: Light", Toggled::True),
-        ("Theme: Dark", Toggled::False),
+        ("System", Toggled::False),
+        ("Light", Toggled::True),
+        ("Dark", Toggled::False),
     ] {
         let radio = harness.get_by_role_and_label(Role::RadioButton, label);
         assert_eq!(radio.accesskit_node().toggled(), Some(checked), "{label}");
@@ -200,9 +202,9 @@ fn theme_switch_offers_three_named_radios_with_the_current_one_checked() {
 fn theme_switch_reports_a_clicked_choice_once() {
     let mut harness =
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::System));
-    harness.get_by_label("Theme: Dark").click();
+    harness.get_by_label("Dark").click();
     harness.run();
-    harness.get_by_label("Theme: Dark").click();
+    harness.get_by_label("Dark").click();
     harness.run();
     assert_eq!(harness.state().chosen, vec![ThemePreference::Dark]);
 }
@@ -211,12 +213,12 @@ fn theme_switch_reports_a_clicked_choice_once() {
 fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
     let mut harness =
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
-    harness.get_by_label("Theme: Light").focus();
+    harness.get_by_label("Light").focus();
     harness.run();
     harness.key_press(Key::ArrowRight);
     harness.run();
     assert_eq!(harness.state().current, ThemePreference::Dark);
-    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    assert!(harness.get_by_label("Dark").is_focused());
     harness.key_press(Key::ArrowLeft);
     harness.run();
     assert_eq!(harness.state().current, ThemePreference::Light);
@@ -226,16 +228,16 @@ fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
 fn theme_switch_up_and_down_move_too_and_the_ends_wrap() {
     let mut harness =
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Dark));
-    harness.get_by_label("Theme: Dark").focus();
+    harness.get_by_label("Dark").focus();
     harness.run();
     harness.key_press(Key::ArrowDown);
     harness.run();
     assert_eq!(harness.state().current, ThemePreference::System, "Down wraps to the first");
-    assert!(harness.get_by_label("Theme: System").is_focused());
+    assert!(harness.get_by_label("System").is_focused());
     harness.key_press(Key::ArrowUp);
     harness.run();
     assert_eq!(harness.state().current, ThemePreference::Dark, "Up wraps to the last");
-    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    assert!(harness.get_by_label("Dark").is_focused());
 }
 
 /// A focusable button on each side of a widget, so Tab traversal shows how
@@ -256,13 +258,13 @@ fn theme_switch_is_one_tab_stop_that_lands_on_the_checked_choice() {
     harness.run();
     harness.key_press(Key::Tab);
     harness.run();
-    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    assert!(harness.get_by_label("Dark").is_focused());
     harness.key_press(Key::Tab);
     harness.run();
     assert!(harness.get_by_label("After").is_focused());
     harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
     harness.run();
-    assert!(harness.get_by_label("Theme: Dark").is_focused());
+    assert!(harness.get_by_label("Dark").is_focused());
     harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
     harness.run();
     assert!(harness.get_by_label("Before").is_focused());
@@ -272,13 +274,13 @@ fn theme_switch_is_one_tab_stop_that_lands_on_the_checked_choice() {
 fn theme_switch_space_keeps_the_focused_choice_checked_without_reporting_again() {
     let mut harness =
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
-    harness.get_by_label("Theme: Light").focus();
+    harness.get_by_label("Light").focus();
     harness.run();
     harness.key_press(Key::Space);
     harness.run();
     assert_eq!(harness.state().current, ThemePreference::Light);
     assert!(harness.state().chosen.iter().all(|choice| *choice == ThemePreference::Light));
-    assert!(harness.get_by_label("Theme: Light").is_focused());
+    assert!(harness.get_by_label("Light").is_focused());
 }
 
 #[test]

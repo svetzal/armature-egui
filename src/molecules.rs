@@ -6,6 +6,7 @@
 
 use crate::atoms::{self, Tone};
 use crate::foundations::{self, Palette};
+use crate::icons::{self, Icon};
 use crate::keys;
 use egui::{
     AsIdSalt, Color32, FontId, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke,
@@ -300,14 +301,26 @@ fn step(choice: ThemePreference, forward: bool) -> ThemePreference {
 
 /// A three-way System, Light or Dark choice on a recessed track.
 ///
-/// Each choice is a radio button named "Theme: Dark" and so on, drawn as an
-/// icon. The checked choice is a raised thumb. The group follows the WAI-ARIA
+/// It is a radio group named "Theme", and each choice is a radio button named
+/// by its words, "Dark" and so on, drawn as an icon. The checked choice is a raised thumb. The group follows the WAI-ARIA
 /// radio group pattern: it is one Tab stop, on the checked choice; Right and
 /// Down move to the next choice and check it, Left and Up to the previous,
 /// wrapping at the ends; Space checks the focused choice. Returns the new
 /// choice when the person changes it; apply it with
 /// [`egui::Context::set_theme`].
 pub fn theme_switch(
+    ui: &mut Ui,
+    current: ThemePreference,
+    labels: &ThemeSwitchLabels<'_>,
+) -> Option<ThemePreference> {
+    let group = egui::UiBuilder::new()
+        .accessibility_role(Role::RadioGroup)
+        .accessibility_label(labels.legend);
+    ui.scope_builder(group, |ui| theme_choices(ui, current, labels)).inner
+}
+
+/// The choices of a [`theme_switch`], inside its radio group.
+fn theme_choices(
     ui: &mut Ui,
     current: ThemePreference,
     labels: &ThemeSwitchLabels<'_>,
@@ -366,12 +379,7 @@ pub fn theme_switch(
         };
         let response = ui.interact(rect, choice_id(choice), sense);
         response.widget_info(|| {
-            WidgetInfo::selected(
-                Role::RadioButton,
-                ui.is_enabled(),
-                current == choice,
-                format!("{}: {name}", labels.legend),
-            )
+            WidgetInfo::selected(Role::RadioButton, ui.is_enabled(), current == choice, name)
         });
         if response.clicked() {
             response.request_focus();
@@ -395,10 +403,15 @@ pub fn theme_switch(
         } else if response.hovered() {
             ui.painter().rect_filled(rect, foundations::RADIUS_PILL, p.hover);
         }
-        theme_icon(
-            ui,
-            Rect::from_center_size(rect.center(), egui::Vec2::splat(16.0)),
-            choice,
+        let glyph = match choice {
+            ThemePreference::System => Icon::Monitor,
+            ThemePreference::Light => Icon::Sun,
+            ThemePreference::Dark => Icon::Moon,
+        };
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(rect.center(), egui::Vec2::splat(foundations::TEXT_LARGE)),
+            glyph,
             if checked || response.hovered() {
                 p.ink
             } else {
@@ -408,58 +421,6 @@ pub fn theme_switch(
         atoms::focus_ring(ui, &response, p);
     }
     chosen.filter(|choice| *choice != current)
-}
-
-/// A monitor, a sun or a moon, drawn as vectors so no font glyph is needed.
-fn theme_icon(ui: &Ui, rect: Rect, choice: ThemePreference, colour: Color32) {
-    let painter = ui.painter();
-    let stroke = Stroke::new(1.5, colour);
-    let point = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
-    match choice {
-        ThemePreference::System => {
-            let screen = Rect::from_min_max(point(0.08, 0.12), point(0.92, 0.70));
-            painter.rect_stroke(screen, 2.0, stroke, egui::StrokeKind::Inside);
-            painter.line_segment([point(0.5, 0.70), point(0.5, 0.92)], stroke);
-            painter.line_segment([point(0.3, 0.92), point(0.7, 0.92)], stroke);
-        }
-        ThemePreference::Light => {
-            painter.circle_stroke(rect.center(), rect.width() * 0.19, stroke);
-            for index in 0_u8..8 {
-                let angle = std::f32::consts::TAU * f32::from(index) / 8.0;
-                let direction = egui::vec2(angle.cos(), angle.sin());
-                painter.line_segment(
-                    [
-                        rect.center() + direction * rect.width() * 0.33,
-                        rect.center() + direction * rect.width() * 0.46,
-                    ],
-                    stroke,
-                );
-            }
-        }
-        ThemePreference::Dark => {
-            for points in [
-                [
-                    point(0.55, 0.08),
-                    point(-0.10, 0.10),
-                    point(-0.08, 1.10),
-                    point(0.88, 0.72),
-                ],
-                [
-                    point(0.88, 0.72),
-                    point(0.35, 0.90),
-                    point(0.20, 0.30),
-                    point(0.55, 0.08),
-                ],
-            ] {
-                painter.add(egui::epaint::CubicBezierShape::from_points_stroke(
-                    points,
-                    false,
-                    Color32::TRANSPARENT,
-                    stroke,
-                ));
-            }
-        }
-    }
 }
 
 /// A selectable row with a label and an optional secondary line: Armature's
