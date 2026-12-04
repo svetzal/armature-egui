@@ -65,7 +65,7 @@ They set the build order of the missing components.
 
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
-| `side_nav` | | Missing | |
+| `side_nav` | | Missing | Contract: "side_nav" (the brand title in the narrow rail). |
 | `top_bar` | | Missing | |
 | `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
 | `panel` | `organisms::panel` | Built | |
