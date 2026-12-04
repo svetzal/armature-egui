@@ -68,7 +68,7 @@ They set the build order of the missing components.
 | `top_bar` | | Missing | |
 | `grouped_nav` | | Missing | Includes the Go button: it navigates on submit, never on change. |
 | `panel` | `organisms::panel` | Built | |
-| `action_menu` | `organisms::ActionMenu` | Built | A text trigger is named by its words, as in Armature, so it takes no separate label. |
+| `action_menu` | `organisms::ActionMenu` | Built | |
 | `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view; no tabular figures. |
 | `inspector` | | Built, gaps | Private: drawn only inside the inspector templates. |
 
@@ -92,7 +92,7 @@ registry lists it.
 | `field` type `checkbox` | `molecules::CheckboxField` | Built | Contract: "Checkbox field". The application owns the `bool`; there is no form submission, so no "true" or "false" values. |
 | `toast_group` | | Missing | Contract: "Toast". Its Phoenix flash rules become an application-owned message list. |
 | `dialog` | | Missing | Contract: "Dialog". Shares the confirmation dialog's mechanics. |
-| `sheet` | | Missing | Contract section not written yet. |
+| `sheet` | | Missing | Contract: "Sheet". Modal or non-modal. |
 | `tabs` | | Missing | Contract section not written yet. |
 
 ## Counts
