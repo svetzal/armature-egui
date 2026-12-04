@@ -41,4 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   live regions. It returns intents; the application owns the records, query,
   filtering and selection.
 
+- The `pagination` molecule, matching Armature's `pagination`: a polite
+  range status ("26–50 of 2,000"), a "Records per page" select, and Previous
+  and Next buttons, in a navigation group named "Table pages". It returns a
+  `PaginationIntent`. Its select follows the WAI-ARIA select-only combobox
+  pattern, with the focus kept on the select while its options are open.
+
+- Full keyboard behaviour as the norm: each interactive component follows its
+  WAI-ARIA Authoring Practices pattern, documented in the README's Keyboard
+  table and tested key by key. `theme_switch` is one Tab stop, on the checked
+  choice, and all four arrow keys move it, wrapping at the ends. A button in a
+  disabled `Ui` takes Armature's disabled treatment (canvas surface, muted
+  words, dashed boundary) and is not a Tab stop.
+
 - A gallery example and egui_kittest tests across the accessibility tree.

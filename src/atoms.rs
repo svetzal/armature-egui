@@ -16,9 +16,17 @@ pub enum ButtonVariant {
 /// A named action. Its visible words are its accessible name.
 ///
 /// The button is at least one compact control tall and draws Armature's
-/// focus ring while it has keyboard focus. Check [`Response::clicked`].
+/// focus ring while it has keyboard focus. Enter and Space activate it, as
+/// the WAI-ARIA button pattern defines. Check [`Response::clicked`].
+///
+/// In a disabled [`Ui`] (see [`Ui::add_enabled_ui`]) it takes Armature's
+/// disabled treatment for every variant: the canvas surface, muted words and
+/// a dashed boundary. It cannot be focused or clicked.
 pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
     let p = foundations::palette(ui);
+    if !ui.is_enabled() {
+        return disabled_button(ui, label, p);
+    }
     let (fill, ink, border) = match variant {
         ButtonVariant::Primary => (p.accent, p.on_accent, p.accent),
         ButtonVariant::Secondary => (p.paper, p.ink, p.control_border),
@@ -36,6 +44,39 @@ pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
     focus_ring(ui, &response, p);
     response
 }
+
+/// Armature's disabled button, drawn at full opacity: egui fades a disabled
+/// `Ui`, and the treatment is already muted.
+fn disabled_button(ui: &mut Ui, label: &str, p: Palette) -> Response {
+    let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, p.muted);
+    let size = (galley.size() + ui.spacing().button_padding * 2.0)
+        .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT));
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, label));
+    let mut painter = ui.painter().clone();
+    painter.set_opacity(1.0);
+    painter.rect_filled(rect, foundations::RADIUS_BASE, p.canvas);
+    let edge = rect.shrink(foundations::BORDER_WIDTH / 2.0);
+    let outline = [
+        edge.left_top(),
+        edge.right_top(),
+        edge.right_bottom(),
+        edge.left_bottom(),
+        edge.left_top(),
+    ];
+    painter.extend(egui::Shape::dashed_line(
+        &outline,
+        Stroke::new(foundations::BORDER_WIDTH, p.control_border),
+        DASH,
+        DASH,
+    ));
+    painter.galley(rect.center() - galley.size() / 2.0, galley, p.muted);
+    response
+}
+
+/// The dash and gap length of a dashed boundary.
+const DASH: f32 = 3.0;
 
 /// A contextual label above a heading: small, spaced, upper-case muted text.
 ///

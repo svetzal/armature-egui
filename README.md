@@ -16,6 +16,11 @@ language, visually and behaviourally in parity:
   values, spacing, type scale and weights, radii, borders, focus rings,
   selected states, default words, keyboard behaviour and focus movement.
   Armature is the visual reference.
+- Full keyboard behaviour is the norm, not the exception. Every interactive
+  component has the keyboard model its
+  [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
+  pattern defines, in Armature and here. The keys are listed under
+  [Keyboard](#keyboard), and tests press them.
 
 Where egui cannot match Armature, the gap is listed under
 [Known gaps](#known-gaps).
@@ -76,6 +81,7 @@ cargo run --example gallery
 | Molecules | `notice` | `molecules::notice` | `Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
+| Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
 
@@ -280,6 +286,36 @@ let theme = Theme { light, ..Theme::default() };
 `contrast_failures` checks the same pairs as Armature's token table: text at
 4.5:1 and control boundaries, focus and selection cues at 3:1 on every content
 surface.
+
+### Pagination
+
+`pagination` takes a `Pagination`: the page, the page count, and the first,
+last and total record numbers, with optional page sizes. It draws the range
+("26–50 of 2,000") at the leading edge and the controls at the trailing edge:
+a select labelled "Records per page", then Previous and Next. Previous is
+disabled on the first page and Next on the last, in Armature's disabled
+treatment. It returns `PaginationIntent::Page` or `PaginationIntent::PageSize`;
+your application changes its page state. The range is a polite live region,
+and the controls are a navigation group named "Table pages". Every word is a
+parameter.
+
+## Keyboard
+
+Each component follows its WAI-ARIA Authoring Practices pattern. Focus moves
+with Tab and Shift+Tab between Tab stops; a composite widget is one Tab stop
+and moves the focus inside itself with the keys below.
+
+| Component | Pattern | Tab stops | Keys |
+| --- | --- | --- | --- |
+| `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
+| `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
+| `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
+| `molecules::empty_state` | Its actions | One per action, in reading order | Each action's own keys. |
+| `molecules::pagination` | Select-only combobox and buttons | The select, Previous and Next, in reading order | The select: closed, Down, Up, Enter or Space opens it at the chosen size, Home or End at the first or last. Open, Up and Down move without wrapping, Home and End go to the ends, Enter or Space chooses, Escape closes, Tab chooses and moves on. Focus stays on the select. |
+| `templates::ListInspector` | Search field, single-select listbox | The search field, its clear button, then the list as one stop | In the list, Up and Down move to the previous or next row without wrapping, Home and End to the first or last; the selection follows the focus. Enter or Space selects the focused row. |
+
+A radio group has no Home or End keys in the pattern or in native radio
+buttons, so `theme_switch` has none.
 
 ## Accessibility
 

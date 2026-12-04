@@ -6,9 +6,10 @@
 
 use crate::atoms;
 use crate::foundations::{self, Palette};
+use crate::keys;
 use egui::{
-    AsIdSalt, Color32, FontId, IdSalt, Rect, Response, RichText, Role, Sense, Stroke,
-    ThemePreference, Ui, Widget, WidgetInfo, accesskit,
+    AsIdSalt, Color32, FontId, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense,
+    Stroke, ThemePreference, Ui, Widget, WidgetInfo, accesskit,
 };
 use std::sync::Arc;
 
@@ -331,9 +332,12 @@ fn step(choice: ThemePreference, forward: bool) -> ThemePreference {
 /// A three-way System, Light or Dark choice on a recessed track.
 ///
 /// Each choice is a radio button named "Theme: Dark" and so on, drawn as an
-/// icon. The checked choice is a raised thumb. Left and Right arrows move the
-/// choice and the focus, as native radios do. Returns the new choice when the
-/// person changes it; apply it with [`egui::Context::set_theme`].
+/// icon. The checked choice is a raised thumb. The group follows the WAI-ARIA
+/// radio group pattern: it is one Tab stop, on the checked choice; Right and
+/// Down move to the next choice and check it, Left and Up to the previous,
+/// wrapping at the ends; Space checks the focused choice. Returns the new
+/// choice when the person changes it; apply it with
+/// [`egui::Context::set_theme`].
 pub fn theme_switch(
     ui: &mut Ui,
     current: ThemePreference,
@@ -349,9 +353,30 @@ pub fn theme_switch(
     ));
     ui.painter().rect_filled(track, foundations::RADIUS_PILL, p.recessed);
     let choice_id = |choice: ThemePreference| ui.scope_id().with(("armature-theme-choice", choice));
+    // The group is one Tab stop: the focused choice, else the checked one.
+    let focused = ui.memory(|memory| {
+        THEME_CHOICES.into_iter().find(|choice| memory.has_focus(choice_id(*choice)))
+    });
     let mut chosen = None;
-    // Moving the focus to the next choice must not move it again in this frame.
-    let mut navigated = false;
+    if let Some(from) = focused {
+        let steps: Vec<bool> = keys::pressed_alone(ui)
+            .into_iter()
+            .filter_map(|key| match key {
+                Key::ArrowRight | Key::ArrowDown => Some(true),
+                Key::ArrowLeft | Key::ArrowUp => Some(false),
+                _ => None,
+            })
+            .collect();
+        if !steps.is_empty() {
+            let next = steps.into_iter().fold(from, step);
+            chosen = Some(next);
+            keys::hold_focus(ui);
+            ui.memory_mut(|memory| memory.request_focus(choice_id(next)));
+        }
+    }
+    // A widget that has the focus but cannot take it loses it, so the choice
+    // the arrows moved to is the Tab stop from this frame on.
+    let tab_stop = chosen.or(focused).unwrap_or(current);
     for (index, choice) in THEME_CHOICES.into_iter().enumerate() {
         // Three choices: the index is exact as a float.
         #[allow(clippy::cast_precision_loss)]
@@ -365,7 +390,12 @@ pub fn theme_switch(
             ThemePreference::Light => labels.light,
             ThemePreference::Dark => labels.dark,
         };
-        let response = ui.interact(rect, choice_id(choice), Sense::click());
+        let sense = if choice == tab_stop {
+            Sense::click()
+        } else {
+            Sense::CLICK
+        };
+        let response = ui.interact(rect, choice_id(choice), sense);
         response.widget_info(|| {
             WidgetInfo::selected(
                 Role::RadioButton,
@@ -375,17 +405,8 @@ pub fn theme_switch(
             )
         });
         if response.clicked() {
+            response.request_focus();
             chosen = Some(choice);
-        }
-        if response.has_focus() && !navigated {
-            let forward = ui.input(|input| input.key_pressed(egui::Key::ArrowRight));
-            let back = ui.input(|input| input.key_pressed(egui::Key::ArrowLeft));
-            if forward != back {
-                let next = step(choice, forward);
-                chosen = Some(next);
-                navigated = true;
-                ui.memory_mut(|memory| memory.request_focus(choice_id(next)));
-            }
         }
         let checked = chosen.unwrap_or(current) == choice;
         if checked {
@@ -696,6 +717,450 @@ pub fn empty_state<R>(
         .inner
 }
 
+/// The page state and words of a [`pagination`]. The application owns the
+/// page state; the defaults for the words are Armature's.
+#[must_use = "pass the pagination to `pagination`"]
+pub struct Pagination<'a> {
+    page: usize,
+    pages: usize,
+    first: usize,
+    last: usize,
+    total: usize,
+    page_size: usize,
+    page_sizes: &'a [usize],
+    label: &'a str,
+    previous_label: &'a str,
+    next_label: &'a str,
+    page_size_label: &'a str,
+    range_label: Box<dyn Fn(usize, usize, usize) -> String + 'a>,
+}
+
+impl<'a> Pagination<'a> {
+    /// Page `page` of `pages`, showing records `first` to `last` of `total`.
+    /// Pass page 1 of 1 and the range 0 to 0 when there are no results.
+    pub fn new(page: usize, pages: usize, first: usize, last: usize, total: usize) -> Self {
+        Self {
+            page,
+            pages,
+            first,
+            last,
+            total,
+            page_size: 0,
+            page_sizes: &[],
+            label: "Table pages",
+            previous_label: "Previous",
+            next_label: "Next",
+            page_size_label: "Records per page",
+            range_label: Box::new(|first, last, total| {
+                format!("{}–{} of {}", group_digits(first), group_digits(last), group_digits(total))
+            }),
+        }
+    }
+
+    /// Offer these page sizes, with `page_size` chosen, in a labelled select.
+    pub fn page_sizes(mut self, page_sizes: &'a [usize], page_size: usize) -> Self {
+        self.page_sizes = page_sizes;
+        self.page_size = page_size;
+        self
+    }
+
+    /// The name of the page controls as a group. Default "Table pages".
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
+    }
+
+    /// The previous-page button's words. Default "Previous".
+    pub fn previous_label(mut self, label: &'a str) -> Self {
+        self.previous_label = label;
+        self
+    }
+
+    /// The next-page button's words. Default "Next".
+    pub fn next_label(mut self, label: &'a str) -> Self {
+        self.next_label = label;
+        self
+    }
+
+    /// The page-size select's label. Default "Records per page".
+    pub fn page_size_label(mut self, label: &'a str) -> Self {
+        self.page_size_label = label;
+        self
+    }
+
+    /// The range, as a function of the first, last and total record numbers,
+    /// so a translation controls word order and grouping. Default
+    /// "26–50 of 2,000".
+    pub fn range_label(mut self, label: impl Fn(usize, usize, usize) -> String + 'a) -> Self {
+        self.range_label = Box::new(label);
+        self
+    }
+}
+
+/// What the person asked a [`pagination`] to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaginationIntent {
+    /// Show this page.
+    Page(usize),
+    /// Show this many records on each page.
+    PageSize(usize),
+}
+
+/// Named page controls with the range they show: Armature's `pagination`.
+///
+/// The range ("1–25 of 200") is a polite live region. Previous and Next are
+/// [`atoms::button`]s, disabled on the first and last page. With page sizes,
+/// a select labelled "Records per page" offers them. Each control is its own
+/// Tab stop. Returns the page or page size the person chose.
+pub fn pagination(ui: &mut Ui, pagination: &Pagination<'_>) -> Option<PaginationIntent> {
+    let p = foundations::palette(ui);
+    let group = egui::UiBuilder::new()
+        .accessibility_role(Role::Navigation)
+        .accessibility_label(pagination.label);
+    ui.scope_builder(group, |ui| {
+        ui.style_mut().override_font_id = Some(FontId::proportional(foundations::TEXT_SMALL));
+        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
+        let range = (pagination.range_label)(pagination.first, pagination.last, pagination.total);
+        let mut intent = None;
+        ui.horizontal(|ui| {
+            let shown = ui.label(RichText::new(&range).color(p.muted));
+            ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &range));
+            // The controls sit at the trailing edge but are drawn in reading
+            // order, so Tab meets them in the order they are read. Their width
+            // comes from the previous frame.
+            let width_id = ui.make_persistent_id("pagination-controls-width");
+            let width = ui.data(|data| data.get_temp::<f32>(width_id)).unwrap_or(0.0);
+            ui.add_space((ui.available_width() - width).max(0.0));
+            let start = ui.cursor().left();
+            if !pagination.page_sizes.is_empty()
+                && let Some(size) = page_size_select(ui, pagination, p)
+            {
+                intent = Some(PaginationIntent::PageSize(size));
+            }
+            ui.spacing_mut().button_padding.x = foundations::SPACE_DETAIL;
+            let previous = ui.add_enabled_ui(pagination.page > 1, |ui| {
+                atoms::button(ui, pagination.previous_label, atoms::ButtonVariant::Secondary)
+            });
+            if previous.inner.clicked() {
+                intent = Some(PaginationIntent::Page(pagination.page - 1));
+            }
+            let next = ui.add_enabled_ui(pagination.page < pagination.pages, |ui| {
+                atoms::button(ui, pagination.next_label, atoms::ButtonVariant::Secondary)
+            });
+            if next.inner.clicked() {
+                intent = Some(PaginationIntent::Page(pagination.page + 1));
+            }
+            let drawn = ui.min_rect().right() - start;
+            if (drawn - width).abs() > 0.5 {
+                ui.data_mut(|data| data.insert_temp(width_id, drawn));
+                ui.ctx().request_discard("pagination controls measured");
+            }
+        });
+        intent
+    })
+    .inner
+}
+
+/// The labelled page-size select.
+fn page_size_select(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Option<usize> {
+    let label = ui.label(RichText::new(pagination.page_size_label).color(p.muted));
+    let choice = pagination.page_sizes.iter().position(|size| *size == pagination.page_size);
+    let words: Vec<String> = pagination.page_sizes.iter().map(ToString::to_string).collect();
+    select(ui, "page-size", label.id, &words, choice.unwrap_or(0), p)
+        .map(|index| pagination.page_sizes[index])
+}
+
+/// What a closed select does with a key, or an open one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SelectKey {
+    /// Show the options with this one active.
+    Open(usize),
+    /// Make this option active.
+    Activate(usize),
+    /// Choose the active option and close.
+    Choose,
+    /// Choose the active option, close, and let the key move the focus on.
+    Leave,
+    /// Close without choosing.
+    Close,
+}
+
+/// How a select answers one unmodified key, as the WAI-ARIA select-only
+/// combobox pattern defines it, or `None` for a key it leaves alone.
+fn select_key(key: Key, open: Option<usize>, chosen: usize, last: usize) -> Option<SelectKey> {
+    match (open, key) {
+        (None, Key::ArrowDown | Key::ArrowUp | Key::Enter | Key::Space) => {
+            Some(SelectKey::Open(chosen))
+        }
+        (None, Key::Home) => Some(SelectKey::Open(0)),
+        (None, Key::End) => Some(SelectKey::Open(last)),
+        (Some(active), Key::ArrowDown) => Some(SelectKey::Activate((active + 1).min(last))),
+        (Some(active), Key::ArrowUp) => Some(SelectKey::Activate(active.saturating_sub(1))),
+        (Some(_), Key::Home) => Some(SelectKey::Activate(0)),
+        (Some(_), Key::End) => Some(SelectKey::Activate(last)),
+        (Some(_), Key::Enter | Key::Space) => Some(SelectKey::Choose),
+        (Some(_), Key::Tab) => Some(SelectKey::Leave),
+        (Some(_), Key::Escape) => Some(SelectKey::Close),
+        _ => None,
+    }
+}
+
+/// A select's open state: the active option while the options show.
+#[derive(Clone, Copy, Debug, Default)]
+struct SelectState {
+    open: Option<usize>,
+    choice: Option<usize>,
+}
+
+/// Apply this frame's keys to a focused select.
+fn select_keys(ui: &mut Ui, mut state: SelectState, chosen: usize, last: usize) -> SelectState {
+    for key in keys::pressed_alone(ui) {
+        let Some(action) = select_key(key, state.open, chosen, last) else {
+            continue;
+        };
+        if action != SelectKey::Leave {
+            ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
+            keys::hold_focus(ui);
+        }
+        match action {
+            SelectKey::Open(active) | SelectKey::Activate(active) => state.open = Some(active),
+            SelectKey::Choose | SelectKey::Leave => {
+                state.choice = state.open;
+                state.open = None;
+            }
+            SelectKey::Close => state.open = None,
+        }
+    }
+    state
+}
+
+/// A select-only combobox: Armature's `<select>`, named by the widget
+/// `label`. Returns the index the person chose when it differs from `chosen`.
+///
+/// Focus stays on the combobox while its options are open, and the active
+/// option is its active descendant. Closed, Down, Up, Enter and Space open
+/// the options at the chosen one, Home and End at the first and last. Open,
+/// Up and Down move through them without wrapping, Home and End go to the
+/// ends, Enter and Space choose, Escape closes, and Tab chooses and moves on.
+fn select(
+    ui: &mut Ui,
+    id_salt: &str,
+    label: egui::Id,
+    options: &[String],
+    chosen: usize,
+    p: Palette,
+) -> Option<usize> {
+    let id = ui.make_persistent_id(id_salt);
+    let open_id = id.with("open");
+    let mut state = SelectState {
+        open: ui.data(|data| data.get_temp::<usize>(open_id)),
+        choice: None,
+    };
+    if ui.memory(|memory| memory.has_focus(id)) {
+        state = select_keys(ui, state, chosen, options.len().saturating_sub(1));
+    }
+    let font = FontId::proportional(foundations::TEXT_CONTROL);
+    let widest = options
+        .iter()
+        .map(|words| ui.painter().layout_no_wrap(words.clone(), font.clone(), p.ink).size().x)
+        .fold(0.0, f32::max);
+    let size = egui::vec2(
+        widest + foundations::SPACE_3 * 3.0 + foundations::SPACE_2,
+        foundations::CONTROL_HEIGHT_COMPACT,
+    );
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let response = ui.interact(rect, id, Sense::click()).labelled_by(label);
+    let shown = state.choice.unwrap_or(chosen);
+    if response.clicked() {
+        response.request_focus();
+        state.open = if state.open.is_some() {
+            None
+        } else {
+            Some(shown)
+        };
+    }
+    if ui.memory(|memory| memory.focused().is_some_and(|focused| focused != id)) {
+        state.open = None;
+    }
+    paint_select(ui, &response, &options[shown], &font, p);
+
+    let option_id = |index: usize| id.with(("option", index));
+    if let Some(active) = state.open {
+        let options = SelectOptions {
+            under: rect,
+            words: options,
+            active,
+            shown,
+            font: &font,
+        };
+        let (clicked, area) = select_options(ui, &options, option_id, p);
+        if clicked.is_some() {
+            state.choice = clicked;
+            state.open = None;
+            response.request_focus();
+        } else if area.clicked_elsewhere() && !response.clicked() {
+            state.open = None;
+        }
+    }
+
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_role(Role::ComboBox);
+        node.set_value(options[state.choice.unwrap_or(chosen)].as_str());
+        node.set_has_popup(accesskit::HasPopup::Listbox);
+        node.set_expanded(state.open.is_some());
+        if let Some(active) = state.open {
+            node.set_active_descendant(option_id(active).accesskit_id());
+        }
+    });
+    // While the options are open, Escape closes them rather than leaving the
+    // select, as egui otherwise would.
+    let filter = egui::EventFilter {
+        escape: state.open.is_some(),
+        ..Default::default()
+    };
+    ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
+    ui.data_mut(|data| match state.open {
+        Some(active) => {
+            data.insert_temp(open_id, active);
+        }
+        None => data.remove::<usize>(open_id),
+    });
+    state.choice.filter(|index| *index != chosen)
+}
+
+/// The closed select: its box, chosen words, chevron and focus ring.
+fn paint_select(ui: &Ui, response: &Response, words: &str, font: &FontId, p: Palette) {
+    let rect = response.rect;
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        foundations::RADIUS_BASE,
+        p.paper,
+        Stroke::new(foundations::BORDER_WIDTH, p.control_border),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.left_center() + egui::vec2(foundations::SPACE_3, 0.0),
+        egui::Align2::LEFT_CENTER,
+        words,
+        font.clone(),
+        p.ink,
+    );
+    let chevron_rect = Rect::from_center_size(
+        rect.right_center() - egui::vec2(foundations::SPACE_3 * 1.5, 0.0),
+        egui::Vec2::splat(foundations::SPACE_3),
+    );
+    chevron(ui, chevron_rect, p.ink);
+    atoms::focus_ring(ui, response, p);
+}
+
+/// What the open options of a select show.
+struct SelectOptions<'a> {
+    under: Rect,
+    words: &'a [String],
+    active: usize,
+    shown: usize,
+    font: &'a FontId,
+}
+
+/// The open options in a listbox beneath the select. Returns the option
+/// clicked, if any, and the listbox's response.
+fn select_options(
+    ui: &Ui,
+    options: &SelectOptions<'_>,
+    option_id: impl Fn(usize) -> egui::Id,
+    p: Palette,
+) -> (Option<usize>, Response) {
+    let mut clicked = None;
+    let area = egui::Area::new(option_id(usize::MAX))
+        .order(egui::Order::Foreground)
+        .fixed_pos(options.under.left_bottom() + egui::vec2(0.0, foundations::SPACE_1))
+        .show(ui.ctx(), |ui| {
+            let listbox = egui::UiBuilder::new().accessibility_role(Role::ListBox);
+            ui.scope_builder(listbox, |ui| {
+                egui::Frame::new()
+                    .fill(p.paper)
+                    .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
+                    .corner_radius(foundations::RADIUS_BASE)
+                    .inner_margin(foundations::SPACE_1)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        let size = egui::vec2(
+                            options.under.width() - foundations::SPACE_1 * 2.0,
+                            foundations::TARGET_SIZE + foundations::SPACE_1,
+                        );
+                        for (index, words) in options.words.iter().enumerate() {
+                            let (row, _) = ui.allocate_exact_size(size, Sense::hover());
+                            // The focus stays on the select: an option is
+                            // clickable but never a Tab stop.
+                            let option = ui.interact(row, option_id(index), Sense::CLICK);
+                            option.widget_info(|| {
+                                WidgetInfo::labeled(Role::ListBoxOption, true, words)
+                            });
+                            ui.ctx().accesskit_node_builder(option.id, |node| {
+                                node.set_selected(index == options.shown);
+                            });
+                            if index == options.active || option.hovered() {
+                                ui.painter().rect_filled(row, foundations::RADIUS_BASE, p.hover);
+                            }
+                            let colour = if index == options.shown {
+                                p.accent
+                            } else {
+                                p.ink
+                            };
+                            ui.painter().text(
+                                row.left_center() + egui::vec2(foundations::SPACE_2, 0.0),
+                                egui::Align2::LEFT_CENTER,
+                                words,
+                                options.font.clone(),
+                                colour,
+                            );
+                            if option.clicked() {
+                                clicked = Some(index);
+                            }
+                        }
+                    });
+            });
+        });
+    (clicked, area.response)
+}
+
+/// A downward chevron, drawn as vectors so no font glyph is needed.
+fn chevron(ui: &Ui, rect: Rect, colour: Color32) {
+    let centre = rect.center();
+    let half = rect.width().min(rect.height()) * 0.3;
+    ui.painter().add(egui::Shape::line(
+        vec![
+            centre + egui::vec2(-half, -half / 2.0),
+            centre + egui::vec2(0.0, half / 2.0),
+            centre + egui::vec2(half, -half / 2.0),
+        ],
+        Stroke::new(1.5, colour),
+    ));
+}
+
+/// `count` with its digits grouped in threes by commas, as Armature counts.
+pub(crate) fn group_digits(count: usize) -> String {
+    let digits = count.to_string();
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
+/// Make `node` a polite, atomic status that assistive technology announces
+/// as `text` whenever `text` changes.
+pub(crate) fn announce(node: &mut accesskit::Node, text: &str) {
+    node.set_role(Role::Status);
+    node.set_label(text);
+    node.set_live(accesskit::Live::Polite);
+    node.set_live_atomic();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -707,6 +1172,15 @@ mod tests {
         assert_eq!(step(ThemePreference::Dark, true), ThemePreference::System);
         assert_eq!(step(ThemePreference::System, false), ThemePreference::Dark);
         assert_eq!(step(ThemePreference::Dark, false), ThemePreference::Light);
+    }
+
+    #[test]
+    fn counts_group_their_digits_in_threes() {
+        assert_eq!(group_digits(0), "0");
+        assert_eq!(group_digits(999), "999");
+        assert_eq!(group_digits(1_234), "1,234");
+        assert_eq!(group_digits(50_000), "50,000");
+        assert_eq!(group_digits(1_234_567), "1,234,567");
     }
 
     #[test]
