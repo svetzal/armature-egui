@@ -2,7 +2,9 @@
 
 mod support;
 
-use armature_egui::atoms::{self, Button, ButtonVariant, Input, MenuItem, Select, Tone, label};
+use armature_egui::atoms::{
+    self, Button, ButtonVariant, Input, MenuItem, Select, Tab, Tone, label,
+};
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
@@ -263,4 +265,60 @@ fn menu_item_is_a_menuitem_and_a_disabled_one_keeps_the_focus_but_does_nothing()
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state(), &vec!["Remove…"]);
+}
+
+#[test]
+fn tab_is_a_tab_with_a_selected_state_and_only_the_selected_one_is_a_tab_stop() {
+    let mut harness = harness().build_ui_state(
+        |ui, selected: &mut usize| {
+            between(ui, |ui| {
+                ui.horizontal(|ui| {
+                    for (index, words) in ["First", "Second"].into_iter().enumerate() {
+                        if ui.add(Tab::new(words).selected(index == *selected)).clicked() {
+                            *selected = index;
+                        }
+                    }
+                });
+            });
+        },
+        0,
+    );
+    let first = harness.get_by_role_and_label(Role::Tab, "First");
+    assert_eq!(first.accesskit_node().data().is_selected(), Some(true));
+    assert!((first.rect().height() - 33.5).abs() < 0.5, "at least the target size tall");
+    let second = harness.get_by_role_and_label(Role::Tab, "Second");
+    assert_eq!(second.accesskit_node().data().is_selected(), Some(false));
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("First").is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("After").is_focused(), "Second is not a Tab stop");
+}
+
+#[test]
+fn clicking_a_tab_reports_it_and_gives_it_the_focus() {
+    let mut harness = harness().build_ui_state(
+        |ui, selected: &mut usize| {
+            ui.horizontal(|ui| {
+                for (index, words) in ["First", "Second"].into_iter().enumerate() {
+                    if ui.add(Tab::new(words).selected(index == *selected)).clicked() {
+                        *selected = index;
+                    }
+                }
+            });
+        },
+        0,
+    );
+    harness.get_by_label("Second").click();
+    harness.run();
+    assert_eq!(*harness.state(), 1);
+    assert!(harness.get_by_label("Second").is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Second").is_focused(), "the selected tab is the Tab stop");
 }

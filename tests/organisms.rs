@@ -4,7 +4,7 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
 use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
-use armature_egui::organisms::{ActionMenu, Dialog, Sheet, ToastGroup, ToastKind, panel};
+use armature_egui::organisms::{ActionMenu, Dialog, Sheet, Tabs, ToastGroup, ToastKind, panel};
 use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
@@ -1133,4 +1133,215 @@ fn non_modal_sheet_gives_the_focus_to_return_focus_when_the_opener_is_gone() {
     harness.run();
     assert!(!harness.state().open);
     assert_eq!(focused_label(&harness).as_deref(), Some("Photos"));
+}
+
+struct Tabbing {
+    tab: usize,
+    tree: usize,
+    refreshed: usize,
+}
+
+const RECORD_TABS: [&str; 3] = ["Overview", "Growth", "Notes"];
+
+/// The catalogue's tabs example: a Refresh button, a row of tabs, and a
+/// vertical tab list of trees.
+fn tabs_harness() -> Harness<'static, Tabbing> {
+    harness().build_ui_state(
+        |ui, state: &mut Tabbing| {
+            if atoms::button(ui, "Refresh", ButtonVariant::Secondary).clicked() {
+                state.refreshed += 1;
+            }
+            let refreshed = state.refreshed;
+            let shown = Tabs::new("record", "Example record", &RECORD_TABS, state.tab).show(
+                ui,
+                |ui, index| match index {
+                    0 => {
+                        ui.label(format!("Refreshed {refreshed} times."));
+                    }
+                    1 => {
+                        atoms::link(ui, "Read about growth");
+                    }
+                    _ => {
+                        ui.label("No notes yet.");
+                    }
+                },
+            );
+            if let Some(chosen) = shown.chosen {
+                state.tab = chosen;
+            }
+            let shown = Tabs::new("trees", "Trees", &SHEET_TREES, state.tree).vertical().show(
+                ui,
+                |ui, index| {
+                    ui.label(format!("{} is one of three example trees.", SHEET_TREES[index]));
+                },
+            );
+            if let Some(chosen) = shown.chosen {
+                state.tree = chosen;
+            }
+        },
+        Tabbing {
+            tab: 0,
+            tree: 0,
+            refreshed: 0,
+        },
+    )
+}
+
+/// The focused tab's words; `None` when the focus is not on a tab.
+fn focused_tab<State>(harness: &Harness<'_, State>) -> Option<String> {
+    harness
+        .query_all_by_role(Role::Tab)
+        .find(egui_kittest::Node::is_focused)
+        .and_then(|node| node.accesskit_node().label())
+}
+
+fn key(harness: &mut Harness<'_, Tabbing>, key: Key) -> Option<String> {
+    harness.key_press(key);
+    harness.run();
+    focused_tab(harness)
+}
+
+fn tab_named<'h, State>(harness: &'h Harness<'_, State>, words: &'h str) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(Role::Tab, words)
+}
+
+#[test]
+fn tabs_are_a_named_tablist_whose_selected_tab_controls_its_labelled_panel() {
+    let harness = tabs_harness();
+    let list = harness.get_by_role_and_label(Role::TabList, "Example record");
+    assert_eq!(
+        list.accesskit_node().data().orientation(),
+        Some(egui::accesskit::Orientation::Horizontal)
+    );
+    let overview = list.get_by_role_and_label(Role::Tab, "Overview");
+    assert_eq!(overview.accesskit_node().data().is_selected(), Some(true));
+    assert_eq!(
+        list.get_by_role_and_label(Role::Tab, "Growth")
+            .accesskit_node()
+            .data()
+            .is_selected(),
+        Some(false)
+    );
+    let panels: Vec<_> = harness.get_all_by_role(Role::TabPanel).collect();
+    assert_eq!(panels.len(), 2, "one panel for each tab list");
+    let panel = &panels[0];
+    let panel_id = panel.accesskit_node().locate().0;
+    assert_eq!(overview.accesskit_node().data().controls(), [panel_id]);
+    let overview_id = overview.accesskit_node().locate().0;
+    assert_eq!(panel.accesskit_node().data().labelled_by(), [overview_id]);
+    panel.get_by_label("Refreshed 0 times.");
+    assert!(harness.query_by_label("Read about growth").is_none(), "only the selected panel");
+    let trees = harness.get_by_role_and_label(Role::TabList, "Trees");
+    assert_eq!(
+        trees.accesskit_node().data().orientation(),
+        Some(egui::accesskit::Orientation::Vertical)
+    );
+}
+
+#[test]
+fn tabs_sit_above_their_panel_and_a_vertical_list_stands_at_its_leading_edge() {
+    let harness = tabs_harness();
+    let overview = tab_named(&harness, "Overview").rect();
+    let growth = tab_named(&harness, "Growth").rect();
+    assert!((growth.left() - overview.right()).abs() < 0.5, "tabs touch in a row");
+    let words = harness.get_by_label("Refreshed 0 times.").rect();
+    assert!((words.top() - overview.bottom() - 17.0).abs() < 0.5, "the line, then 16 points");
+    let alder = tab_named(&harness, "Alder").rect();
+    let birch = tab_named(&harness, "Birch").rect();
+    let cedar = tab_named(&harness, "Cedar").rect();
+    assert!((birch.top() - alder.bottom()).abs() < 0.5, "tabs stack");
+    assert!((alder.width() - cedar.width()).abs() < 0.5, "as wide as the list");
+    let words = harness.get_by_label("Alder is one of three example trees.").rect();
+    assert!((words.left() - alder.right() - 17.0).abs() < 0.5, "the line, then 16 points");
+}
+
+#[test]
+fn the_tab_list_is_one_tab_stop_and_tab_moves_into_the_panel() {
+    let mut harness = tabs_harness();
+    harness.get_by_label("Refresh").focus();
+    harness.run();
+    assert_eq!(key(&mut harness, Key::Tab).as_deref(), Some("Overview"));
+    key(&mut harness, Key::Tab);
+    let panel = harness.get_all_by_role(Role::TabPanel).next().map(|panel| panel.is_focused());
+    assert_eq!(panel, Some(true), "the panel takes the focus");
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Overview"));
+}
+
+#[test]
+fn arrows_move_the_focus_and_wrap_without_selecting() {
+    let mut harness = tabs_harness();
+    tab_named(&harness, "Overview").focus();
+    harness.run();
+    assert_eq!(key(&mut harness, Key::ArrowRight).as_deref(), Some("Growth"));
+    assert_eq!(key(&mut harness, Key::ArrowRight).as_deref(), Some("Notes"));
+    assert_eq!(key(&mut harness, Key::ArrowRight).as_deref(), Some("Overview"));
+    assert_eq!(key(&mut harness, Key::ArrowLeft).as_deref(), Some("Notes"));
+    assert_eq!(key(&mut harness, Key::Home).as_deref(), Some("Overview"));
+    assert_eq!(key(&mut harness, Key::End).as_deref(), Some("Notes"));
+    assert_eq!(key(&mut harness, Key::ArrowDown).as_deref(), Some("Notes"), "Down stays");
+    assert_eq!(harness.state().tab, 0, "moving the focus does not select");
+    key(&mut harness, Key::Tab);
+    assert!(
+        harness
+            .get_all_by_role(Role::TabPanel)
+            .next()
+            .is_some_and(|panel| panel.is_focused())
+    );
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Overview"), "back on the selected tab");
+}
+
+#[test]
+fn enter_or_space_selects_the_focused_tab_and_the_focus_stays_on_it() {
+    let mut harness = tabs_harness();
+    tab_named(&harness, "Overview").focus();
+    harness.run();
+    key(&mut harness, Key::ArrowRight);
+    key(&mut harness, Key::Enter);
+    assert_eq!(harness.state().tab, 1);
+    harness.get_by_label("Read about growth");
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Growth"));
+    key(&mut harness, Key::ArrowRight);
+    assert_eq!(key(&mut harness, Key::Space).as_deref(), Some("Notes"));
+    assert_eq!(harness.state().tab, 2);
+    harness.state_mut().refreshed += 1;
+    harness.run();
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Notes"), "across a redraw");
+}
+
+#[test]
+fn clicking_a_tab_selects_it() {
+    let mut harness = tabs_harness();
+    tab_named(&harness, "Notes").click();
+    harness.run();
+    assert_eq!(harness.state().tab, 2);
+    harness.get_by_label("No notes yet.");
+}
+
+#[test]
+fn a_vertical_tab_list_moves_with_up_and_down() {
+    let mut harness = tabs_harness();
+    tab_named(&harness, "Alder").focus();
+    harness.run();
+    assert_eq!(key(&mut harness, Key::ArrowDown).as_deref(), Some("Birch"));
+    assert_eq!(key(&mut harness, Key::ArrowUp).as_deref(), Some("Alder"));
+    assert_eq!(key(&mut harness, Key::ArrowUp).as_deref(), Some("Cedar"));
+    assert_eq!(key(&mut harness, Key::ArrowRight).as_deref(), Some("Cedar"), "Right stays");
+    key(&mut harness, Key::Enter);
+    assert_eq!(harness.state().tree, 2);
+}
+
+#[test]
+fn tabs_select_the_last_tab_past_the_end_and_show_nothing_without_tabs() {
+    let harness = harness().build_ui(|ui| {
+        let shown = Tabs::new("past", "Past", &["One", "Two"], 9).show(ui, |_, index| index);
+        assert_eq!(shown.inner, Some(1));
+        let none = Tabs::new("none", "None", &[], 0).show(ui, |_, index| index);
+        assert_eq!(none.inner, None);
+    });
+    let two = tab_named(&harness, "Two");
+    assert_eq!(two.accesskit_node().data().is_selected(), Some(true));
 }

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Tabs` organism and `Tab` atom, Armature's `tabs` and `tab`: the
+  WAI-ARIA Tabs pattern with manual activation. The tab list is one Tab
+  stop, on the selected tab; the arrow keys move the focus and wrap, Home
+  and End go to the ends, and Enter or Space selects. Only the selected
+  tab's panel is drawn, and the panel takes the focus itself. The tabs sit
+  in a row on a line, or with `vertical` at the panel's leading edge. Their
+  focus ring is square, as a browser's outline is around a square tab.
 - The `Sheet` organism, Armature's `sheet`: a dialog the full height of the
   window at its trailing edge, 480 points wide, with a dialog's title bar,
   contents and actions. The title bar stays put while the contents scroll.

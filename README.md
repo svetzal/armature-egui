@@ -88,6 +88,7 @@ egui counterpart.
 | Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
+| Atoms | `tab` | `atoms::Tab` | One tab in a tab list: muted words, or ink with the selected cue bar when selected. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
@@ -105,6 +106,8 @@ egui counterpart.
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
 | Organisms | `sheet` | `organisms::Sheet` | A dialog the full height of the window at its trailing edge, for the details of one thing; modal, or non-modal beside a usable page. |
+| `organisms::Tabs` | Tab list with its orientation; tabs with a selected state, each controlling its panel; a tab panel named by its tab | One Tab stop on the selected tab, then the panel | Left and Right (Up and Down when vertical) move the focus and wrap; Home and End go to the first and last tab; moving does not select. Enter or Space selects the focused tab, and the focus stays on it. Shift+Tab from the panel returns to the selected tab. |
+| Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
 | Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
