@@ -213,7 +213,7 @@ words. Behaviour not listed here follows the APG pattern.
 - **Pattern:** none. It is a non-interactive status label. Its tones match
   `notice`: neutral, success, warning and error. The words carry the meaning;
   the tone only supports them.
-- **Names:** Armature calls it `status`; armature-egui calls it `badge`.
+- **Names:** both libraries call it `status`.
 
 ### Action menu
 

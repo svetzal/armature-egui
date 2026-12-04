@@ -31,7 +31,7 @@ They set the build order of the missing components.
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | | Missing | An item of `action_menu`. |
 | `label` | `atoms::label` | Built | `visually_hidden` is `accessible_name` on the control. |
-| `status` | `atoms::status` | Built | Armature's badge; the UX contract calls it `badge`. |
+| `status` | `atoms::status` | Built | |
 
 ## Layouts
 
