@@ -3,7 +3,7 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{Tone, badge, link};
+use armature_egui::atoms::{Input, Select, Tone, badge, label, link};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
@@ -103,6 +103,8 @@ fn details(ui: &mut egui::Ui, record: &Record) {
 struct Gallery {
     theme: ThemePreference,
     name: String,
+    group: usize,
+    notes: String,
     query: String,
     selected: Option<u32>,
     table: TableState,
@@ -123,6 +125,8 @@ impl Default for Gallery {
         Self {
             theme: ThemePreference::default(),
             name: String::new(),
+            group: 0,
+            notes: String::new(),
             query: String::new(),
             selected: None,
             table: TableState {
@@ -175,6 +179,14 @@ impl Gallery {
                     .placeholder("Alder")
                     .error(error),
             );
+            let shown = label(&mut columns[0], "Group");
+            let groups = ["Deciduous", "Evergreen"];
+            let group = Select::new("group", &groups, self.group).labelled_by(shown.id);
+            if let Some(chosen) = group.show(&mut columns[0]).inner {
+                self.group = chosen;
+            }
+            let shown = label(&mut columns[0], "Notes");
+            columns[0].add(Input::multiline("notes", &mut self.notes, 3).labelled_by(shown.id));
             let (about, ()) = panel(
                 &mut columns[1],
                 "Feedback",

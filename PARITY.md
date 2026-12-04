@@ -26,10 +26,10 @@ They set the build order of the missing components.
 | `button` | `atoms::button` | Built | |
 | `link` | `atoms::link` | Built | |
 | `icon` | | Missing | Used 60 times. |
-| `input` | | Missing | Used 88 times. `molecules::Field` covers a labelled text input. |
-| `select` | | Missing | A private select-only combobox exists inside `pagination`. |
-| `textarea` | | Missing | |
-| `label` | | Missing | |
+| `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date, email or checkbox types. |
+| `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
+| `textarea` | `atoms::Input::multiline` | Built | |
+| `label` | `atoms::label` | Built | `visually_hidden` is `accessible_name` on the control. |
 | `status` | `atoms::badge` | Built | Named `badge` here, as Armature's coming `badge` atom. |
 
 ## Layouts
@@ -89,9 +89,9 @@ They set the build order of the missing components.
 
 | State | Count |
 | --- | --- |
-| Built | 9 |
-| Built, gaps | 11 |
-| Missing | 17 |
+| Built | 11 |
+| Built, gaps | 13 |
+| Missing | 13 |
 | Web only | 0 |
 
 `status` and `badge` are one egui component, counted in both rows.
