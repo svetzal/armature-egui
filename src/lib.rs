@@ -10,15 +10,24 @@
 //! The modules follow Armature's levels:
 //!
 //! - [`foundations`]: colour palettes, measurements and their installation.
+//! - [`atoms`]: single controls.
+//! - [`molecules`]: headings, fields, notices, the theme switch, list rows
+//!   and empty states.
 //!
 //! ```no_run
-//! use armature_egui::foundations;
+//! use armature_egui::{foundations, molecules};
 //!
 //! fn setup(ctx: &egui::Context) {
 //!     foundations::install(ctx, foundations::Theme::default());
+//! }
+//!
+//! fn draw(ui: &mut egui::Ui) {
+//!     molecules::heading(ui, "Records", Some("Everything recorded so far."));
 //! }
 //! ```
 //!
 //! [Armature]: https://hex.pm/packages/armature
 
+pub mod atoms;
 pub mod foundations;
+pub mod molecules;

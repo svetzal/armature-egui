@@ -64,6 +64,15 @@ pub const TEXT_LARGE: f32 = 16.0;
 /// `--armature-text-heading`: section and record headings.
 pub const TEXT_HEADING: f32 = 20.0;
 
+/// A spacing token as egui's whole-point [`egui::Margin`] value.
+///
+/// Every spacing token is a small whole number of points, so the cast keeps
+/// its value exactly.
+#[allow(clippy::cast_possible_truncation)]
+pub(crate) const fn margin(points: f32) -> i8 {
+    points as i8
+}
+
 /// The colour roles of one appearance, light or dark.
 ///
 /// Every field is an Armature colour token. The doc comment of each field is
