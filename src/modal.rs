@@ -12,6 +12,8 @@ pub(crate) enum Initial {
     /// To the first widget after this one (a title bar's Close button), or
     /// back to it when nothing follows.
     After(Id),
+    /// Nowhere: the focus stays where it is, as a non-modal sheet opens.
+    Stay,
 }
 
 /// Where a dialog stands between frames.
@@ -57,7 +59,7 @@ impl DialogFocus {
         if open && state.phase == Phase::Closed {
             state.opener = ui.memory(egui::Memory::focused);
             state.phase = Phase::Open {
-                focusing: true,
+                focusing: !matches!(initial, Initial::Stay),
                 inside: false,
             };
         }
@@ -68,9 +70,15 @@ impl DialogFocus {
                     memory.request_focus(close);
                     memory.move_focus(egui::FocusDirection::Next);
                 }),
+                Initial::Stay => {}
             }
         }
         state
+    }
+
+    /// Whether the focus was in the dialog at the end of last frame.
+    pub(crate) fn was_inside(&self) -> bool {
+        matches!(self.phase, Phase::Open { inside: true, .. })
     }
 
     /// Record where the focus is after drawing the dialog on `layer`, and

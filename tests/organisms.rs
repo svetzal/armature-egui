@@ -4,7 +4,7 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
 use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
-use armature_egui::organisms::{ActionMenu, Dialog, ToastGroup, ToastKind, panel};
+use armature_egui::organisms::{ActionMenu, Dialog, Sheet, ToastGroup, ToastKind, panel};
 use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
@@ -798,7 +798,7 @@ fn open_rename(harness: &mut Harness<'_, Renaming>) {
     harness.run();
 }
 
-fn focused_label(harness: &Harness<'_, Renaming>) -> Option<String> {
+fn focused_label<State>(harness: &Harness<'_, State>) -> Option<String> {
     harness
         .query_all(egui_kittest::kittest::By::new())
         .find(egui_kittest::Node::is_focused)
@@ -902,4 +902,235 @@ fn an_action_finishes_the_task_and_focus_goes_to_the_named_target_when_the_opene
     assert_eq!(harness.state().saved, ["Alder"]);
     assert!(harness.query_by_role(Role::Dialog).is_none());
     assert!(harness.get_by_label("Records").is_focused());
+}
+
+#[derive(Default)]
+struct Browsing {
+    selected: Option<&'static str>,
+    filters_open: bool,
+    evergreen: bool,
+    applied: usize,
+}
+
+const SHEET_TREES: [&str; 3] = ["Alder", "Birch", "Cedar"];
+
+/// The catalogue's sheet example: each tree opens a non-modal sheet beside
+/// the list, and Filters opens a modal sheet.
+fn sheet_harness() -> Harness<'static, Browsing> {
+    harness().with_size(egui::vec2(1000.0, 600.0)).build_ui_state(
+        |ui, state: &mut Browsing| {
+            for tree in SHEET_TREES {
+                if atoms::button(ui, tree, ButtonVariant::Secondary).clicked() {
+                    state.selected = Some(tree);
+                }
+            }
+            if atoms::button(ui, "Filters", ButtonVariant::Primary).clicked() {
+                state.filters_open = true;
+            }
+            let shown = Sheet::new("tree", state.selected.unwrap_or("Tree")).modal(false).show(
+                ui,
+                state.selected.is_some(),
+                |ui| {
+                    ui.label("One of three example trees.");
+                    atoms::button(ui, "Read more", ButtonVariant::Secondary);
+                },
+            );
+            if shown.close {
+                state.selected = None;
+            }
+            let shown = Sheet::new("filters", "Filters").show_with_actions(
+                ui,
+                state.filters_open,
+                |ui| ui.checkbox(&mut state.evergreen, "Evergreen only"),
+                |ui| atoms::button(ui, "Apply", ButtonVariant::Primary).clicked(),
+            );
+            if shown.inner.is_some_and(|(_, applied)| applied) {
+                state.applied += 1;
+                state.filters_open = false;
+            }
+            if shown.close {
+                state.filters_open = false;
+            }
+        },
+        Browsing::default(),
+    )
+}
+
+fn activate(harness: &mut Harness<'_, Browsing>, label: &str) {
+    harness.get_by_label(label).focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+fn tab(harness: &mut Harness<'_, Browsing>, modifiers: Modifiers) -> Option<String> {
+    harness.key_press_modifiers(modifiers, Key::Tab);
+    harness.run();
+    focused_label(harness)
+}
+
+#[test]
+fn sheet_is_a_dialog_the_full_height_of_the_window_at_its_trailing_edge() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Alder");
+    let sheet = harness.get_by_role_and_label(Role::Dialog, "Alder");
+    assert!(!sheet.accesskit_node().data().is_modal());
+    sheet.get_by_role_and_label(Role::Heading, "Alder");
+    let close = sheet.get_by_role_and_label(Role::Button, "Close").rect();
+    let read_more = sheet.get_by_label("Read more").rect();
+    let edge = read_more.left() - 20.0;
+    assert!((edge - 520.0).abs() < 1.0, "480 wide at the trailing edge, not {edge}");
+    assert!((close.right() - 980.0).abs() < 1.0, "{close:?} sits inside the panel space");
+    assert!(read_more.top() > close.bottom() + 20.0, "contents start under the title bar");
+}
+
+#[test]
+fn non_modal_sheet_leaves_the_focus_and_follows_a_new_selection() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Alder");
+    assert_eq!(focused_label(&harness).as_deref(), Some("Alder"));
+    activate(&mut harness, "Cedar");
+    harness.get_by_role_and_label(Role::Dialog, "Cedar");
+    assert!(harness.query_by_role_and_label(Role::Dialog, "Alder").is_none());
+}
+
+#[test]
+fn non_modal_sheet_lets_tab_leave_it_in_the_page_order() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Alder");
+    harness.get_by_label("Filters").focus();
+    harness.run();
+    assert_eq!(tab(&mut harness, Modifiers::NONE).as_deref(), Some("Close"));
+    assert_eq!(tab(&mut harness, Modifiers::NONE).as_deref(), Some("Read more"));
+    let after = tab(&mut harness, Modifiers::NONE);
+    assert_ne!(after.as_deref(), Some("Close"), "Tab does not wrap inside the sheet");
+    harness.get_by_label("Close").focus();
+    harness.run();
+    assert_eq!(tab(&mut harness, Modifiers::SHIFT).as_deref(), Some("Filters"));
+}
+
+#[test]
+fn escape_closes_a_non_modal_sheet_only_while_the_focus_is_in_it() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Birch");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(harness.state().selected, Some("Birch"), "the focus was in the page");
+    harness.get_by_label("Read more").focus();
+    harness.run();
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().selected, None);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Birch"), "back to the opener");
+}
+
+#[test]
+fn closing_a_non_modal_sheet_leaves_a_focus_that_is_elsewhere() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Alder");
+    harness.get_by_label("Close").focus();
+    harness.run();
+    harness.get_by_label("Cedar").focus();
+    harness.run();
+    harness.state_mut().selected = None;
+    harness.run();
+    harness.run();
+    assert_eq!(focused_label(&harness).as_deref(), Some("Cedar"));
+}
+
+#[test]
+fn modal_sheet_dims_the_page_holds_the_focus_and_gives_it_back() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Filters");
+    let sheet = harness.get_by_role_and_label(Role::Dialog, "Filters");
+    assert!(sheet.accesskit_node().data().is_modal());
+    assert_eq!(focused_label(&harness).as_deref(), Some("Evergreen only"));
+    assert_eq!(tab(&mut harness, Modifiers::NONE).as_deref(), Some("Apply"));
+    assert_eq!(tab(&mut harness, Modifiers::NONE).as_deref(), Some("Close"));
+    assert_eq!(tab(&mut harness, Modifiers::SHIFT).as_deref(), Some("Apply"));
+    harness.get_by_label("Alder").click();
+    harness.run();
+    assert_eq!(harness.state().selected, None, "the page takes no input");
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.run();
+    assert!(!harness.state().filters_open);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Filters"));
+}
+
+#[test]
+fn modal_sheet_actions_finish_the_task() {
+    let mut harness = sheet_harness();
+    activate(&mut harness, "Filters");
+    harness.get_by_label("Apply").click();
+    harness.run();
+    assert_eq!(harness.state().applied, 1);
+    assert!(!harness.state().filters_open);
+}
+
+#[test]
+fn modal_sheet_focuses_the_named_widget_and_names_close_as_asked() {
+    let harness = harness().build_ui(|ui| {
+        let target = egui::Id::unique("later");
+        let _ = Sheet::new("pick", "Pick one").close_label("Done").initial_focus(target).show(
+            ui,
+            true,
+            |ui| {
+                atoms::button(ui, "First", ButtonVariant::Secondary);
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(80.0, 32.0), egui::Sense::hover());
+                let later = ui.interact(rect, target, egui::Sense::click());
+                later.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Later"));
+            },
+        );
+    });
+    harness.get_by_role_and_label(Role::Button, "Done");
+    assert!(harness.get_by_label("Later").is_focused());
+}
+
+struct Inspecting {
+    open: bool,
+    opener: bool,
+}
+
+#[test]
+fn non_modal_sheet_gives_the_focus_to_return_focus_when_the_opener_is_gone() {
+    let mut harness = harness().build_ui_state(
+        |ui, state: &mut Inspecting| {
+            let heading =
+                ui.add(egui::Label::new("Photos").sense(egui::Sense::focusable_noninteractive()));
+            let opened = state.opener
+                && ui
+                    .push_id("inspect", |ui| atoms::button(ui, "Inspect", ButtonVariant::Secondary))
+                    .inner
+                    .clicked();
+            state.open |= opened;
+            let shown = Sheet::new("photo", "Photo").modal(false).return_focus(heading.id).show(
+                ui,
+                state.open,
+                |ui| ui.label("Taken in May."),
+            );
+            if shown.close {
+                state.open = false;
+            }
+        },
+        Inspecting {
+            open: false,
+            opener: true,
+        },
+    );
+    harness.get_by_label("Inspect").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.get_by_label("Close").focus();
+    harness.run();
+    harness.state_mut().opener = false;
+    harness.run();
+    harness.get_by_label("Close").click();
+    harness.run();
+    harness.run();
+    assert!(!harness.state().open);
+    assert_eq!(focused_label(&harness).as_deref(), Some("Photos"));
 }

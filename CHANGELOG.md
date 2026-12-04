@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Sheet` organism, Armature's `sheet`: a dialog the full height of the
+  window at its trailing edge, 480 points wide, with a dialog's title bar,
+  contents and actions. The title bar stays put while the contents scroll.
+  A modal sheet dims the page and behaves as `Dialog`. `.modal(false)`
+  leaves the page usable: opening does not move the focus, Tab does not
+  wrap, Escape closes it while the focus is in it, and closing returns the
+  focus only if it was in the sheet.
 - The `Dialog` organism, Armature's `dialog`: a modal WAI-ARIA dialog named
   by its title, with a title bar holding the title and a Close icon button,
   the caller's contents, and with `show_with_actions` the buttons that
