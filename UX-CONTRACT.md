@@ -1,0 +1,255 @@
+# Armature UX contract
+
+This file is replicated, byte for byte, in two repositories:
+
+- `armature`: the Phoenix library, published to Hex.
+- `armature-egui`: the egui library, published to crates.io.
+
+Both copies must be identical. `scripts/check-ux-contract` compares this file
+and the shared block in `AGENTS.md` with the sibling repository's `main`, and
+the gate fails when they differ. Change both copies in the same session.
+
+## Intent
+
+Armature is one design system with two implementations. A person who uses an
+application built with either library sees the same thing and does the same
+things to get the same result. A developer who uses either library writes code
+that is natural to their platform.
+
+So the two libraries are idiomatic in their language and in parity in their
+user experience. They share token roles, component names, appearance and
+behaviour. They do not share code.
+
+(Stacey, 2026-12-03 and 2026-12-04.)
+
+## What must match
+
+1. **Appearance.** Token values, colours in light and dark, the type scale and
+   weights (Barlow 400 and 600), spacing, radii, borders, dividers, row and
+   control heights, focus rings, and the hover, selected and disabled states.
+2. **Keyboard behaviour.** Each interactive component implements the keyboard
+   model of its [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/)
+   pattern: its Tab stops, the keys that move focus inside it, and the keys
+   that act. A composite widget is one Tab stop with arrow keys inside it.
+   Full keyboard behaviour is the norm, not the exception.
+3. **Interaction behaviour.** What a component does in response to a person:
+   when selection changes, where focus goes after an action, what an empty or
+   no-results state shows, when a control is disabled but still focusable, and
+   what closes an overlay.
+4. **Semantics.** Accessible names, roles, states and live-region
+   announcements, through ARIA on the web and AccessKit in egui.
+5. **Words.** Every default word a person reads. Each one is a parameter, so an
+   application can translate it.
+
+## What may differ
+
+- **API shape.** Phoenix uses attrs, slots and LiveView events. egui uses
+  `&mut Ui`, builders, closures and returned intents. Neither imitates the
+  other.
+- **Platform-only mechanisms.** Examples are skip links, JavaScript hooks,
+  woff2 fonts and pointer-type media queries. Each library records a mechanism
+  it cannot match as a known gap with the reason: Armature in
+  `guides/components.md`, armature-egui in `PARITY.md`.
+
+## Where the truth lives
+
+- **This file** is the source of truth for behaviour, keys, semantics and
+  default words. Change it first, then both implementations.
+- **Armature's stylesheet** (`priv/static/armature.css`) is the source of
+  truth for token values. armature-egui transcribes them into
+  `src/foundations.rs`.
+- **Armature's Phoenix catalogue** is the visual reference. armature-egui
+  matches it.
+
+## How to change the UX
+
+1. Edit this file in one repository. Copy it unchanged to the other.
+2. Implement the change in both libraries, or record it as pending in
+   armature-egui's `PARITY.md`, with the component and the missing behaviour.
+3. Test each key in each library: Playwright for Armature and egui_kittest for
+   armature-egui.
+4. Compare screenshots of both libraries side by side, in light and dark, for
+   every state the change affects.
+5. Record the change in each CHANGELOG.
+
+A component that exists in only one library is a parity gap until the other
+has it or this file says why it is platform-only.
+
+## Component contracts
+
+Each entry gives the APG pattern, the keys, the semantics and the default
+words. Behaviour not listed here follows the APG pattern.
+
+### empty_state
+
+- **Pattern:** none. It is not interactive. Its actions are buttons.
+- **Appearance:** the title is bold text, not a heading. It has no surface or
+  border of its own and takes the host's surface.
+- **Semantics:** it is never a live region. The change that emptied the
+  region announces itself.
+
+### list_inspector and list_row
+
+- **Pattern:** a single-select listbox. Selection follows focus.
+- **Keys:**
+  - **Tab:** the list is one Tab stop. Tab lands on the selected row, or on
+    the first row when no listed row is selected. Shift+Tab leaves the list.
+  - **Up, Down:** move one row and select it. They do not wrap.
+  - **Home, End:** move to the first or last row and select it.
+  - **Enter, Space:** select the focused row.
+- **Behaviour:** focus stays on its row across a redraw, and the row scrolls
+  into view. After several rapid presses, focus and selection end on the same
+  row. "Clear search" returns focus to an empty search field. Selection is not
+  changed by a search.
+- **Semantics:** a listbox named by the list label. Options have a selected
+  state. The result count and the selection status are polite live regions.
+- **Appearance:** a row is at least 44 high. A two-line row is 61 high,
+  including its 1px divider. The row padding is 12 by 16. The label is 13 at
+  weight 600, and the second line is 11 at weight 400 in muted. A selected row
+  has the `selected` surface and an `accent` bar. The focus ring is drawn 3
+  inside the row and covers the bar.
+- **Words:**
+  - Search label: "Search records".
+  - Clear action: "Clear search".
+  - Result count: "N results", with digits grouped.
+  - Empty list: "No records to display.", as plain text.
+  - No-results title: "No matching records".
+  - No-results text: "No records match “QUERY”."
+  - Selection status: "No record selected."
+  - Inspector title: "Record details".
+
+### data_table and table_inspector
+
+- **Pattern:** a grid when the table sorts or selects. Otherwise a plain
+  table, whose scroll region is a Tab stop that the arrow keys scroll.
+- **Keys (grid):**
+  - **Tab:** the grid is one Tab stop. Tab lands on the cell focused last.
+    Otherwise it lands on the first cell of the selected row, and otherwise on
+    the first data cell.
+  - **Arrow keys:** move one cell. They do not wrap.
+  - **Home, End:** move to the first or last cell in the row.
+  - **Ctrl+Home:** moves to the first header cell.
+  - **Ctrl+End:** moves to the last data cell.
+  - **Enter, Space:** on a sort header, sort, and focus stays on the header.
+    On a body cell, select the row.
+  - **Page Up, Page Down:** not used, because pagination pages.
+- **Behaviour:** in a selectable grid, Up, Down, Ctrl+Home and Ctrl+End select
+  the body row they reach. Left, Right, Home and End do not change the
+  selection, and neither does moving into the header row. A cell whose only
+  content is one control gives focus to the control. Toolbar and pagination
+  controls are separate Tab stops.
+- **Semantics:** grid, row, gridcell and columnheader. The selected state is on
+  the row. The sort direction is on the sorted header.
+
+### pagination
+
+- **Keys:** the per-page select, Previous and Next are separate Tab stops.
+  Enter and Space activate Previous and Next.
+- **Behaviour:** at the first or last page, the boundary button is disabled but
+  stays focusable. Focus does not move when a button becomes disabled, and
+  activating a disabled button does nothing.
+- **Semantics:** a navigation region named by its label. The range is a polite
+  live region.
+- **Appearance:** a disabled button has a dashed border and muted text.
+- **Words:**
+  - Navigation label: "Table pages".
+  - Buttons: "Previous", "Next".
+  - Per-page label: "Records per page".
+  - Range: "26–50 of 2,000", with digits grouped.
+
+### table_toolbar
+
+- **Keys:** the search field and its clear button are separate Tab stops.
+- **Behaviour:** the clear button appears only when the search has text.
+  Clearing returns focus to the empty search field.
+- **Semantics:** the search field is named by its label. The result count is
+  a polite live region.
+- **Words:** "Search records", "Clear search", "N results".
+
+### toolbar
+
+- **Pattern:** APG Toolbar. It is one Tab stop.
+- **Keys:** Left and Right (Up and Down when vertical) move between controls
+  and wrap. Home and End move to the first and last control. A disabled
+  control is skipped. Keys typed into a text field, select or radio keep their
+  own meaning.
+- **Semantics:** toolbar, named by its label, with its orientation. A named
+  group of controls is a group.
+
+### icon_button
+
+- **Pattern:** APG Button. Enter and Space activate it.
+- **Semantics:** named by its label, which is also its tooltip. A toggle has a
+  pressed state.
+- **Appearance:** a pressed toggle has the `selected` surface, a
+  `selected-cue` border and a bar along its lower edge.
+
+### theme_switch
+
+- **Pattern:** a radio group. It is one Tab stop, on the checked choice. The
+  arrow keys move the choice and wrap.
+- **Semantics:** a group named "Theme", with radio choices named by their
+  words.
+- **Words:** "Theme"; the choices "System", "Light" and "Dark".
+
+### grouped_nav
+
+- **Behaviour:** changing the select never navigates by itself. Navigation
+  happens through an explicit "Go" button, or when the form is submitted with
+  Enter. After navigating, focus stays on the control that submitted.
+- **Words:** "Go"; the prompt "Choose a destination"; the hint "Choose a
+  page, then Go."
+
+### Skip links
+
+- **Behaviour:** `app_shell`'s skip link moves focus to the page heading.
+  The inspector templates' skip link moves focus to the inspector. Each is
+  visible only while it has focus.
+- **Words:** "Skip to main content"; "Skip to Record details", which follows
+  the inspector title.
+
+### badge
+
+- **Pattern:** none. It is a non-interactive status label. Its tones match
+  `notice`: neutral, success, warning and error. The words carry the meaning;
+  the tone only supports them.
+- **Names:** Armature calls it `status`; armature-egui calls it `badge`.
+
+### Action menu
+
+- **Pattern:** APG Menu Button.
+- **Keys:**
+  - **Enter, Space, Down on the trigger:** open the menu and focus the first
+    item.
+  - **Up on the trigger:** opens the menu and focuses the last item.
+  - **Up, Down:** move between items and wrap.
+  - **Home, End:** move to the first or last item.
+  - **A printable character:** moves to the next item that starts with it.
+  - **Enter, Space:** activate the focused item.
+  - **Escape:** closes the menu and returns focus to the trigger.
+  - **Tab:** closes the menu and moves on.
+- **Behaviour:** a click outside the menu closes it. Activating an item closes
+  the menu and returns focus to the trigger before the item's action runs. A
+  disabled item stays focusable, does nothing and leaves the menu open. An
+  item can take the error tone for a destructive action. Separators can divide
+  the items into groups, and a group can have a name.
+- **Semantics:** menu and menuitem. The menu is named by its trigger. The
+  trigger has a popup and an expanded state.
+
+### Confirmation dialog
+
+- **Pattern:** APG Alert Dialog. It is modal.
+- **Keys:**
+  - **Tab, Shift+Tab:** move between the controls and wrap inside the dialog.
+  - **Escape:** cancels.
+  - **Enter, Space:** activate the focused button.
+- **Behaviour:** when the dialog opens, focus goes to Cancel, the least
+  destructive action. Cancel comes before Confirm. The rest of the page does
+  not take focus or input while the dialog is open. When the dialog closes,
+  focus returns to the element that opened it. If that element is gone, as
+  after a removal, focus goes to an element the application names. Confirm
+  can take the error tone.
+- **Semantics:** alertdialog, named by its title and described by its
+  explanation.
+- **Words:** "Cancel". The confirm button's words name the action, such as
+  "Remove".
