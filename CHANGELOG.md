@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Dialog` organism, Armature's `dialog`: a modal WAI-ARIA dialog named
+  by its title, with a title bar holding the title and a Close icon button,
+  the caller's contents, and with `show_with_actions` the buttons that
+  finish the task at the trailing edge. It shares the confirm dialog's
+  focus handling: the focus moves in on opening (to `initial_focus`, else
+  the first control after the title bar, else Close), wraps inside, and
+  returns to the opener or `return_focus` on closing. Escape and Close set
+  `DialogResponse::close`.
+
 - The `ToastGroup` organism, Armature's `toast_group`: at most one toast of
   each kind (error, warning, success, info) and a connection toast, stacked
   at the top trailing corner, or across the width in a narrow window. Errors

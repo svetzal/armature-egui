@@ -35,6 +35,7 @@ pub mod atoms;
 pub mod foundations;
 pub mod icons;
 mod keys;
+mod modal;
 pub mod molecules;
 pub mod organisms;
 pub mod templates;
