@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to armature-egui will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Armature's light and dark palettes as a typed `Palette`, with Armature's
+  token role names, its spacing, shape, control and type measurements, and a
+  `contrast_failures` check against Armature's contrast contract.
+  `foundations::install` gives each of egui's appearances an Armature style.
+
+- The `button` atom, and the `heading`, `Field`, `notice`, `theme_switch`,
+  `ListRow` and `empty_state` molecules, extracted from the cmx-gui and
+  intent-graph prototypes. `Field` keeps a visible label, a persistent hint, a
+  placeholder and a visible error, and reports itself invalid.
+
+- The `ListInspector` template: a labelled search field, selectable rows, a
+  details region and an empty state whose "Clear search" action returns the
+  focus to the search field. It returns intents; the application owns the
+  records, query, filtering and selection.
+
+- A gallery example and egui_kittest tests across the accessibility tree.
