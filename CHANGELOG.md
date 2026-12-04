@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The rail colours for the side navigation, in both palettes: `rail_surface`,
+  `rail_text`, `rail_muted`, `rail_divider`, `rail_current_surface`,
+  `rail_current_text`, `rail_focus` and `rail_current_focus`. The rail keeps
+  the same colours in the dark theme, and the contrast check holds its text
+  and focus colours to the rail surfaces.
 - The `Toolbar` molecule, Armature's `toolbar`: the WAI-ARIA Toolbar
   pattern. Its groups, named or not, are divided by separators, in a
   wrapping row or vertically. It is one Tab stop, on the control last
