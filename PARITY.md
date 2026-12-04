@@ -93,7 +93,7 @@ registry lists it.
 | `toast_group` | `organisms::ToastGroup` | Built | The Phoenix flash becomes one application-owned message per kind; `show` returns the kind to clear. Its 8 seconds count egui's input time. |
 | `dialog` | `organisms::Dialog` | Built | The actions slot is `show_with_actions`. |
 | `sheet` | | Missing | Contract: "Sheet". Modal or non-modal. |
-| `tabs` | | Missing | Contract section not written yet. |
+| `tabs` | | Missing | Contract: "Tabs". |
 
 ## Counts
 

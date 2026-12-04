@@ -269,6 +269,38 @@ words. Behaviour not listed here follows the APG pattern.
   the tone only supports them.
 - **Names:** both libraries call it `status`.
 
+### Tabs
+
+- **Pattern:** APG Tabs, with manual activation.
+- **Why manual activation:** in Roost, the one tab set in use, each graph
+  group needs a round trip to the server to draw its charts. With automatic
+  activation every arrow press would send an event and redraw charts the
+  person is only passing over. The APG advises manual activation when a
+  panel cannot show without a noticeable delay. The same rule holds in egui,
+  so both libraries behave alike.
+- **Keys:**
+  - **Tab:** the tab list is one Tab stop and Tab lands on the selected tab.
+    Tab from the tab list moves into the panel. Shift+Tab from the panel
+    returns to the selected tab.
+  - **Left, Right:** move focus to the previous or next tab and wrap. In a
+    vertical tab list, Up and Down do this instead.
+  - **Home, End:** move focus to the first or last tab.
+  - **Enter, Space:** select the focused tab and show its panel.
+- **Behaviour:** the application owns the selected tab. Moving focus does
+  not select. Only the selected tab's panel shows. Focus stays on a tab when
+  it is selected, and across a redraw.
+- **Semantics:** a tablist named by the application's label, with its
+  orientation; tabs with a selected state, each controlling its panel; a
+  tabpanel named by its tab. The panel is focusable, so the keyboard reaches
+  a panel that holds no control.
+- **Appearance:** the tabs sit in a row above the panel, on a line that
+  spans the row. A tab is at least `--armature-target-size` tall. The
+  selected tab has ink words and a `--armature-cue-width` bar in
+  `--armature-selected-cue` along its lower edge; the others have muted
+  words. A vertical tab list stands at the panel's inline start, with the
+  bar along the selected tab's inline-end edge.
+- **Words:** none by default. The tab list's label is required.
+
 ### Action menu
 
 - **Pattern:** APG Menu Button.
