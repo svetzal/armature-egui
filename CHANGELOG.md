@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `SideNav` organism, Armature's `side_nav`: a navigation landmark of
+  links on the rail's dark surface, named "Main" unless labelled. It marks the
+  application's current page as the current link and reports the link a
+  person chooses with a click or Enter. An optional brand has a mark, a title
+  that can link home, and a subtitle; a caption and a footnote are optional.
+- `foundations::TEXT_BRAND`, `TRACKING_BRAND`, `BRAND_MARK_SIZE`,
+  `TARGET_ENHANCED`, `SPACE_NAV`, `SPACE_RAIL_GAP` and `PRESS_OFFSET`.
 - The rail colours for the side navigation, in both palettes: `rail_surface`,
   `rail_text`, `rail_muted`, `rail_divider`, `rail_current_surface`,
   `rail_current_text`, `rail_focus` and `rail_current_focus`. The rail keeps

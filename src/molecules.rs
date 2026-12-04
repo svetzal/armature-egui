@@ -411,7 +411,7 @@ fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
     painter.galley(at, words, ink);
     if response.has_focus() {
         // The browser draws a square outline around a native checkbox.
-        atoms::focus_outline(ui, square, 0.0, p);
+        atoms::focus_outline(ui, square, 0.0, p.focus);
     }
     response
 }

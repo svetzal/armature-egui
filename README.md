@@ -107,6 +107,7 @@ egui counterpart.
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words; a toggle when `pressed`. |
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
+| Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote; marks the current page and returns the link chosen. |
 | Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
@@ -408,6 +409,7 @@ and moves the focus inside itself with the keys below.
 | `organisms::Dialog` | Dialog, modal | The dialog's own controls; the page behind takes no focus | Opening focuses `initial_focus`, else the first control after the title bar, else Close. Tab and Shift+Tab wrap inside. Escape asks to close, as Close does. On closing, the focus returns to the opener, or to `return_focus` when it is gone. |
 | `organisms::Sheet` | Dialog, modal unless `.modal(false)` | Modal: as `Dialog`. Non-modal: the sheet's controls in the page's order | Modal: as `Dialog`. Non-modal: opening leaves the focus where it is; Tab and Shift+Tab move in and out without wrapping; Escape asks to close while the focus is in the sheet; closing returns the focus to the opener only if it was in the sheet. |
 | `organisms::Tabs` | Tab list with its orientation; tabs with a selected state; the selected tab controls its panel, a tab panel named by that tab | One Tab stop on the selected tab, then the panel | Left and Right (Up and Down when vertical) move the focus and wrap; Home and End go to the first and last tab; moving does not select. Enter or Space selects the focused tab, and the focus stays on it. Shift+Tab from the panel returns to the selected tab. |
+| `organisms::SideNav` | Navigation landmark of links; the current page's link is marked current | One per link, after the home link when the title is one | Enter or a click follows a link; Space does not, as on the web. |
 | `organisms::ToastGroup` | Alert and status live regions | One per dismiss button, where the application draws the group; a toast itself is none | Enter or Space on Dismiss dismisses the toast and returns the focus to where it was before it entered the stack. A toast never takes the focus. |
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
@@ -423,7 +425,9 @@ Components expose their names, roles and states through AccessKit, which egui
 builds when an integration such as `eframe` enables its `accesskit` feature.
 Headings carry a level. Fields carry their label, description and invalid
 state. Rows report whether they are selected. The theme switch is a radio group
-named "Theme" whose radio buttons are named "System", "Light" and "Dark". The list inspector's
+named "Theme" whose radio buttons are named "System", "Light" and "Dark".
+The side navigation is a navigation landmark, named "Main" by default, whose
+current link is marked as the current page. The list inspector's
 result count and selection status are AccessKit status nodes marked as polite,
 atomic live regions. Every interactive component draws Armature's focus ring,
 and selection never rests on colour alone.

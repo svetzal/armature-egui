@@ -10,6 +10,10 @@ use egui::{
     Role, Sense, Stroke, Ui, Vec2, accesskit,
 };
 
+mod navigation;
+
+pub use navigation::{SideNav, SideNavResponse};
+
 /// An action menu: Armature's `action_menu` organism, the WAI-ARIA Menu
 /// Button pattern.
 ///
@@ -1114,7 +1118,7 @@ fn tab_panel<R>(ui: &mut Ui, p: Palette, id: Id, tab: Id, add: impl FnOnce(&mut 
         add(ui)
     });
     if shown.response.has_focus() {
-        atoms::focus_outline(ui, shown.response.rect, 0.0, p);
+        atoms::focus_outline(ui, shown.response.rect, 0.0, p.focus);
     }
     shown.inner
 }

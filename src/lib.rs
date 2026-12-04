@@ -15,7 +15,8 @@
 //! - [`layouts`]: stack, cluster, grid and split, which arrange children.
 //! - [`molecules`]: page headings, fields, notices, the theme switch, list rows
 //!   and empty states.
-//! - [`organisms`]: menus, dialogs, sheets, tabs, toasts and the data table.
+//! - [`organisms`]: side navigation, menus, dialogs, sheets, tabs, toasts and
+//!   the data table.
 //! - [`templates`]: complete workflows, such as a searchable list with details.
 //!
 //! ```no_run
