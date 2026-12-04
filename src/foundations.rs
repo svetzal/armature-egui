@@ -182,6 +182,22 @@ pub struct Palette {
     pub recessed: Color32,
     /// Translucent shadow beneath a raised surface; it never marks state alone.
     pub shadow: Color32,
+    /// The navigation rail's deep surface.
+    pub rail_surface: Color32,
+    /// Primary text on the rail.
+    pub rail_text: Color32,
+    /// Secondary text on the rail.
+    pub rail_muted: Color32,
+    /// Decorative divider on the rail.
+    pub rail_divider: Color32,
+    /// Surface of the current page's pill on the rail.
+    pub rail_current_surface: Color32,
+    /// Text of the current page's pill.
+    pub rail_current_text: Color32,
+    /// Focus ring against the rail.
+    pub rail_focus: Color32,
+    /// Focus ring inside the pale current pill.
+    pub rail_current_focus: Color32,
 }
 
 const fn hex(rgb: u32) -> Color32 {
@@ -221,6 +237,14 @@ impl Palette {
         recessed: hex(0x00eb_e9df),
         // Armature: ink mixed 24% with transparent.
         shadow: translucent(0x0023_3b34, 61),
+        rail_surface: hex(0x0017_3c32),
+        rail_text: hex(0x00de_eadf),
+        rail_muted: hex(0x00c1_d0c4),
+        rail_divider: hex(0x0049_6256),
+        rail_current_surface: hex(0x00e4_eddb),
+        rail_current_text: hex(0x0016_3d30),
+        rail_focus: hex(0x00f1_bf64),
+        rail_current_focus: hex(0x0084_5600),
     };
 
     /// Armature's default dark palette.
@@ -249,6 +273,8 @@ impl Palette {
         recessed: hex(0x0014_2620),
         // Armature: recessed mixed 90% with transparent.
         shadow: translucent(0x0014_2620, 230),
+        // The rail keeps its colours in both themes.
+        ..Self::LIGHT
     };
 
     /// Every pairing Armature's token contract requires, with its minimum
@@ -325,6 +351,19 @@ impl Palette {
             (("error-emphasis", self.error_emphasis), ("error-bg", self.error_bg), TEXT),
             (("error-emphasis", self.error_emphasis), ("paper", self.paper), TEXT),
             (("error-emphasis", self.error_emphasis), ("canvas", self.canvas), TEXT),
+            (("rail-text", self.rail_text), ("rail-surface", self.rail_surface), TEXT),
+            (("rail-muted", self.rail_muted), ("rail-surface", self.rail_surface), TEXT),
+            (
+                ("rail-current-text", self.rail_current_text),
+                ("rail-current-surface", self.rail_current_surface),
+                TEXT,
+            ),
+            (("rail-focus", self.rail_focus), ("rail-surface", self.rail_surface), NON_TEXT),
+            (
+                ("rail-current-focus", self.rail_current_focus),
+                ("rail-current-surface", self.rail_current_surface),
+                NON_TEXT,
+            ),
         ]);
         pairs
     }
@@ -549,6 +588,45 @@ mod tests {
             .expect("focus on paper fails");
         assert!(failure.ratio < failure.minimum);
         assert!((failure.minimum - 3.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn rail_text_and_focus_are_held_to_the_rail_surfaces() {
+        let faint = Palette {
+            rail_muted: Palette::LIGHT.rail_divider,
+            rail_current_focus: Palette::LIGHT.rail_current_surface,
+            ..Palette::LIGHT
+        };
+        let failures = faint.contrast_failures();
+        let pairs: Vec<_> =
+            failures.iter().map(|f| (f.foreground, f.background, f.minimum)).collect();
+        assert_eq!(
+            pairs,
+            [
+                ("rail-muted", "rail-surface", 4.5),
+                ("rail-current-focus", "rail-current-surface", 3.0)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_rail_keeps_its_colours_in_the_dark_palette() {
+        let (light, dark) = (Palette::LIGHT, Palette::DARK);
+        assert_eq!(
+            [
+                dark.rail_surface,
+                dark.rail_text,
+                dark.rail_current_surface,
+                dark.rail_focus
+            ],
+            [
+                light.rail_surface,
+                light.rail_text,
+                light.rail_current_surface,
+                light.rail_focus
+            ]
+        );
+        assert_ne!(dark.paper, light.paper, "the rest of the palette changes");
     }
 
     #[test]
