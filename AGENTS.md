@@ -51,12 +51,18 @@ Default token values are hand-transcribed from Armature's
 `src/foundations.rs` and the README token table in the same commit. A
 release-time export from Armature is the intended future source.
 
+## Parity
+
+`PARITY.md` lists every component in Armature's registry and the state of
+its egui counterpart. It is the release checklist. Update its row and its
+counts in the commit that adds or changes a component.
+
 ## Layout
 
 | Module | Armature level | Holds |
 | --- | --- | --- |
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
-| `atoms` | atoms | `button`, `eyebrow` |
+| `atoms` | atoms | `button`, `eyebrow`, `badge`, `Tone` |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination` |
 | `keys` | (private) | The key presses composite widgets read |
 | `organisms` | organisms | `DataTable`, `Column`, `cell_text`, `cell_detail` |

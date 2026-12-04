@@ -3,9 +3,10 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
+use armature_egui::atoms::{Tone, badge};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::Pagination;
-use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels, Tone, page_heading};
+use armature_egui::molecules::{self, Field, PageHeading, ThemeSwitchLabels, page_heading};
 use armature_egui::organisms::{Column, Density, SortDirection, cell_detail, cell_text};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -183,6 +184,7 @@ impl Gallery {
             inspector.show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
                 Some(record) => {
                     ui.label(record.name);
+                    badge(ui, "Available", Tone::Success);
                     ui.label(record.note);
                 }
                 None => {
@@ -263,6 +265,7 @@ impl Gallery {
             |ui| match selected {
                 Some(record) => {
                     ui.label(record.name);
+                    badge(ui, "Available", Tone::Success);
                     ui.label(record.note);
                 }
                 None => {

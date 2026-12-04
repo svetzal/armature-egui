@@ -71,14 +71,18 @@ cargo run --example gallery
 
 ## Components
 
+[PARITY.md](PARITY.md) lists every Armature component and the state of its
+egui counterpart.
+
 | Armature level | Armature name | armature-egui | Notes |
 | --- | --- | --- | --- |
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
 | Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
+| Atoms | `status` | `atoms::badge` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
-| Molecules | `notice` | `molecules::notice` | `Tone::{Neutral, Success, Warning, Error}`. |
+| Molecules | `notice` | `molecules::notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
@@ -293,9 +297,9 @@ same colour as a translucent `Color32`.
 | Armature token | Constant | Value |
 | --- | --- | --- |
 | `--armature-space-1`, `-2`, `-3`, `-4`, `-6` | `SPACE_1`, `SPACE_2`, `SPACE_3`, `SPACE_4`, `SPACE_6` | 4, 8, 12, 16, 24 |
-| `--armature-space-control`, `-input`, `-detail` | `SPACE_CONTROL`, `SPACE_INPUT`, `SPACE_DETAIL` | 6, 7, 10 |
+| `--armature-space-half`, `-control`, `-input`, `-detail` | `SPACE_HALF`, `SPACE_CONTROL`, `SPACE_INPUT`, `SPACE_DETAIL` | 2, 6, 7, 10 |
 | `--armature-space-notice`, `-text`, `-panel` | `SPACE_NOTICE`, `SPACE_TEXT`, `SPACE_PANEL` | 11, 14, 20 |
-| `--armature-radius-base`, `-panel`, `-pill` | `RADIUS_BASE`, `RADIUS_PANEL`, `RADIUS_PILL` | 5, 6, 999 |
+| `--armature-radius-small`, `-base`, `-panel`, `-pill` | `RADIUS_SMALL`, `RADIUS_BASE`, `RADIUS_PANEL`, `RADIUS_PILL` | 4, 5, 6, 999 |
 | `--armature-border-width`, `-cue-width` | `BORDER_WIDTH`, `CUE_WIDTH` | 1, 3 |
 | `--armature-focus-width`, `-focus-offset` | `FOCUS_WIDTH`, `FOCUS_OFFSET` | 3, 3 |
 | `--armature-control-height`, `-compact` | `CONTROL_HEIGHT`, `CONTROL_HEIGHT_COMPACT` | 36, 32 |
