@@ -4,8 +4,8 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
 use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
-use armature_egui::organisms::{ActionMenu, panel};
-use egui::accesskit::HasPopup;
+use armature_egui::organisms::{ActionMenu, ToastGroup, ToastKind, panel};
+use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -499,4 +499,224 @@ fn a_dialog_can_name_its_cancel_action() {
     });
     harness.get_by_role_and_label(Role::Button, "Stay");
     harness.get_by_role_and_label(Role::Button, "Leave");
+}
+
+/// The application's flash: one message per kind, and the connection.
+#[derive(Default)]
+struct Flash {
+    error: Option<String>,
+    warning: Option<String>,
+    success: Option<String>,
+    info: Option<String>,
+    disconnected: bool,
+    cleared: Vec<ToastKind>,
+}
+
+impl Flash {
+    fn slot(&mut self, kind: ToastKind) -> &mut Option<String> {
+        match kind {
+            ToastKind::Error => &mut self.error,
+            ToastKind::Warning => &mut self.warning,
+            ToastKind::Success => &mut self.success,
+            ToastKind::Info => &mut self.info,
+        }
+    }
+}
+
+/// Seconds of egui input time per harness step.
+const STEP: f32 = 0.5;
+
+/// A "Before" button, the toast group, then an "After" button. Each step
+/// advances egui's input time by half a second, within egui's click time.
+fn toast_harness(flash: Flash) -> Harness<'static, Flash> {
+    harness().with_step_dt(STEP).build_ui_state(
+        |ui, flash: &mut Flash| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            let group = ToastGroup::new("toasts")
+                .message(ToastKind::Error, flash.error.as_deref())
+                .message(ToastKind::Warning, flash.warning.as_deref())
+                .message(ToastKind::Success, flash.success.as_deref())
+                .message(ToastKind::Info, flash.info.as_deref())
+                .disconnected(flash.disconnected);
+            if let Some(kind) = group.show(ui) {
+                *flash.slot(kind) = None;
+                flash.cleared.push(kind);
+            }
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+        },
+        flash,
+    )
+}
+
+fn saved() -> Flash {
+    Flash {
+        success: Some("Saved.".to_owned()),
+        ..Flash::default()
+    }
+}
+
+/// A harness that has settled with no toasts, then shows `flash` from the
+/// next step, so the steps that follow count a toast's seconds exactly.
+fn arriving(flash: Flash) -> Harness<'static, Flash> {
+    let mut harness = toast_harness(Flash::default());
+    *harness.state_mut() = flash;
+    harness.step();
+    harness
+}
+
+#[test]
+fn both_live_regions_exist_before_any_toast_arrives() {
+    let harness = toast_harness(Flash::default());
+    let alerts = harness.get_by_role(Role::Alert);
+    assert_eq!(alerts.accesskit_node().data().live(), Some(Live::Assertive));
+    let statuses = harness.get_by_role(Role::Status);
+    assert_eq!(statuses.accesskit_node().data().live(), Some(Live::Polite));
+    assert!(harness.query_by_label("Dismiss").is_none());
+}
+
+#[test]
+fn toasts_stack_by_kind_with_errors_in_the_alert_region() {
+    let harness = toast_harness(Flash {
+        error: Some("Not saved.".to_owned()),
+        warning: Some("Check the dates.".to_owned()),
+        success: Some("Saved.".to_owned()),
+        info: Some("Two new records.".to_owned()),
+        ..Flash::default()
+    });
+    harness.get_by_role(Role::Alert).get_by_label("Not saved.");
+    let statuses = harness.get_by_role(Role::Status);
+    let order: Vec<f32> = ["Check the dates.", "Saved.", "Two new records."]
+        .iter()
+        .map(|words| statuses.get_by_label(words).rect().top())
+        .collect();
+    assert!(harness.get_by_label("Not saved.").rect().top() < order[0]);
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "warning, success, info");
+    assert_eq!(harness.query_all_by_role_and_label(Role::Button, "Dismiss").count(), 4);
+}
+
+#[test]
+fn the_stack_sits_in_the_top_trailing_corner() {
+    let harness = toast_harness(saved());
+    let dismiss = harness.get_by_label("Dismiss").rect();
+    assert!(dismiss.top() < 100.0, "{dismiss:?}");
+    assert!(
+        (800.0 - 28.0 - dismiss.right() - 9.0).abs() < 1.0,
+        "{dismiss:?} inside the corner"
+    );
+}
+
+#[test]
+fn a_toast_never_takes_the_focus() {
+    let mut harness = toast_harness(Flash::default());
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.state_mut().success = Some("Saved.".to_owned());
+    harness.run();
+    assert!(harness.get_by_label("Before").is_focused());
+}
+
+#[test]
+fn dismissing_from_the_button_clears_the_kind_and_returns_the_focus() {
+    let mut harness = toast_harness(saved());
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Dismiss").is_focused(), "the button is the next Tab stop");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().cleared, [ToastKind::Success]);
+    assert!(harness.query_by_label("Saved.").is_none());
+    assert!(harness.get_by_label("Before").is_focused());
+}
+
+#[test]
+fn a_click_on_dismiss_clears_the_toast() {
+    let mut harness = toast_harness(saved());
+    harness.get_by_label("Dismiss").click();
+    harness.run();
+    assert_eq!(harness.state().cleared, [ToastKind::Success]);
+}
+
+#[test]
+fn a_toast_other_than_an_error_dismisses_itself_after_eight_seconds() {
+    let mut harness = arriving(Flash {
+        error: Some("Not saved.".to_owned()),
+        ..saved()
+    });
+    harness.run_steps(14);
+    assert!(harness.query_by_label("Saved.").is_some(), "still showing within 8 seconds");
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Saved.").is_none());
+    assert_eq!(harness.state().cleared, [ToastKind::Success]);
+    harness.run_steps(60);
+    assert!(harness.query_by_label("Not saved.").is_some(), "an error stays");
+}
+
+#[test]
+fn focus_in_a_toast_pauses_its_time() {
+    let mut harness = arriving(saved());
+    harness.get_by_label("Dismiss").focus();
+    harness.run_steps(40);
+    assert!(harness.query_by_label("Saved.").is_some());
+    harness.key_press(Key::Tab);
+    harness.run_steps(18);
+    assert!(harness.query_by_label("Saved.").is_none(), "the time resumes once focus leaves");
+}
+
+#[test]
+fn the_pointer_over_a_toast_pauses_its_time() {
+    let mut harness = arriving(saved());
+    harness.get_by_label("Saved.").hover();
+    harness.run_steps(40);
+    assert!(harness.query_by_label("Saved.").is_some());
+}
+
+#[test]
+fn a_new_message_of_a_kind_replaces_it_and_restarts_its_time() {
+    let mut harness = arriving(saved());
+    harness.run_steps(12);
+    harness.state_mut().success = Some("Saved again.".to_owned());
+    harness.run_steps(12);
+    assert!(harness.query_by_label("Saved.").is_none());
+    assert!(harness.query_by_label("Saved again.").is_some(), "its time restarted");
+    assert_eq!(harness.state().cleared, []);
+}
+
+#[test]
+fn the_connection_toast_shows_while_disconnected_without_a_button() {
+    let mut harness = toast_harness(Flash {
+        disconnected: true,
+        ..Flash::default()
+    });
+    let alerts = harness.get_by_role(Role::Alert);
+    alerts.get_by_label("Connection lost");
+    alerts.get_by_label("Reconnecting…");
+    assert!(harness.query_by_label("Dismiss").is_none());
+    harness.run_steps(60);
+    assert!(
+        harness.query_by_label("Connection lost").is_some(),
+        "it leaves only on reconnection"
+    );
+    harness.state_mut().disconnected = false;
+    harness.run();
+    assert!(harness.query_by_label("Connection lost").is_none());
+}
+
+#[test]
+fn at_a_narrow_window_the_stack_spans_the_width_inside_the_gutter() {
+    let harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 600.0))
+        .with_context_setup(|ctx| {
+            armature_egui::foundations::install(ctx, armature_egui::foundations::Theme::default());
+        })
+        .build_ui(|ui| {
+            let _ = ToastGroup::new("toasts")
+                .message(ToastKind::Info, Some("Two new records."))
+                .show(ui);
+        });
+    let dismiss = harness.get_by_label("Dismiss").rect();
+    assert!((400.0 - 16.0 - dismiss.right() - 9.0).abs() < 1.0, "{dismiss:?}");
+    let words = harness.get_by_label("Two new records.").rect();
+    assert!(words.left() < 16.0 + 9.0 + 3.0 + 14.0 + 1.0, "{words:?} starts at the gutter");
 }
