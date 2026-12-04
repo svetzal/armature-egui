@@ -288,7 +288,11 @@ words. Behaviour not listed here follows the APG pattern.
   item can take the error tone for a destructive action. Separators can divide
   the items into groups, and a group can have a name.
 - **Semantics:** menu and menuitem. The menu is named by its trigger. The
-  trigger has a popup and an expanded state.
+  trigger has a popup and an expanded state. An icon trigger is named by the
+  application's label. A text trigger is named by its visible words alone, so
+  the accessible name matches the visible label (WCAG 2.5.3); it takes no
+  separate label.
+- **Appearance:** a disabled item's words are muted.
 
 ### Dialog
 
@@ -310,6 +314,37 @@ words. Behaviour not listed here follows the APG pattern.
   dialog's surface. A title bar holds the title and, at its inline end, the
   Close button as an icon button. The content follows, then any actions,
   aligned to the inline end.
+- **Words:** "Close".
+
+### Sheet
+
+- **Pattern:** a dialog anchored to the inline-end edge. The modal sheet
+  follows APG Dialog (Modal) with the dialog's keys and behaviour. The
+  non-modal sheet is a non-modal dialog.
+- **Why there is a non-modal sheet:** Bedrock's photo panel, the one sheet
+  in use, shows details of the selected photo while the photos stay usable
+  beside it, so a person can select another photo without closing the
+  panel. A modal sheet would block that.
+- **Keys:**
+  - **Modal:** as Dialog. Tab and Shift+Tab wrap inside the sheet; Escape
+    closes it.
+  - **Non-modal:** Tab and Shift+Tab move through the sheet in the page's
+    order, without wrapping. Escape closes the sheet while focus is in it.
+- **Behaviour:**
+  - **Modal:** as Dialog, including initial focus, the inert page and the
+    return of focus.
+  - **Non-modal:** opening does not move focus, and the page stays usable.
+    A new selection in the page changes what the sheet shows. When the sheet
+    closes while focus is in it, focus returns to the element that had it
+    when the sheet opened, or to an element the application names if that
+    element is gone. When focus is elsewhere, closing leaves it there.
+- **Semantics:** dialog, named by its title. The modal sheet is modal.
+- **Appearance:** the full height of the viewport at the inline-end edge,
+  `--armature-search-width` times two wide and never wider than the
+  viewport, on the paper surface with a line border on its inline-start
+  side. The title bar with the Close button stays at the top while the
+  content scrolls. A modal sheet dims the page behind it; a non-modal sheet
+  does not.
 - **Words:** "Close".
 
 ### Confirmation dialog
