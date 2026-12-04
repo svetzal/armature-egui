@@ -35,6 +35,10 @@ pub const SPACE_INPUT: f32 = 7.0;
 pub const SPACE_DETAIL: f32 = 10.0;
 /// `--armature-space-notice`: notice vertical inset.
 pub const SPACE_NOTICE: f32 = 11.0;
+/// `--armature-space-nav`: vertical padding of a navigation link.
+pub const SPACE_NAV: f32 = 9.0;
+/// `--armature-space-rail-gap`: gap between the side navigation's parts and links.
+pub const SPACE_RAIL_GAP: f32 = 5.0;
 /// `--armature-space-text`: notice horizontal inset.
 pub const SPACE_TEXT: f32 = 14.0;
 /// `--armature-space-panel-content`: a panel's inset.
@@ -71,6 +75,12 @@ pub const ROW_HEIGHT: f32 = 44.0;
 pub const ROW_HEIGHT_COMPACT: f32 = 34.0;
 /// `--armature-sort-opacity`: opacity of the sort icon on an unsorted column.
 pub const SORT_OPACITY: f32 = 0.6;
+/// `--armature-target-enhanced`: minimum height of a navigation link.
+pub const TARGET_ENHANCED: f32 = 44.0;
+/// `--armature-brand-mark-size`: height of the brand mark beside the title.
+pub const BRAND_MARK_SIZE: f32 = 28.0;
+/// `--armature-press-offset`: how far a pressed button or link moves down.
+pub const PRESS_OFFSET: f32 = 1.0;
 /// `--armature-inspector-width`: preferred width of the details column.
 pub const INSPECTOR_WIDTH: f32 = 290.0;
 /// `--armature-layout-min-width`: minimum region width before split regions stack.
@@ -96,6 +106,10 @@ pub const TEXT_HEADING: f32 = 20.0;
 pub const TEXT_LARGE: f32 = 16.0;
 /// `--armature-text-page-heading`: application page heading size.
 pub const TEXT_PAGE_HEADING: f32 = 30.0;
+/// `--armature-text-brand`: the brand title in the side navigation.
+pub const TEXT_BRAND: f32 = 24.0;
+/// `--armature-tracking-brand`: the brand title's letter spacing.
+pub const TRACKING_BRAND: f32 = 1.0;
 /// `--armature-line-height`: line height as a multiple of the text size.
 pub const LINE_HEIGHT: f32 = 1.5;
 

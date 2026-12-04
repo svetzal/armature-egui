@@ -268,7 +268,14 @@ impl egui::Widget for Button<'_> {
         // already muted, so it is drawn at full opacity.
         painter.set_opacity(1.0);
         let pressed = enabled && response.is_pointer_button_down_on();
-        let rect = rect.translate(egui::vec2(0.0, if pressed { PRESS_OFFSET } else { 0.0 }));
+        let rect = rect.translate(egui::vec2(
+            0.0,
+            if pressed {
+                foundations::PRESS_OFFSET
+            } else {
+                0.0
+            },
+        ));
         let ink = self.paint_surface(&painter, rect, p, enabled, response.hovered());
         let content = if self.icon_only {
             glyph
@@ -305,8 +312,6 @@ const HOVER_MIX: f32 = 0.05;
 /// [`foundations::RADIUS_BASE`] as a corner radius.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 const RADIUS_BASE_U8: u8 = foundations::RADIUS_BASE as u8;
-/// `--armature-press-offset`: how far a pressed button moves down.
-const PRESS_OFFSET: f32 = 1.0;
 
 /// A button named `label` with the emphasis `variant`. See [`Button`] for a
 /// tone or icons.
@@ -1081,15 +1086,21 @@ pub fn link(ui: &mut Ui, label: &str) -> Response {
     let size = egui::vec2(galley.size().x, line).max(egui::Vec2::splat(foundations::TARGET_SIZE));
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, ui.is_enabled(), label));
-    if response.has_focus() && ui.input(|i| i.key_pressed(Key::Space) && !i.key_pressed(Key::Enter))
-    {
-        response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
-    }
+    activate_as_link(ui, &mut response);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let at = egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(at, galley, p.accent);
     focus_ring(ui, &response, p);
     response
+}
+
+/// Let Enter activate a focused link and not Space, as a web link. egui
+/// activates any focused widget with either key.
+pub(crate) fn activate_as_link(ui: &Ui, response: &mut Response) {
+    if response.has_focus() && ui.input(|i| i.key_pressed(Key::Space) && !i.key_pressed(Key::Enter))
+    {
+        response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+    }
 }
 
 /// A decorative glyph, `--armature-text-large` square, in the [`Ui`]'s text
@@ -1109,12 +1120,17 @@ pub fn icon(ui: &mut Ui, icon: Icon) -> Rect {
 ///
 /// It adds context to the heading it sits above. It is not a heading itself.
 pub fn eyebrow(ui: &mut Ui, text: &str) -> Response {
-    let p = foundations::palette(ui);
+    let muted = foundations::palette(ui).muted;
+    eyebrow_in(ui, text, muted)
+}
+
+/// An [`eyebrow`] in `colour`, for a surface other than paper.
+pub(crate) fn eyebrow_in(ui: &mut Ui, text: &str, colour: egui::Color32) -> Response {
     ui.label(
         RichText::new(text.to_uppercase())
             .font(foundations::emphasis(ui, foundations::TEXT_EYEBROW))
             .extra_letter_spacing(foundations::TRACKING_EYEBROW)
-            .color(p.muted),
+            .color(colour),
     )
 }
 
@@ -1254,7 +1270,7 @@ impl egui::Widget for Tab<'_> {
             painter.rect_filled(bar, 0.0, p.selected_cue);
         }
         if response.has_focus() {
-            focus_outline(ui, rect, 0.0, p);
+            focus_outline(ui, rect, 0.0, p.focus);
         }
         response
     }
@@ -1263,13 +1279,13 @@ impl egui::Widget for Tab<'_> {
 /// Draw Armature's focus ring outside a widget that has keyboard focus.
 pub(crate) fn focus_ring(ui: &Ui, response: &Response, p: Palette) {
     if response.has_focus() {
-        focus_outline(ui, response.rect, foundations::RADIUS_BASE, p);
+        focus_outline(ui, response.rect, foundations::RADIUS_BASE, p.focus);
     }
 }
 
-/// Draw Armature's focus ring outside `rect`, whose corners have `radius`.
-/// As a browser's outline, the ring rounds only round corners.
-pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, p: Palette) {
+/// Draw Armature's focus ring in `colour` outside `rect`, whose corners have
+/// `radius`. As a browser's outline, the ring rounds only round corners.
+pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, colour: egui::Color32) {
     let ring = if radius > 0.0 {
         radius + foundations::FOCUS_OFFSET
     } else {
@@ -1278,7 +1294,7 @@ pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, p: Palette) {
     ui.painter().rect_stroke(
         rect.expand(foundations::FOCUS_OFFSET),
         ring,
-        Stroke::new(foundations::FOCUS_WIDTH, p.focus),
+        Stroke::new(foundations::FOCUS_WIDTH, colour),
         egui::StrokeKind::Outside,
     );
 }
