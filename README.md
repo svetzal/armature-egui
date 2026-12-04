@@ -79,6 +79,7 @@ egui counterpart.
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
 | Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
+| Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `status` | `atoms::badge` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
@@ -86,7 +87,10 @@ egui counterpart.
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
+| Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
+| Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
+| Organisms | `panel` | `organisms::panel` | A paper region named by its level 2 heading, with actions. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
 | Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
@@ -298,7 +302,7 @@ same colour as a translucent `Color32`.
 | --- | --- | --- |
 | `--armature-space-1`, `-2`, `-3`, `-4`, `-6` | `SPACE_1`, `SPACE_2`, `SPACE_3`, `SPACE_4`, `SPACE_6` | 4, 8, 12, 16, 24 |
 | `--armature-space-half`, `-control`, `-input`, `-detail` | `SPACE_HALF`, `SPACE_CONTROL`, `SPACE_INPUT`, `SPACE_DETAIL` | 2, 6, 7, 10 |
-| `--armature-space-notice`, `-text`, `-panel` | `SPACE_NOTICE`, `SPACE_TEXT`, `SPACE_PANEL` | 11, 14, 20 |
+| `--armature-space-notice`, `-text`, `-panel`, `-panel-content` | `SPACE_NOTICE`, `SPACE_TEXT`, `SPACE_PANEL`, `SPACE_PANEL_CONTENT` | 11, 14, 20, 22 |
 | `--armature-radius-small`, `-base`, `-panel`, `-pill` | `RADIUS_SMALL`, `RADIUS_BASE`, `RADIUS_PANEL`, `RADIUS_PILL` | 4, 5, 6, 999 |
 | `--armature-border-width`, `-cue-width` | `BORDER_WIDTH`, `CUE_WIDTH` | 1, 3 |
 | `--armature-focus-width`, `-focus-offset` | `FOCUS_WIDTH`, `FOCUS_OFFSET` | 3, 3 |
@@ -421,6 +425,9 @@ contract:
   figures, so digits keep their proportional widths.
 - Table toolbar actions: Armature's `table_inspector` has an `actions` slot
   in its toolbar. `TableInspector` has none yet.
+- Record header inset: Armature's `record_header` has a 20px inline inset
+  outside an inspector. `record_header` never has one, so it lines up with
+  the panel or inspector content that holds it.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 

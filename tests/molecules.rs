@@ -4,8 +4,8 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Tone, badge};
 use armature_egui::molecules::{
-    Field, ListRow, PageHeading, Pagination, PaginationIntent, ThemeSwitchLabels, empty_state,
-    notice, page_heading, pagination, theme_switch,
+    Field, ListRow, PageHeading, Pagination, PaginationIntent, RecordHeader, ThemeSwitchLabels,
+    empty_state, facts, notice, page_heading, pagination, record_header, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
@@ -779,4 +779,81 @@ fn badge_is_eleven_point_text_inside_armature_insets() {
         // 11pt at line height 1.5, 2pt above and below, and a 1pt border.
         assert!((node.rect().height() - 22.5).abs() < 0.01, "height {}", node.rect().height());
     }
+}
+
+#[test]
+fn link_is_a_named_tab_stop_that_enter_activates_and_space_does_not() {
+    let mut harness = harness().build_ui_state(
+        |ui, followed: &mut i32| {
+            between(ui, |ui| {
+                if atoms::link(ui, "Billing history").clicked() {
+                    *followed += 1;
+                }
+            });
+        },
+        0,
+    );
+    let link = harness.get_by_role_and_label(Role::Link, "Billing history");
+    assert!(link.rect().height() >= 24.0 && link.rect().width() >= 24.0);
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Billing history").is_focused());
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(*harness.state(), 0, "Space does not follow a link");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(*harness.state(), 1, "Enter follows a link");
+    harness.get_by_label("Billing history").click();
+    harness.run();
+    assert_eq!(*harness.state(), 2, "a click follows a link");
+}
+
+#[test]
+fn facts_are_a_description_list_of_terms_and_definitions() {
+    let harness = harness().build_ui(|ui| {
+        facts(ui, |list| {
+            list.text("Group", "Evergreen");
+            list.fact("State", |ui| badge(ui, "Available", Tone::Success));
+        });
+    });
+    let list = harness.get_by_role(Role::DescriptionList);
+    let terms: Vec<_> = list.query_all_by_role(Role::Term).collect();
+    assert_eq!(terms.len(), 2);
+    terms[0].get_by_label("Group");
+    terms[1].get_by_label("State");
+    let definitions: Vec<_> = list.query_all_by_role(Role::Definition).collect();
+    assert_eq!(definitions.len(), 2);
+    definitions[0].get_by_label("Evergreen");
+    definitions[1].get_by_label("Available");
+    let label = harness.get_by_label("Group").rect();
+    let value = harness.get_by_label("Evergreen").rect();
+    assert!(value.top() >= label.bottom(), "the value sits beneath its label");
+    let next = harness.get_by_label("State").rect();
+    assert!((next.top() - value.bottom() - 10.0).abs() < 0.5, "facts are 10 points apart");
+}
+
+#[test]
+fn record_header_shows_a_level_two_title_context_status_and_actions() {
+    let mut harness = harness().build_ui_state(
+        |ui, reviewed: &mut bool| {
+            let header = RecordHeader::new("Cedar").context("T-003").status("Available");
+            *reviewed |= record_header(ui, &header, |ui| {
+                atoms::button(ui, "Review", ButtonVariant::Secondary).clicked()
+            });
+        },
+        false,
+    );
+    let title = harness.get_by_role_and_label(Role::Heading, "Cedar");
+    assert_eq!(title.accesskit_node().level(), Some(2));
+    let context = harness.get_by_label("T-003").rect();
+    let status = harness.get_by_role_and_label(Role::Label, "Available").rect();
+    assert!(context.top() >= title.rect().bottom() && status.top() >= context.bottom());
+    let action = harness.get_by_role_and_label(Role::Button, "Review").rect();
+    assert!(action.left() > title.rect().right(), "actions sit at the trailing edge");
+    harness.get_by_label("Review").click();
+    harness.run();
+    assert!(*harness.state());
 }

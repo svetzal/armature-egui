@@ -1,7 +1,7 @@
 //! Single controls and text treatments that compose nothing else.
 
 use crate::foundations::{self, Palette};
-use egui::{Response, RichText, Stroke, Ui};
+use egui::{Key, Response, RichText, Stroke, Ui};
 
 /// The emphasis of a [`button`], as Armature's `button` atom `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -132,6 +132,38 @@ fn badge_colours(tone: Tone, p: Palette) -> (egui::Color32, egui::Color32) {
 
 /// The dash and gap length of a dashed boundary.
 const DASH: f32 = 3.0;
+
+/// A named way to somewhere else: accent words, underlined.
+///
+/// The words are its accessible name; say where it goes, not "click here".
+/// It is a Tab stop at least one target size tall and wide, and draws
+/// Armature's focus ring. Enter activates it, as a web link; Space does not.
+/// Check [`Response::clicked`] and navigate, or open a URL with
+/// [`egui::Context::open_url`].
+pub fn link(ui: &mut Ui, label: &str) -> Response {
+    let p = foundations::palette(ui);
+    let format = egui::TextFormat {
+        font_id: egui::FontId::proportional(foundations::TEXT_BASE),
+        color: p.accent,
+        underline: Stroke::new(foundations::BORDER_WIDTH, p.accent),
+        ..Default::default()
+    };
+    let job = egui::text::LayoutJob::single_section(label.to_owned(), format);
+    let galley = ui.painter().layout_job(job);
+    let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
+    let size = egui::vec2(galley.size().x, line).max(egui::Vec2::splat(foundations::TARGET_SIZE));
+    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, ui.is_enabled(), label));
+    if response.has_focus() && ui.input(|i| i.key_pressed(Key::Space) && !i.key_pressed(Key::Enter))
+    {
+        response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+    }
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let at = egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, p.accent);
+    focus_ring(ui, &response, p);
+    response
+}
 
 /// A contextual label above a heading: small, spaced, upper-case muted text.
 ///
