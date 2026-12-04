@@ -90,7 +90,7 @@ registry lists it.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `checkbox` | | Missing | Also a `field` type. Contract: "Checkbox field". |
-| `toast` | | Missing | Contract section not written yet. |
+| `toast_group` | | Missing | Contract: "Toast". Its Phoenix flash rules become an application-owned message list. |
 | `dialog` | | Missing | Contract section not written yet. |
 | `sheet` | | Missing | Contract section not written yet. |
 | `tabs` | | Missing | Contract section not written yet. |
