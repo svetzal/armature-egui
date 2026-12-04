@@ -98,6 +98,42 @@ words. Behaviour not listed here follows the APG pattern.
   The hint and errors sit below the row, as in every field.
 - **Words:** none by default. The label is required.
 
+### Toast
+
+- **Pattern:** none in the APG. These rules stand in for one.
+- **Keys:**
+  - **Tab:** each toast's dismiss button is a Tab stop, at the place in the
+    page where the application puts the stack. The toast itself is not.
+  - **Enter, Space:** on the dismiss button, dismiss the toast.
+- **Behaviour:**
+  - A toast never takes focus, when it appears or at any other time.
+  - Each toast has a dismiss button. When a person dismisses a toast while
+    its button has focus, focus returns to the element that had it before
+    focus entered the stack.
+  - An error toast stays until a person dismisses it (WCAG 2.2.1). Any other
+    toast dismisses itself after 8 seconds. Its timer pauses while the
+    pointer is over it or focus is in it, and resumes with the time left.
+  - The stack sits at the top inline-end corner of the viewport, over the
+    page, and shows at most one toast of each kind: connection, error,
+    warning, success and info, in that order from the top. A new message of
+    a kind replaces the one showing and restarts its timer. At a narrow
+    viewport the stack spans the width, inside the page gutter.
+  - A connection toast shows while the application is disconnected from its
+    server and leaves by itself on reconnection. It has no dismiss button.
+- **Phoenix flash:** the `info`, `success`, `warning` and `error` keys of
+  the flash become toasts of the same kind and tone; info uses the neutral
+  tone. Other keys are not shown. Dismissing a toast, or its timer running
+  out, clears its key from the flash.
+- **Semantics:** error and connection toasts are in an assertive alert
+  region; the others are in a polite status region. Both regions exist
+  before any toast arrives, so a new toast is announced. The dismiss button
+  is named "Dismiss".
+- **Appearance:** a paper surface with a line border and a shadow, the
+  notice's tone bar at its inline start, and the dismiss button as an icon
+  button at its inline end. No entry or exit motion.
+- **Words:** "Dismiss"; "Connection lost" and "Reconnecting…" for the
+  connection toast.
+
 ### empty_state
 
 - **Pattern:** none. It is not interactive. Its actions are buttons.
