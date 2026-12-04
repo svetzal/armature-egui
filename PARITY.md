@@ -30,6 +30,7 @@ They set the build order of the missing components.
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | `atoms::MenuItem` | Built | |
+| `tab` | `atoms::Tab` | Built | |
 | `label` | `atoms::label` | Built | `visually_hidden` is `accessible_name` on the control. |
 | `status` | `atoms::status` | Built | |
 
@@ -93,13 +94,13 @@ registry lists it.
 | `toast_group` | `organisms::ToastGroup` | Built | The Phoenix flash becomes one application-owned message per kind; `show` returns the kind to clear. Its 8 seconds count egui's input time. |
 | `dialog` | `organisms::Dialog` | Built | The actions slot is `show_with_actions`. |
 | `sheet` | `organisms::Sheet` | Built | `.modal(false)` for the non-modal sheet. |
-| `tabs` | | Missing | Contract: "Tabs". |
+| `tabs` | `organisms::Tabs` | Built | The panel takes the selected index; the caller selects on `chosen`. |
 
 ## Counts
 
 | State | Count |
 | --- | --- |
-| Built | 17 |
+| Built | 19 |
 | Built, gaps | 15 |
-| Missing | 10 |
+| Missing | 9 |
 | Web only | 0 |
