@@ -994,7 +994,7 @@ fn page_controls(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Option
     ];
     for (enabled, label, page) in pages {
         item(ui, &mut |ui| {
-            let clicked = ui.push_id(label, |ui| page_button(ui, label, enabled, p)).inner;
+            let clicked = ui.push_id(label, |ui| page_button(ui, label, enabled)).inner;
             if clicked {
                 intent = Some(PaginationIntent::Page(page));
             }
@@ -1013,14 +1013,17 @@ fn page_controls(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Option
 /// pressing Next onto the last page leaves the focus where it was: it is
 /// drawn and reported as disabled, and pressing it does nothing. Returns
 /// whether an enabled button was pressed.
-fn page_button(ui: &mut Ui, label: &str, enabled: bool, p: Palette) -> bool {
+fn page_button(ui: &mut Ui, label: &str, enabled: bool) -> bool {
     let id = ui.next_auto_id();
     if enabled {
         return atoms::button(ui, label, atoms::ButtonVariant::Secondary).clicked();
     }
     if ui.memory(|memory| memory.has_focus(id)) {
-        let held = atoms::disabled_button(ui, label, p);
-        atoms::focus_ring(ui, &held, p);
+        ui.add(
+            atoms::Button::new(label)
+                .variant(atoms::ButtonVariant::Secondary)
+                .held_disabled(),
+        );
     } else {
         ui.add_enabled_ui(false, |ui| atoms::button(ui, label, atoms::ButtonVariant::Secondary));
     }

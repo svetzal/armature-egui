@@ -18,54 +18,189 @@ pub enum ButtonVariant {
     Secondary,
 }
 
-/// A named action. Its visible words are its accessible name.
+/// A named action: Armature's `button` atom. Its visible words are its
+/// accessible name.
 ///
+/// Add it with [`Ui::add`], or use [`button`] for words and a variant alone.
 /// The button is at least one compact control tall and draws Armature's
 /// focus ring while it has keyboard focus. Enter and Space activate it, as
 /// the WAI-ARIA button pattern defines. Check [`Response::clicked`].
 ///
 /// In a disabled [`Ui`] (see [`Ui::add_enabled_ui`]) it takes Armature's
-/// disabled treatment for every variant: the canvas surface, muted words and
-/// a dashed boundary. It cannot be focused or clicked.
-pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
-    let p = foundations::palette(ui);
-    if !ui.is_enabled() {
-        return disabled_button(ui, label, p);
-    }
-    let (fill, ink, border) = match variant {
-        ButtonVariant::Primary => (p.accent, p.on_accent, p.accent),
-        ButtonVariant::Secondary => (p.paper, p.ink, p.control_border),
-    };
-    let response = ui.add(
-        egui::Button::new(
-            RichText::new(label)
-                .font(foundations::emphasis(ui, foundations::TEXT_CONTROL))
-                .color(ink),
-        )
-        .fill(fill)
-        .stroke(Stroke::new(foundations::BORDER_WIDTH, border))
-        .min_size(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT)),
-    );
-    focus_ring(ui, &response, p);
-    response
+/// disabled treatment for every variant and tone: the canvas surface, muted
+/// words and a dashed boundary. It cannot be focused or clicked.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::{Button, Tone};
+/// use armature_egui::icons::Icon;
+///
+/// let add = ui.add(Button::new("Add example").icon(Icon::Plus));
+/// let remove = ui.add(Button::new("Remove").tone(Tone::Error));
+/// # });
+/// ```
+#[derive(Clone, Copy, Debug)]
+#[must_use = "add the button with `ui.add(button)`"]
+pub struct Button<'a> {
+    label: &'a str,
+    variant: ButtonVariant,
+    tone: Tone,
+    icon: Option<Icon>,
+    trailing_icon: Option<Icon>,
+    held: bool,
 }
 
-/// Armature's disabled button, drawn at full opacity: egui fades a disabled
-/// `Ui`, and the treatment is already muted. It is reported as disabled; in
-/// an enabled `Ui` it can still hold the focus.
-pub(crate) fn disabled_button(ui: &mut Ui, label: &str, p: Palette) -> Response {
-    let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, p.muted);
-    let size = (galley.size() + ui.spacing().button_padding * 2.0)
-        .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT));
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, false, label));
-    let mut painter = ui.painter().clone();
-    painter.set_opacity(1.0);
-    painter.rect_filled(rect, foundations::RADIUS_BASE, p.canvas);
-    dashed_outline(&painter, rect, p.control_border);
-    painter.galley(rect.center() - galley.size() / 2.0, galley, p.muted);
-    response
+impl<'a> Button<'a> {
+    /// A primary button named `label`.
+    pub fn new(label: &'a str) -> Self {
+        Self {
+            label,
+            variant: ButtonVariant::Primary,
+            tone: Tone::Neutral,
+            icon: None,
+            trailing_icon: None,
+            held: false,
+        }
+    }
+
+    /// The button's emphasis. Default [`ButtonVariant::Primary`].
+    pub fn variant(mut self, variant: ButtonVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    /// [`Tone::Error`] marks a destructive action: a primary button takes the
+    /// error fill and a secondary one the error words. Its words still say
+    /// what it does. Other tones look neutral.
+    pub fn tone(mut self, tone: Tone) -> Self {
+        self.tone = tone;
+        self
+    }
+
+    /// A decorative glyph before the words.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// A decorative glyph after the words, such as a menu trigger's chevron.
+    pub fn trailing_icon(mut self, icon: Icon) -> Self {
+        self.trailing_icon = Some(icon);
+        self
+    }
+
+    /// Draw the disabled treatment, report the button disabled and never
+    /// report a click, while it can still hold the focus: for a control the
+    /// contract keeps focusable when it is disabled.
+    pub(crate) fn held_disabled(mut self) -> Self {
+        self.held = true;
+        self
+    }
+
+    /// The fill, words colour and boundary of an enabled button.
+    fn colours(&self, p: Palette) -> (egui::Color32, egui::Color32, egui::Color32) {
+        let error = self.tone == Tone::Error;
+        match (self.variant, error) {
+            (ButtonVariant::Primary, false) => (p.accent, p.on_accent, p.accent),
+            (ButtonVariant::Primary, true) => (p.error_emphasis, p.on_accent, p.error_emphasis),
+            (ButtonVariant::Secondary, false) => (p.paper, p.ink, p.control_border),
+            (ButtonVariant::Secondary, true) => (p.paper, p.error_emphasis, p.control_border),
+        }
+    }
+}
+
+impl egui::Widget for Button<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        let enabled = ui.is_enabled() && !self.held;
+        let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+        let galley =
+            ui.painter()
+                .layout_no_wrap(self.label.to_owned(), font, egui::Color32::PLACEHOLDER);
+        let glyph = foundations::TEXT_LARGE;
+        let glyphs = [self.icon, self.trailing_icon].iter().flatten().count();
+        #[allow(clippy::cast_precision_loss)]
+        let glyph_room = glyphs as f32 * (glyph + foundations::SPACE_CONTROL);
+        let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+        let inset = egui::vec2(
+            foundations::SPACE_3 + foundations::BORDER_WIDTH,
+            foundations::SPACE_CONTROL + foundations::BORDER_WIDTH,
+        );
+        let size = (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
+            .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT));
+        let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, self.label));
+        if !enabled {
+            response.flags.remove(egui::response::Flags::CLICKED);
+            response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+        }
+        let mut painter = ui.painter().clone();
+        // egui fades a disabled `Ui`; Armature's disabled treatment is
+        // already muted, so it is drawn at full opacity.
+        painter.set_opacity(1.0);
+        let pressed = enabled && response.is_pointer_button_down_on();
+        let rect = rect.translate(egui::vec2(0.0, if pressed { PRESS_OFFSET } else { 0.0 }));
+        let ink = if enabled {
+            let (fill, ink, border) = self.colours(p);
+            let hovered = response.hovered();
+            let fill = if hovered {
+                foundations::mix(fill, p.ink, HOVER_MIX)
+            } else {
+                fill
+            };
+            painter.rect(
+                rect,
+                foundations::RADIUS_BASE,
+                fill,
+                Stroke::new(foundations::BORDER_WIDTH, border),
+                egui::StrokeKind::Inside,
+            );
+            if hovered && self.variant == ButtonVariant::Secondary {
+                painter.rect_stroke(
+                    rect.shrink(foundations::BORDER_WIDTH),
+                    foundations::RADIUS_BASE - foundations::BORDER_WIDTH,
+                    Stroke::new(foundations::BORDER_WIDTH, border),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            ink
+        } else {
+            painter.rect_filled(rect, foundations::RADIUS_BASE, p.canvas);
+            dashed_outline(&painter, rect, p.control_border);
+            p.muted
+        };
+        let content = galley.size().x + glyph_room;
+        let mut x = rect.center().x - content / 2.0;
+        let glyph_at = |painter: &egui::Painter, icon: Icon, x: &mut f32| {
+            let square = Rect::from_min_size(
+                egui::pos2(*x, rect.center().y - glyph / 2.0),
+                egui::Vec2::splat(glyph),
+            );
+            icons::paint(painter, square, icon, ink);
+            *x += glyph + foundations::SPACE_CONTROL;
+        };
+        if let Some(icon) = self.icon {
+            glyph_at(&painter, icon, &mut x);
+        }
+        painter.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley.clone(), ink);
+        x += galley.size().x + foundations::SPACE_CONTROL;
+        if let Some(icon) = self.trailing_icon {
+            glyph_at(&painter, icon, &mut x);
+        }
+        focus_ring(ui, &response, p);
+        response
+    }
+}
+
+/// `--armature-hover-mix`: how much ink a hovered button's fill takes.
+const HOVER_MIX: f32 = 0.05;
+/// `--armature-press-offset`: how far a pressed button moves down.
+const PRESS_OFFSET: f32 = 1.0;
+
+/// A button named `label` with the emphasis `variant`. See [`Button`] for a
+/// tone or icons.
+pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
+    ui.add(Button::new(label).variant(variant))
 }
 
 /// The tone of feedback in a [`status`] or a [`crate::molecules::notice`]. Tone supports words; it never carries meaning alone.
@@ -760,6 +895,17 @@ pub(crate) fn focus_ring(ui: &Ui, response: &Response, p: Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn error_tone_fills_a_primary_button_and_colours_a_secondary_one() {
+        let p = Palette::LIGHT;
+        let error = Button::new("Remove").tone(Tone::Error);
+        assert_eq!(error.colours(p), (p.error_emphasis, p.on_accent, p.error_emphasis));
+        let secondary = error.variant(ButtonVariant::Secondary);
+        assert_eq!(secondary.colours(p), (p.paper, p.error_emphasis, p.control_border));
+        let plain = Button::new("Save").tone(Tone::Warning);
+        assert_eq!(plain.colours(p), (p.accent, p.on_accent, p.accent), "other tones look neutral");
+    }
 
     #[test]
     fn status_tones_pair_armature_text_and_surface_colours() {

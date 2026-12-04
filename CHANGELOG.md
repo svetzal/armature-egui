@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Button` widget behind `atoms::button`: `Button::new(label)` with
+  `.variant`, `.tone(Tone::Error)` for a destructive action, and `.icon` and
+  `.trailing_icon` for a glyph before or after the words. A button is 33.5
+  points tall, as in Armature, and its hover mixes 5% ink into its fill.
+
 - `UX-CONTRACT.md` and the shared block in `AGENTS.md`, replicated byte for
   byte from Armature, and the `ux-contract` gate (`scripts/check-ux-contract`)
   that fails when they drift from Armature's `main`.

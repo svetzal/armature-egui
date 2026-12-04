@@ -79,7 +79,7 @@ egui counterpart.
 | Armature level | Armature name | armature-egui | Notes |
 | --- | --- | --- | --- |
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
-| Atoms | `button` | `atoms::button` | `ButtonVariant::{Primary, Secondary}`. |
+| Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone and leading or trailing icons. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
@@ -443,7 +443,7 @@ contract:
   native multiple select (a list box); there is no egui counterpart yet.
 - Icons: Armature's `icon` also takes the consumer's own inline SVG. Here
   `atoms::icon` takes an `Icon` from the base set only; draw any other glyph
-  with egui's painter or an `egui::Image`. A button cannot hold an icon yet.
+  with egui's painter or an `egui::Image`.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 
