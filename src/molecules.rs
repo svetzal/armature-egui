@@ -818,52 +818,108 @@ pub fn pagination(ui: &mut Ui, pagination: &Pagination<'_>) -> Option<Pagination
         .accessibility_role(Role::Navigation)
         .accessibility_label(pagination.label);
     ui.scope_builder(group, |ui| {
-        ui.style_mut().override_font_id = Some(FontId::proportional(foundations::TEXT_SMALL));
-        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
-        let range = (pagination.range_label)(pagination.first, pagination.last, pagination.total);
-        let mut intent = None;
-        ui.horizontal(|ui| {
-            let shown = ui.label(RichText::new(&range).color(p.muted));
-            ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &range));
-            // The controls sit at the trailing edge but are drawn in reading
-            // order, so Tab meets them in the order they are read. Their width
-            // comes from the previous frame.
-            let width_id = ui.make_persistent_id("pagination-controls-width");
-            let width = ui.data(|data| data.get_temp::<f32>(width_id)).unwrap_or(0.0);
-            ui.add_space((ui.available_width() - width).max(0.0));
-            let start = ui.cursor().left();
-            if !pagination.page_sizes.is_empty()
-                && let Some(size) = page_size_select(ui, pagination, p)
-            {
-                intent = Some(PaginationIntent::PageSize(size));
-            }
-            ui.spacing_mut().button_padding.x = foundations::SPACE_DETAIL;
-            let previous = ui.add_enabled_ui(pagination.page > 1, |ui| {
-                atoms::button(ui, pagination.previous_label, atoms::ButtonVariant::Secondary)
-            });
-            if previous.inner.clicked() {
-                intent = Some(PaginationIntent::Page(pagination.page - 1));
-            }
-            let next = ui.add_enabled_ui(pagination.page < pagination.pages, |ui| {
-                atoms::button(ui, pagination.next_label, atoms::ButtonVariant::Secondary)
-            });
-            if next.inner.clicked() {
-                intent = Some(PaginationIntent::Page(pagination.page + 1));
-            }
-            let drawn = ui.min_rect().right() - start;
-            if (drawn - width).abs() > 0.5 {
-                ui.data_mut(|data| data.insert_temp(width_id, drawn));
-                ui.ctx().request_discard("pagination controls measured");
-            }
+        let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(
+            foundations::margin(foundations::SPACE_4),
+            foundations::margin(foundations::SPACE_DETAIL),
+        ));
+        let drawn = frame.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.style_mut().override_font_id = Some(FontId::proportional(foundations::TEXT_SMALL));
+            ui.horizontal(|ui| page_controls(ui, pagination, p)).inner
         });
-        intent
+        let edge = drawn.response.rect;
+        ui.painter().line_segment(
+            [edge.left_top(), edge.right_top()],
+            Stroke::new(foundations::BORDER_WIDTH, p.line),
+        );
+        drawn.inner
     })
     .inner
+}
+
+/// The range, the page-size select, Previous and Next, spread across the
+/// row with equal space between them, as Armature's `space-between` does.
+/// They are drawn in reading order, so Tab meets them in the order they are
+/// read; their widths come from the previous frame.
+fn page_controls(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Option<PaginationIntent> {
+    let widths_id = ui.make_persistent_id("pagination-widths");
+    let widths: Vec<f32> = ui.data(|data| data.get_temp(widths_id)).unwrap_or_default();
+    let gaps = widths.len().saturating_sub(1).max(1);
+    // At most four controls: the count is exact as a float.
+    #[allow(clippy::cast_precision_loss)]
+    let gap = ((ui.available_width() - widths.iter().sum::<f32>()) / gaps as f32)
+        .max(foundations::SPACE_3);
+    ui.spacing_mut().item_spacing.x = 0.0;
+    let mut drawn = Vec::with_capacity(4);
+    let mut intent = None;
+    let mut item = |ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)| {
+        if !drawn.is_empty() {
+            ui.add_space(gap);
+        }
+        let start = ui.cursor().left();
+        draw(ui);
+        drawn.push(ui.min_rect().right() - start);
+    };
+    let range = (pagination.range_label)(pagination.first, pagination.last, pagination.total);
+    item(ui, &mut |ui| {
+        let shown = ui.label(RichText::new(&range).color(p.muted));
+        ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &range));
+    });
+    if !pagination.page_sizes.is_empty() {
+        item(ui, &mut |ui| {
+            if let Some(size) = page_size_select(ui, pagination, p) {
+                intent = Some(PaginationIntent::PageSize(size));
+            }
+        });
+    }
+    ui.spacing_mut().button_padding.x = foundations::SPACE_DETAIL;
+    let pages = [
+        (
+            pagination.page > 1,
+            pagination.previous_label,
+            pagination.page.saturating_sub(1),
+        ),
+        (pagination.page < pagination.pages, pagination.next_label, pagination.page + 1),
+    ];
+    for (enabled, label, page) in pages {
+        item(ui, &mut |ui| {
+            let clicked = ui.push_id(label, |ui| page_button(ui, label, enabled, p)).inner;
+            if clicked {
+                intent = Some(PaginationIntent::Page(page));
+            }
+        });
+    }
+    let changed = drawn.len() != widths.len()
+        || drawn.iter().zip(&widths).any(|(now, before)| (now - before).abs() > 0.5);
+    if changed {
+        ui.data_mut(|data| data.insert_temp(widths_id, drawn));
+        ui.ctx().request_discard("pagination controls measured");
+    }
+    intent
+}
+
+/// Previous or Next. A disabled button that has the focus keeps it, so
+/// pressing Next onto the last page leaves the focus where it was: it is
+/// drawn and reported as disabled, and pressing it does nothing. Returns
+/// whether an enabled button was pressed.
+fn page_button(ui: &mut Ui, label: &str, enabled: bool, p: Palette) -> bool {
+    let id = ui.next_auto_id();
+    if enabled {
+        return atoms::button(ui, label, atoms::ButtonVariant::Secondary).clicked();
+    }
+    if ui.memory(|memory| memory.has_focus(id)) {
+        let held = atoms::disabled_button(ui, label, p);
+        atoms::focus_ring(ui, &held, p);
+    } else {
+        ui.add_enabled_ui(false, |ui| atoms::button(ui, label, atoms::ButtonVariant::Secondary));
+    }
+    false
 }
 
 /// The labelled page-size select.
 fn page_size_select(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Option<usize> {
     let label = ui.label(RichText::new(pagination.page_size_label).color(p.muted));
+    ui.add_space(foundations::SPACE_2);
     let choice = pagination.page_sizes.iter().position(|size| *size == pagination.page_size);
     let words: Vec<String> = pagination.page_sizes.iter().map(ToString::to_string).collect();
     select(ui, "page-size", label.id, &words, choice.unwrap_or(0), p)

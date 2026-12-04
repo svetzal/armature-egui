@@ -46,8 +46,9 @@ pub fn button(ui: &mut Ui, label: &str, variant: ButtonVariant) -> Response {
 }
 
 /// Armature's disabled button, drawn at full opacity: egui fades a disabled
-/// `Ui`, and the treatment is already muted.
-fn disabled_button(ui: &mut Ui, label: &str, p: Palette) -> Response {
+/// `Ui`, and the treatment is already muted. It is reported as disabled; in
+/// an enabled `Ui` it can still hold the focus.
+pub(crate) fn disabled_button(ui: &mut Ui, label: &str, p: Palette) -> Response {
     let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, p.muted);
     let size = (galley.size() + ui.spacing().button_padding * 2.0)
