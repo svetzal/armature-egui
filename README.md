@@ -87,7 +87,7 @@ egui counterpart.
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. |
 | Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
-| Atoms | `status` | `atoms::badge` | Short status words in a chip tinted by `Tone`; not interactive. |
+| Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
 | Molecules | `notice` | `molecules::notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. |

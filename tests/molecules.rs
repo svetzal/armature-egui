@@ -2,7 +2,7 @@
 
 mod support;
 
-use armature_egui::atoms::{self, ButtonVariant, Tone, badge};
+use armature_egui::atoms::{self, ButtonVariant, Tone, status};
 use armature_egui::molecules::{
     Field, ListRow, PageHeading, Pagination, PaginationIntent, RecordHeader, ThemeSwitchLabels,
     empty_state, facts, notice, page_heading, pagination, record_header, theme_switch,
@@ -753,10 +753,10 @@ fn pagination_page_size_home_and_end_open_the_options_at_the_ends() {
 }
 
 #[test]
-fn badge_shows_its_words_as_a_label_that_is_not_a_tab_stop() {
+fn status_shows_its_words_as_a_label_that_is_not_a_tab_stop() {
     let mut harness = harness().build_ui(|ui| {
         atoms::button(ui, "Before", ButtonVariant::Secondary);
-        badge(ui, "Available", Tone::Success);
+        status(ui, "Available", Tone::Success);
         atoms::button(ui, "After", ButtonVariant::Secondary);
     });
     let label = harness.get_by_role_and_label(Role::Label, "Available");
@@ -765,14 +765,14 @@ fn badge_shows_its_words_as_a_label_that_is_not_a_tab_stop() {
     harness.run();
     harness.key_press(Key::Tab);
     harness.run();
-    assert!(harness.get_by_label("After").is_focused(), "Tab passes over the badge");
+    assert!(harness.get_by_label("After").is_focused(), "Tab passes over the status");
 }
 
 #[test]
-fn badge_is_eleven_point_text_inside_armature_insets() {
+fn status_is_eleven_point_text_inside_armature_insets() {
     let harness = harness().build_ui(|ui| {
         for tone in [Tone::Neutral, Tone::Success, Tone::Warning, Tone::Error] {
-            badge(ui, "Ready", tone);
+            status(ui, "Ready", tone);
         }
     });
     let badges = harness.query_all_by_label("Ready").collect::<Vec<_>>();
@@ -818,7 +818,7 @@ fn facts_are_a_description_list_of_terms_and_definitions() {
     let harness = harness().build_ui(|ui| {
         facts(ui, |list| {
             list.text("Group", "Evergreen");
-            list.fact("State", |ui| badge(ui, "Available", Tone::Success));
+            list.fact("State", |ui| status(ui, "Available", Tone::Success));
         });
     });
     let list = harness.get_by_role(Role::DescriptionList);

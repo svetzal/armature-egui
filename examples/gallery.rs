@@ -3,7 +3,7 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{self, Input, Select, Tone, badge, label, link};
+use armature_egui::atoms::{self, Input, Select, Tone, label, link, status};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
@@ -117,7 +117,7 @@ fn details(ui: &mut egui::Ui, record: &Record) {
     facts(ui, |list| {
         list.text("Group", record.group);
         list.text("Height", &format!("{} m", record.height));
-        list.fact("Seed source", |ui| badge(ui, "Open", Tone::Success));
+        list.fact("Seed source", |ui| status(ui, "Open", Tone::Success));
     });
     ui.label(record.note);
 }

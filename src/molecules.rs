@@ -660,7 +660,7 @@ impl Facts<'_> {
         });
     }
 
-    /// A fact whose value `contents` draws, such as an [`atoms::badge`].
+    /// A fact whose value `contents` draws, such as an [`atoms::status`].
     /// Text in it is emphasised. Returns what `contents` returns.
     pub fn fact<R>(&mut self, label: &str, contents: impl FnOnce(&mut Ui) -> R) -> R {
         let p = foundations::palette(self.ui);
@@ -707,7 +707,7 @@ impl Facts<'_> {
 ///
 /// facts(ui, |list| {
 ///     list.text("Identifier", "R-001");
-///     list.fact("State", |ui| atoms::badge(ui, "Available", Tone::Success));
+///     list.fact("State", |ui| atoms::status(ui, "Available", Tone::Success));
 /// });
 /// # });
 /// ```
@@ -733,7 +733,7 @@ pub struct RecordHeader<'a> {
     pub title: &'a str,
     /// Small muted words beneath the title, such as an identifier.
     pub context: Option<&'a str>,
-    /// The record's state in words, drawn as a neutral [`atoms::badge`].
+    /// The record's state in words, drawn as a neutral [`atoms::status`].
     pub status: Option<&'a str>,
 }
 
@@ -807,7 +807,7 @@ pub fn record_header<R>(
                         ui.add_space(foundations::SPACE_1);
                     }
                     if let Some(status) = header.status {
-                        atoms::badge(ui, status, Tone::Neutral);
+                        atoms::status(ui, status, Tone::Neutral);
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner

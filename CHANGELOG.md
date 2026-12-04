@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `theme_switch` is a radio group named "Theme", and its choices are named
   "System", "Light" and "Dark", as the UX contract says. They were radio
   buttons named "Theme: System" and so on. Its glyphs come from the icon set.
-- `Tone` moved from `molecules` to `atoms`, beside `badge`, which uses it.
+- `Tone` moved from `molecules` to `atoms`, beside `status`, which uses it.
   `notice` takes the same `atoms::Tone`.
 
 ### Added
@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `panel` organism (a paper region named by its level 2 heading, with
   trailing actions). The gallery's details use the header and facts.
 
-- The `badge` atom, Armature's `status`: short words in an 11-point
+- The `status` atom, Armature's status badge: short words in an 11-point
   emphasised chip with a line border, tinted by tone (ink on canvas, or a
   tone's emphasis colour on its surface). It is a label, not a Tab stop. The
   `SPACE_HALF` and `RADIUS_SMALL` tokens give its insets and corners.

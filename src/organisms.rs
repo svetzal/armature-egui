@@ -14,7 +14,7 @@ use egui::{
 ///
 /// Assistive technology meets a region named by the heading. Put loading,
 /// empty, invalid and failed states in the contents as words, with a
-/// [`crate::molecules::notice`] or an [`atoms::badge`]. Returns what
+/// [`crate::molecules::notice`] or an [`atoms::status`]. Returns what
 /// `actions` and `contents` return.
 ///
 /// ```
