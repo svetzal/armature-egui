@@ -310,3 +310,14 @@ fn the_toolbar_clear_button_clears_the_search() {
     assert!(search(&harness).is_focused());
     assert_eq!(harness.state().intents, vec![TableInspectorIntent::ClearSearch]);
 }
+
+#[test]
+fn the_skip_link_comes_first_and_moves_the_focus_to_the_details_region() {
+    let mut harness = bench_harness(Bench::default());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::Link, "Skip to Record details").is_focused());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(harness.get_by_role(Role::Complementary).is_focused());
+}
