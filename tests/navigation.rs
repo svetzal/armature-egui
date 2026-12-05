@@ -551,3 +551,27 @@ fn a_nested_nav_layout_gives_back_the_outer_width() {
     harness.get_by_role_and_label(Role::Navigation, "Inside");
     harness.get_by_role_and_label(Role::Navigation, "Outside");
 }
+
+#[test]
+fn a_drawn_footnote_takes_the_footnotes_place_and_its_controls_work() {
+    let mut harness = harness().build_ui_state(
+        |ui, opened: &mut bool| {
+            let _ = SideNav::new("rail", &SECTIONS)
+                .footnote_ui(|ui| {
+                    ui.label("Synthetic content.");
+                    if atoms::link(ui, "About").clicked() {
+                        *opened = true;
+                    }
+                })
+                .show(ui);
+        },
+        false,
+    );
+    let last = harness.get_by_label("Guidance").rect();
+    let words = harness.get_by_label("Synthetic content.").rect();
+    assert!((words.top() - last.bottom() - (5.0 + 24.0)).abs() < 0.01, "where words go");
+    assert!((words.height() - 13.0).abs() < 1.0, "in the footnote's 11-point text");
+    harness.get_by_role_and_label(Role::Link, "About").click();
+    harness.run();
+    assert!(*harness.state());
+}

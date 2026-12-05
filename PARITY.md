@@ -65,7 +65,7 @@ They set the build order of the missing components.
 
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
-| `side_nav` | `organisms::SideNav` | Built, gaps | The footnote is text, where Armature's is a slot. The narrow rail and the row layout are drawn only inside `templates::AppShell`, which measures the shell as Armature's container query does. |
+| `side_nav` | `organisms::SideNav` | Built | `footnote` takes words and `footnote_ui` draws the footnote slot. The narrow rail and the row layout are drawn only inside `templates::AppShell`, which measures the shell as Armature's container query does. |
 | `top_bar` | `organisms::top_bar` | Built | |
 | `grouped_nav` | `organisms::GroupedNav` | Built | The picker shows inside a `layouts::nav_layout` narrower than 760 points, as inside Armature's `armature-nav-layout` container. |
 | `panel` | `organisms::panel` | Built | |
@@ -77,7 +77,7 @@ They set the build order of the missing components.
 
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
-| `app_shell` | `templates::AppShell` | Built, gaps | The footnote is text, as in `SideNav`. The top actions, heading actions and content are one closure told which `ShellPart` to draw, in place of three slots. `heading_rest`, which forwards LiveView focus commands to the heading after patch navigation, has no counterpart. |
+| `app_shell` | `templates::AppShell` | Built | The top actions, heading actions and content slots are one closure told which `ShellPart` to draw, an API shape the contract leaves to each side. The footnote slot is `SideNav::footnote_ui`. `focus_heading` is the counterpart of `heading_rest`: the application asks for it in the frame after the rail changes the page. |
 | `table_inspector` | `templates::TableInspector` | Built | The toolbar's `actions` slot is `actions`. The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
 | `list_inspector` | `templates::ListInspector` | Built | The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
 
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 31 |
-| Built, gaps | 12 |
+| Built | 33 |
+| Built, gaps | 10 |
 | Missing | 0 |
 | Web only | 0 |
