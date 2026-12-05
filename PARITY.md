@@ -70,7 +70,7 @@ They set the build order of the missing components.
 | `grouped_nav` | `organisms::GroupedNav` | Built | The picker shows inside a `layouts::nav_layout` narrower than 760 points, as inside Armature's `armature-nav-layout` container. |
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
-| `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view. |
+| `data_table` | `organisms::DataTable` | Built, gaps | Headings do not stay in view while the rows scroll. |
 | `inspector` | `organisms::Inspector` | Built | Link-to-its-id becomes `Inspector::focus`, which the templates' skip link uses. |
 
 ## Templates
