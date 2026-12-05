@@ -132,12 +132,12 @@ prototypes needed one.
 
 ### Empty state
 
-`empty_state` has a required title, an explanation and a closure for zero or
-more actions. The title is emphasised words, not a heading. Everything is
-centred and wraps, inside Armature's empty-state padding (24 vertical, 16
-horizontal) with 8 between parts. It has no surface or border of its own and
-never announces itself. Several actions stack vertically, centred, where
-Armature lays them in a wrapping row.
+`empty_state` has a required title, an explanation and a closure that adds
+zero or more actions through `EmptyStateActions::add`. The title is
+emphasised words, not a heading. Everything is centred and wraps, inside
+Armature's empty-state padding (24 vertical, 16 horizontal) with 8 between
+parts. The actions sit in a row that wraps, each line centred, 8 apart. It
+has no surface or border of its own and never announces itself.
 
 ### Field
 
@@ -467,8 +467,6 @@ contract:
   AccessKit platform adapter. That has not been verified with a screen reader.
   `notice` has no `result` option yet, and the empty state never announces
   itself, on either side.
-- Empty-state actions: several actions stack vertically, centred, where
-  Armature lays them in a wrapping row.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a
   browser follows the platform's scroll bar style.
 - Row-label control: Armature's selectable rows put the row label in a

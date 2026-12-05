@@ -52,7 +52,7 @@ They set the build order of the missing components.
 | `field` | `molecules::Field` | Built, gaps | Text input only; `CheckboxField` is the checkbox type. No select, textarea or other input types. |
 | `notice` | `molecules::notice` | Built, gaps | No `result` option. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
-| `empty_state` | `molecules::empty_state` | Built, gaps | Several actions stack vertically instead of a wrapping row. |
+| `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates, with no `actions` slot. |
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 26 |
-| Built, gaps | 17 |
+| Built | 27 |
+| Built, gaps | 16 |
 | Missing | 0 |
 | Web only | 0 |

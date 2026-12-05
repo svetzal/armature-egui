@@ -601,8 +601,10 @@ impl Workflow<'_> {
     /// pressed.
     fn no_results(&self, ui: &mut Ui, query: &str, search: egui::Id) -> bool {
         let explanation = (self.no_results_label)(query);
-        let cleared = empty_state(ui, self.no_results_title, &explanation, |ui| {
-            atoms::button(ui, self.clear_label, ButtonVariant::Secondary).clicked()
+        let cleared = empty_state(ui, self.no_results_title, &explanation, |actions| {
+            actions
+                .add(|ui| atoms::button(ui, self.clear_label, ButtonVariant::Secondary))
+                .clicked()
         });
         if cleared {
             ui.memory_mut(|memory| memory.request_focus(search));
