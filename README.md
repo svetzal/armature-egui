@@ -119,8 +119,8 @@ egui counterpart.
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
 | Templates | `app_shell` | `templates::AppShell` | The application frame: a skip link, the side navigation as a rail (narrower under 800 points, a row above the page under 520), the top bar, and the main region named by its page heading. The application draws the top bar's actions, the heading's actions and the content, which is a nav layout. Returns what the rail returns. |
-| Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details. |
-| Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details. |
+| Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details, with toolbar `actions`. |
+| Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details, with toolbar `actions`. |
 
 ### Page heading
 
@@ -474,8 +474,6 @@ contract:
 - Tabular figures: Armature's numeric cells, counts and ranges use
   `font-variant-numeric: tabular-nums`. egui cannot select Barlow's tabular
   figures, so digits keep their proportional widths.
-- Table toolbar actions: Armature's `table_inspector` has an `actions` slot
-  in its toolbar. `TableInspector` has none yet.
 - Record header inset: Armature's `record_header` has a 20px inline inset
   outside an inspector. `record_header` never has one, so it lines up with
   the panel or inspector content that holds it.

@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `actions` on `ListInspector` and `TableInspector`, Armature's toolbar
+  `actions` slot: controls at the toolbar's trailing end, after the search
+  and the count, that move to a line of their own when they do not fit.
 - `molecules::result_notice`, Armature's notice with `result` set: an atomic
   live region, a polite status for most tones and an alert for an error.
 - The inspector templates start with a skip link to the details region,
