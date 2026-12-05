@@ -222,8 +222,14 @@ fn a_sortable_selectable_table_is_a_named_grid_of_headers_rows_and_cells() {
         .collect();
     assert_eq!(selected, vec![Some(2)]);
     assert_eq!(harness.query_all_by_role(Role::GridCell).count(), 12);
-    let birch = harness.get_by_label("Birch").accesskit_node();
-    let cell = birch.parent().and_then(|content| content.parent()).expect("a cell");
+    let birch = harness.get_by_role_and_label(Role::Label, "Birch").accesskit_node();
+    let button = birch.parent().expect("the row button");
+    assert_eq!(button.role(), Role::Button);
+    assert!(
+        button.label().is_some_and(|name| name.starts_with("Birch")),
+        "named by its words"
+    );
+    let cell = button.parent().and_then(|content| content.parent()).expect("a cell");
     assert_eq!(cell.role(), Role::GridCell);
     assert_eq!(cell.data().row_index(), Some(2));
     assert_eq!(cell.data().column_index(), Some(1));
@@ -604,4 +610,59 @@ fn every_cell_and_heading_sits_inside_its_row_where_it_is_drawn() {
             assert!(around.y0 <= bounds.y0 && bounds.y1 <= around.y1, "{around:?}");
         }
     }
+}
+
+/// The role of the node that has the focus.
+fn focused_role(harness: &Harness<'_, Bench>) -> Option<Role> {
+    harness
+        .root()
+        .query_all(egui_kittest::kittest::By::new())
+        .find(egui_kittest::Node::is_focused)
+        .map(|node| node.accesskit_node().role())
+}
+
+#[test]
+fn the_grid_focuses_a_selectable_rows_label_button_and_enter_selects_the_row() {
+    let mut harness = bench_harness(Bench::grid());
+    tab_into_the_grid(&mut harness);
+    assert_eq!(focused_role(&harness), Some(Role::GridCell), "an ordinary cell");
+    press(&mut harness, Key::ArrowRight);
+    assert_eq!(focused_cell(&harness), Some((1, 1)));
+    assert_eq!(focused_role(&harness), Some(Role::Button), "the row-label cell's button");
+    assert_eq!(harness.state().selected, None);
+    press(&mut harness, Key::Enter);
+    let first = harness.state().trees[0].key;
+    assert_eq!(harness.state().selected, Some(first));
+    assert_eq!(focused_role(&harness), Some(Role::Button), "the focus stays on the button");
+}
+
+#[test]
+fn a_click_on_a_rows_label_button_selects_the_row_and_focuses_the_button() {
+    let mut harness = bench_harness(Bench::grid());
+    let birch = harness.get_by_role_and_label(Role::Label, "Birch").accesskit_node();
+    let button = birch.parent().expect("the row button").id();
+    harness
+        .root()
+        .query_all(egui_kittest::kittest::By::new())
+        .find(|node| node.accesskit_node().id() == button)
+        .expect("the button")
+        .click();
+    harness.run();
+    let birch_key = harness
+        .state()
+        .trees
+        .iter()
+        .find(|tree| tree.name == "Birch")
+        .map(|tree| tree.key);
+    assert_eq!(harness.state().selected, birch_key);
+    assert_eq!(focused_role(&harness), Some(Role::Button));
+}
+
+#[test]
+fn a_table_that_only_sorts_has_no_row_buttons() {
+    let mut bench = Bench::grid();
+    bench.selectable = false;
+    let harness = bench_harness(bench);
+    let birch = harness.get_by_role_and_label(Role::Label, "Birch").accesskit_node();
+    assert_ne!(birch.parent().map(|node| node.role()), Some(Role::Button));
 }

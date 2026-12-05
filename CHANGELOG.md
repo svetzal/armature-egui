@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- In a selectable `DataTable`, each row-label cell holds a button named by
+  its words, as Armature's does. The grid focuses the button in place of
+  the cell, and Enter, Space or a click on it selects the row. The cell
+  itself took the focus.
 - The spinner, the busy button's ring and the indeterminate progress bar ask
   egui for their next frame when they will have moved 2 points, between 10
   and 60 frames a second, and for none while out of sight. They asked for a

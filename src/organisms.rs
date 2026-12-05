@@ -1539,7 +1539,9 @@ impl<'a> Column<'a> {
     }
 
     /// Mark the column that names each row. In a selectable table its cells
-    /// are emphasised, and Tab lands on it in the selected row.
+    /// are emphasised, each holds a button named by its words, which the grid
+    /// focuses in place of the cell and which selects the row, and Tab lands
+    /// on it in the selected row.
     pub fn row_label(mut self) -> Self {
         self.row_label = true;
         self
@@ -1601,7 +1603,8 @@ type EmptyContent<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
 /// selectable table, moving to another body row with Up, Down, Ctrl+Home or
 /// Ctrl+End selects it; Left, Right, Home, End and the header row leave the
 /// selection alone, and Enter, Space or a click selects. A cell whose only
-/// content is one control takes the focus on the control itself. The focused
+/// content is one control takes the focus on the control itself, as the
+/// row-label cell's button does in a selectable table. The focused
 /// cell scrolls into view and keeps the focus across redraws.
 ///
 /// A table with neither is a plain table, with no keyboard behaviour of its
@@ -2227,7 +2230,16 @@ impl<'a> DataTable<'a> {
             font
         };
         content_ui.style_mut().override_font_id = Some(font);
-        let control = cell(&mut content_ui, row, pos.col);
+        // A selectable row's label is a button, as Armature's is: the grid
+        // focuses the button, which is named by the words inside it.
+        let row_button = self.selectable && column.row_label && focus.grid;
+        let control = if row_button {
+            Some(row_label_button(&mut content_ui, focus.sense(pos), |ui| {
+                cell(ui, row, pos.col);
+            }))
+        } else {
+            cell(&mut content_ui, row, pos.col)
+        };
         let mut size = content_ui.min_rect().size();
         if self.selectable && column.row_label {
             // The row label is the row's target, as Armature's row button is.
@@ -2238,6 +2250,10 @@ impl<'a> DataTable<'a> {
             focus.track(&control, pos);
             if focus.moved == Some(pos) {
                 control.scroll_to_me(None);
+            }
+            if row_button {
+                ring_inside(ui, &control, rect, p);
+                drawn.clicked = row_chosen(&control, pos, focus);
             }
             drawn.control = Some(control.id);
         }
@@ -2332,6 +2348,27 @@ fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
             egui::StrokeKind::Inside,
         );
     }
+}
+
+/// A selectable row's label: what `draw` draws, inside a button named by
+/// those words, which senses `sense`.
+fn row_label_button(ui: &mut Ui, sense: Sense, draw: impl FnOnce(&mut Ui)) -> Response {
+    let button = egui::UiBuilder::new()
+        .id_salt("row-button")
+        .accessibility_role(Role::Button)
+        .sense(sense);
+    ui.scope_with_bounds(button, draw).response
+}
+
+/// The row a click on the row-label `button` at `pos` selects, if it was
+/// clicked; the button keeps the focus.
+fn row_chosen<'a>(button: &Response, pos: Pos, focus: &mut GridFocus) -> Option<Clicked<'a>> {
+    if !button.clicked() {
+        return None;
+    }
+    button.request_focus();
+    focus.clicked = Some(pos);
+    Some(Clicked::Row(pos.row - 1))
 }
 
 /// Text in a table cell, at the cell's size with Armature's 1.5 line
