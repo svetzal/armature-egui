@@ -4,7 +4,9 @@ mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
 use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
-use armature_egui::organisms::{ActionMenu, Dialog, Sheet, Tabs, ToastGroup, ToastKind, panel};
+use armature_egui::organisms::{
+    ActionMenu, Dialog, Inspector, Sheet, Tabs, ToastGroup, ToastKind, panel,
+};
 use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
@@ -1377,4 +1379,47 @@ fn tabs_select_the_last_tab_past_the_end_and_show_nothing_without_tabs() {
     });
     let two = tab_named(&harness, "Two");
     assert_eq!(two.accesskit_node().data().is_selected(), Some(true));
+}
+
+/// "Before", an inspector titled "Tree details" holding an "Edit" button,
+/// and "After". The state asks the inspector to take the focus.
+fn inspector_harness() -> Harness<'static, bool> {
+    harness().build_ui_state(
+        |ui, focus: &mut bool| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            Inspector::new("details", "Tree details")
+                .focus(std::mem::take(focus))
+                .show(ui, |ui| atoms::button(ui, "Edit", ButtonVariant::Secondary));
+            atoms::button(ui, "After", ButtonVariant::Secondary);
+        },
+        false,
+    )
+}
+
+#[test]
+fn an_inspector_is_a_complementary_landmark_named_by_its_level_two_heading() {
+    let harness = inspector_harness();
+    let region = harness.get_by_role(Role::Complementary);
+    let heading = harness.get_by_role_and_label(Role::Heading, "Tree details");
+    assert_eq!(heading.accesskit_node().level(), Some(2));
+    let names: Vec<_> = region.accesskit_node().labelled_by().map(|node| node.id()).collect();
+    assert_eq!(names, [heading.accesskit_node().id()]);
+    assert_eq!(region.accesskit_node().live(), Live::Off, "never a live region");
+    region.get_by_role_and_label(Role::Button, "Edit");
+}
+
+#[test]
+fn an_inspector_is_no_tab_stop_until_asked_to_take_the_focus() {
+    let mut harness = inspector_harness();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Edit").is_focused(), "Tab passes the region");
+    *harness.state_mut() = true;
+    harness.run();
+    assert!(harness.get_by_role(Role::Complementary).is_focused());
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Edit").is_focused(), "Tab goes on into the details");
 }

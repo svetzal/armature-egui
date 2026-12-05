@@ -55,7 +55,7 @@ They set the build order of the missing components.
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built | Values have tabular figures from `foundations::tabular`. |
-| `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates. Its `actions` slot is the templates' `actions`. |
+| `table_toolbar` | `molecules::TableToolbar` | Built | The `actions` slot is `show_with_actions`. The application owns the query; `show` returns a `TableToolbarIntent`. The inspector templates draw it. |
 | `icon_button` | `molecules::IconButton` | Built | Takes a base-set `Icon` or the consumer's `Glyph::Svg`. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
@@ -71,7 +71,7 @@ They set the build order of the missing components.
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
 | `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view. |
-| `inspector` | | Built, gaps | Private: drawn only inside the inspector templates. |
+| `inspector` | `organisms::Inspector` | Built | Link-to-its-id becomes `Inspector::focus`, which the templates' skip link uses. |
 
 ## Templates
 
@@ -106,8 +106,8 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 43 |
-| Built, gaps | 6 |
+| Built | 45 |
+| Built, gaps | 4 |
 | Missing | 0 |
 | Web only | 0 |
 

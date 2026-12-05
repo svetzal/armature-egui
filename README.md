@@ -113,6 +113,7 @@ egui counterpart.
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words, with a base-set or the application's own glyph; a toggle when `pressed`. |
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
+| Molecules | `table_toolbar` | `molecules::TableToolbar` | A named search with a clear button, a polite result count and trailing actions above a list or table; returns a `TableToolbarIntent`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote (words, or drawn with `footnote_ui`); marks the current page and returns the link chosen. |
 | Organisms | `top_bar` | `organisms::top_bar` | A banner named by its context, shown in small muted words, with the actions at the trailing end, or under the context when they do not fit. |
@@ -124,6 +125,7 @@ egui counterpart.
 | Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
+| Organisms | `inspector` | `organisms::Inspector` | A details region on the canvas: a complementary landmark named by its level 2 heading; takes the focus when a skip link asks. |
 | Templates | `app_shell` | `templates::AppShell` | The application frame: a skip link, the side navigation as a rail (narrower under 800 points, a row above the page under 520), the top bar, and the main region named by its page heading. The application draws the top bar's actions, the heading's actions and the content, which is a nav layout. `focus_heading` moves the focus to the page heading after the rail changes the page. Returns what the rail returns. |
 | Templates | `table_inspector` | `templates::TableInspector` | Search, data table, pagination and details, with toolbar `actions`. |
 | Templates | `list_inspector` | `templates::ListInspector` | Search, rows, empty state and details, with toolbar `actions`. |

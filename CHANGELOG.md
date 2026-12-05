@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::TableToolbar`, Armature's `table_toolbar`: a named search with
+  a clear button, a polite result count and trailing actions, returning a
+  `TableToolbarIntent`. `organisms::Inspector`, Armature's `inspector`: a
+  complementary landmark named by its level 2 heading, which takes the focus
+  when asked. The inspector templates are drawn with both; they were private
+  to the templates.
 - `icons::Glyph`, a base-set `Icon` or the application's own glyph as SVG
   markup (`Glyph::Svg`), Armature's consumer inline SVG icon. `atoms::icon`,
   `Button::icon`, `Button::trailing_icon` and `IconButton::new` take either.
