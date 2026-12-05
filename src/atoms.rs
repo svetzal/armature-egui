@@ -944,9 +944,56 @@ pub struct Input<'a> {
     value: &'a mut String,
     name: ControlName<'a>,
     placeholder: Option<&'a str>,
-    password: bool,
+    kind: InputType,
     invalid: bool,
     rows: Option<usize>,
+}
+
+/// What an [`Input`] holds, as the `type` of Armature's native input: it sets
+/// the role assistive technology reports and, for some types, the keys.
+///
+/// egui draws every type as a text field. A browser adds its own pickers for
+/// a date or a time; here the person types the value, and the application
+/// validates it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum InputType {
+    /// Plain text, the default.
+    #[default]
+    Text,
+    /// A password: the characters are hidden.
+    Password,
+    /// An email address.
+    Email,
+    /// A web address.
+    Url,
+    /// A telephone number.
+    Tel,
+    /// Search words.
+    Search,
+    /// A number. Up and Down add and take away one, when the value is a
+    /// number.
+    Number,
+    /// A date, typed as `2026-12-04`.
+    Date,
+    /// A time of day, typed as `14:30`.
+    Time,
+}
+
+impl InputType {
+    /// The role an input of this type reports.
+    fn role(self) -> Role {
+        match self {
+            Self::Text => Role::TextInput,
+            Self::Password => Role::PasswordInput,
+            Self::Email => Role::EmailInput,
+            Self::Url => Role::UrlInput,
+            Self::Tel => Role::PhoneNumberInput,
+            Self::Search => Role::SearchInput,
+            Self::Number => Role::NumberInput,
+            Self::Date => Role::DateInput,
+            Self::Time => Role::TimeInput,
+        }
+    }
 }
 
 impl<'a> Input<'a> {
@@ -957,7 +1004,7 @@ impl<'a> Input<'a> {
             value,
             name: ControlName::None,
             placeholder: None,
-            password: false,
+            kind: InputType::Text,
             invalid: false,
             rows: None,
         }
@@ -991,9 +1038,15 @@ impl<'a> Input<'a> {
         self
     }
 
-    /// Hide the characters, as for a password.
-    pub fn password(mut self) -> Self {
-        self.password = true;
+    /// Hide the characters, as for a password: [`InputType::Password`].
+    pub fn password(self) -> Self {
+        self.input_type(InputType::Password)
+    }
+
+    /// What the input holds. Default [`InputType::Text`]. A multiline input
+    /// is always text.
+    pub fn input_type(mut self, kind: InputType) -> Self {
+        self.kind = kind;
         self
     }
 
@@ -1009,10 +1062,20 @@ impl egui::Widget for Input<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         let id = ui.make_persistent_id(self.id_salt);
+        let input_type = if self.rows.is_some() {
+            InputType::Text
+        } else {
+            self.kind
+        };
+        let stepped = input_type == InputType::Number
+            && ui.is_enabled()
+            && ui.memory(|memory| memory.has_focus(id))
+            && step_number(ui, self.value);
         let response = if ui.is_enabled() {
             let edit = match self.rows {
                 Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),
-                None => egui::TextEdit::singleline(self.value).password(self.password),
+                None => egui::TextEdit::singleline(self.value)
+                    .password(input_type == InputType::Password),
             };
             let mut edit = edit
                 .id(id)
@@ -1030,6 +1093,22 @@ impl egui::Widget for Input<'_> {
         } else {
             disabled_input(ui, id, self.value, self.rows.unwrap_or(1), p)
         };
+        let mut response = response;
+        if stepped {
+            response.mark_changed();
+        }
+        if input_type != InputType::Text {
+            let number = self.value.trim().parse::<f64>().ok();
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                node.set_role(input_type.role());
+                if input_type == InputType::Number {
+                    node.set_numeric_value_step(1.0);
+                    if let Some(number) = number {
+                        node.set_numeric_value(number);
+                    }
+                }
+            });
+        }
         let response = match self.name {
             ControlName::LabelledBy(label) => response.labelled_by(label),
             ControlName::Words(name) => {
@@ -1052,6 +1131,30 @@ impl egui::Widget for Input<'_> {
         focus_ring(ui, &response, p);
         response
     }
+}
+
+/// Take Up and Down, pressed with no modifier, from the input queue and add
+/// one for each Up and take one away for each Down, when `value` is a
+/// number. Returns whether the value changed.
+fn step_number(ui: &Ui, value: &mut String) -> bool {
+    let Ok(number) = value.trim().parse::<f64>() else {
+        return false;
+    };
+    let (up, down) = ui.input_mut(|input| {
+        let mut count = |key| {
+            let mut times = 0_u16;
+            while input.consume_key(egui::Modifiers::NONE, key) {
+                times += 1;
+            }
+            times
+        };
+        (count(Key::ArrowUp), count(Key::ArrowDown))
+    });
+    if up == down {
+        return false;
+    }
+    *value = (number + f64::from(up) - f64::from(down)).to_string();
+    true
 }
 
 /// Armature's disabled text control, drawn at full opacity: the canvas
