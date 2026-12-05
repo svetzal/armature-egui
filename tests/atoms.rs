@@ -3,7 +3,7 @@
 mod support;
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, Input, MenuItem, Select, Tab, Tone, label,
+    self, Button, ButtonVariant, Input, MenuItem, OptionGroup, Select, Tab, Tone, label,
 };
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
@@ -155,6 +155,90 @@ fn select_escape_closes_without_choosing_and_keeps_the_focus() {
     harness.run();
     assert_eq!(*harness.state(), 0);
     assert!(harness.get_by_role_and_label(Role::ComboBox, "Group").is_focused());
+}
+
+const TREES: [&str; 5] = ["Choose a tree", "Alder", "Birch", "Fir", "Pine"];
+
+#[derive(Default)]
+struct Picked {
+    chosen: usize,
+    submitted: usize,
+}
+
+/// A submitting select of trees, a prompt and then two named groups.
+fn tree_select(ui: &mut egui::Ui, picked: &mut Picked) {
+    let groups = [
+        OptionGroup {
+            label: "Deciduous",
+            options: 1..3,
+        },
+        OptionGroup {
+            label: "Evergreen",
+            options: 3..5,
+        },
+    ];
+    let name = label(ui, "Tree");
+    let shown = Select::new("tree", &TREES, picked.chosen)
+        .labelled_by(name.id)
+        .groups(&groups)
+        .submits()
+        .fill()
+        .show_output(ui);
+    if let Some(choice) = shown.choice {
+        picked.chosen = choice;
+    }
+    if shown.submitted {
+        picked.submitted += 1;
+    }
+}
+
+#[test]
+fn select_groups_its_options_under_named_groups() {
+    let mut harness = harness().build_ui_state(tree_select, Picked::default());
+    harness.get_by_role_and_label(Role::ComboBox, "Tree").click();
+    harness.run();
+    let evergreen = harness.get_by_role_and_label(Role::Group, "Evergreen");
+    evergreen.get_by_role_and_label(Role::ListBoxOption, "Fir");
+    evergreen.get_by_role_and_label(Role::ListBoxOption, "Pine");
+    assert!(evergreen.query_by_label("Alder").is_none());
+    harness.get_by_role_and_label(Role::Group, "Deciduous");
+    harness.get_by_role_and_label(Role::ListBoxOption, "Choose a tree");
+}
+
+#[test]
+fn a_submitting_select_submits_on_enter_while_closed_and_opens_on_down() {
+    let mut harness = harness().build_ui_state(tree_select, Picked::default());
+    let tree = |harness: &egui_kittest::Harness<'_, Picked>| {
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Tree")
+            .accesskit_node()
+            .data()
+            .is_expanded()
+    };
+    harness.get_by_role_and_label(Role::ComboBox, "Tree").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().submitted, 1);
+    assert_eq!(tree(&harness), Some(false), "Enter submits rather than opens");
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    assert_eq!(tree(&harness), Some(true));
+    harness.key_press(Key::ArrowDown);
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(
+        (harness.state().chosen, harness.state().submitted),
+        (1, 1),
+        "open, Enter chooses"
+    );
+}
+
+#[test]
+fn a_filling_select_takes_the_width_it_is_given() {
+    let harness = harness().build_ui_state(tree_select, Picked::default());
+    let width = harness.get_by_role_and_label(Role::ComboBox, "Tree").rect().width();
+    assert!((width - (800.0 - 16.0)).abs() < 0.5, "{width}");
 }
 
 #[test]
