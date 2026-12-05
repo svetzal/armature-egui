@@ -82,7 +82,7 @@ egui counterpart.
 | Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
-| Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
+| Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time). |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`. |
 | Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 33 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
@@ -484,6 +484,11 @@ contract:
   browser follows the platform's scroll bar style.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
+- Input types: egui has one text field, so every `InputType` is typed as
+  text. The type sets the role assistive technology reports, a password is
+  hidden, and Up and Down step a number by one. A browser also offers date
+  and time pickers and honours `min`, `max` and `step`; here the application
+  validates what is typed.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
   drawn the way the base set is drawn: stroked outlines from `path`,
   `circle`, `line` and `rect` in a 24 by 24 space. Armature's inline SVG is

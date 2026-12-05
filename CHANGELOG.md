@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `atoms::InputType` and `Input::input_type`: the text, password, email,
+  url, tel, search, number, date and time types of Armature's `input`. The
+  type sets the role assistive technology reports. Up and Down add and take
+  away one in a focused number input that holds a number.
 - `molecules::TableToolbar`, Armature's `table_toolbar`: a named search with
   a clear button, a polite result count and trailing actions, returning a
   `TableToolbarIntent`. `organisms::Inspector`, Armature's `inspector`: a

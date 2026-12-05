@@ -3,7 +3,7 @@
 mod support;
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, Input, MenuItem, OptionGroup, Select, Tab, Tone, label,
+    self, Button, ButtonVariant, Input, InputType, MenuItem, OptionGroup, Select, Tab, Tone, label,
 };
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
@@ -56,6 +56,141 @@ fn password_input_hides_its_characters() {
         String::from("hunter2"),
     );
     assert!(harness.query_by_label_contains("hunter2").is_none());
+}
+
+#[test]
+fn an_input_reports_the_role_of_its_type() {
+    let types = [
+        (InputType::Text, Role::TextInput),
+        (InputType::Password, Role::PasswordInput),
+        (InputType::Email, Role::EmailInput),
+        (InputType::Url, Role::UrlInput),
+        (InputType::Tel, Role::PhoneNumberInput),
+        (InputType::Search, Role::SearchInput),
+        (InputType::Number, Role::NumberInput),
+        (InputType::Date, Role::DateInput),
+        (InputType::Time, Role::TimeInput),
+    ];
+    let harness = harness().build_ui_state(
+        move |ui, values: &mut Vec<String>| {
+            for ((input_type, _), value) in types.iter().zip(values.iter_mut()) {
+                let name = format!("{input_type:?}");
+                ui.add(
+                    Input::new(name.as_str(), value).accessible_name(&name).input_type(*input_type),
+                );
+            }
+        },
+        vec![String::new(); types.len()],
+    );
+    for (input_type, role) in types {
+        harness.get_by_role_and_label(role, &format!("{input_type:?}"));
+    }
+}
+
+#[test]
+fn a_multiline_input_is_text_whatever_type_it_is_given() {
+    let harness = harness().build_ui_state(
+        |ui, value: &mut String| {
+            ui.add(
+                Input::multiline("notes", value, 3)
+                    .accessible_name("Notes")
+                    .input_type(InputType::Number),
+            );
+        },
+        String::from("12"),
+    );
+    let notes = harness.get_by_label("Notes");
+    assert_ne!(notes.accesskit_node().role(), Role::NumberInput);
+}
+
+/// A number input whose state is its value and how many frames reported a
+/// change.
+fn number_input(value: &str) -> egui_kittest::Harness<'static, (String, usize)> {
+    harness().build_ui_state(
+        |ui, (value, changes): &mut (String, usize)| {
+            let response = ui.add(
+                Input::new("count", value)
+                    .accessible_name("Count")
+                    .input_type(InputType::Number),
+            );
+            if response.changed() {
+                *changes += 1;
+            }
+        },
+        (value.to_owned(), 0),
+    )
+}
+
+#[test]
+fn up_and_down_step_a_focused_number_input_by_one() {
+    let mut harness = number_input("5");
+    harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
+    harness.run();
+    for key in [Key::ArrowUp, Key::ArrowUp, Key::ArrowDown] {
+        harness.key_press(key);
+        harness.run();
+    }
+    assert_eq!(harness.state(), &("6".to_owned(), 3));
+    let count = harness.get_by_role_and_label(Role::NumberInput, "Count");
+    assert_eq!(count.accesskit_node().numeric_value(), Some(6.0));
+    assert_eq!(count.accesskit_node().numeric_value_step(), Some(1.0));
+}
+
+#[test]
+fn up_and_down_leave_a_number_input_alone_until_it_holds_a_number() {
+    let mut harness = number_input("five");
+    harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(harness.state(), &("five".to_owned(), 0));
+    let count = harness.get_by_role_and_label(Role::NumberInput, "Count");
+    assert_eq!(count.accesskit_node().numeric_value(), None);
+}
+
+#[test]
+fn up_and_down_step_a_number_input_only_while_it_has_the_focus() {
+    let mut harness = number_input("5");
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(harness.state(), &("5".to_owned(), 0));
+}
+
+#[test]
+fn up_and_down_leave_a_number_input_alone_once_it_is_disabled() {
+    let mut harness = harness().build_ui_state(
+        |ui, (value, enabled): &mut (String, bool)| {
+            ui.add_enabled_ui(*enabled, |ui| {
+                ui.add(
+                    Input::new("count", value)
+                        .accessible_name("Count")
+                        .input_type(InputType::Number),
+                );
+            });
+        },
+        (String::from("5"), true),
+    );
+    harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
+    harness.run();
+    harness.state_mut().1 = false;
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(harness.state().0, "5");
+}
+
+#[test]
+fn up_and_down_leave_a_text_input_holding_a_number_alone() {
+    let mut harness = harness().build_ui_state(
+        |ui, value: &mut String| {
+            ui.add(Input::new("code", value).accessible_name("Code"));
+        },
+        String::from("5"),
+    );
+    harness.get_by_role_and_label(Role::TextInput, "Code").focus();
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(harness.state(), "5");
 }
 
 #[test]

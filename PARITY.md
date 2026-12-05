@@ -26,7 +26,7 @@ They set the build order of the missing components.
 | `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
 | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Built | The consumer's inline SVG is `Glyph::Svg`, drawn as the base set is: stroked `path`, `circle`, `line` and `rect` outlines in 24 by 24. Fills and other elements, which a browser would render, are not drawn (README, known gaps). |
-| `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date or email types. A checkbox is `molecules::CheckboxField`. |
+| `input` | `atoms::Input` | Built, gaps | `InputType` gives the text, password, email, url, tel, search, number, date and time types their roles; Up and Down step a number by one. Every type is typed into a text field: no date or time picker, and no `min`, `max` or `step`. A checkbox is `molecules::CheckboxField`. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | `atoms::MenuItem` | Built | |
