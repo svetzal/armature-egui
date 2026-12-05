@@ -4,6 +4,7 @@
 //! The application owns every value these show: text, selection and theme.
 //! Each molecule reports what the person did and changes nothing else.
 
+use crate::a11y::BoundedScope as _;
 use crate::atoms::{self, Tone};
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
@@ -600,7 +601,7 @@ impl Widget for RadioGroup<'_> {
         let group = egui::UiBuilder::new()
             .accessibility_role(Role::RadioGroup)
             .layout(egui::Layout::top_down(egui::Align::Min));
-        let shown = ui.scope_builder(group, |ui| {
+        let shown = ui.scope_with_bounds(group, |ui| {
             ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
             let legend = ui.add(egui::Label::new(
                 RichText::new(self.legend)
@@ -986,7 +987,7 @@ pub fn collapsible<R>(
 ) -> Option<R> {
     let content = ui.make_persistent_id(id_salt).with("content");
     let flush = egui::UiBuilder::new().layout(egui::Layout::top_down(egui::Align::Min));
-    ui.scope_builder(flush, |ui| {
+    ui.scope_with_bounds(flush, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let button = atoms::disclosure(ui, label, *open, content);
         if button.clicked() {
@@ -1005,7 +1006,7 @@ pub fn collapsible<R>(
             .scope_id(content)
             .layout(egui::Layout::top_down(egui::Align::Min));
         let shown = egui::Frame::new().inner_margin(margin).show(ui, |ui| {
-            ui.scope_builder(region, |ui| {
+            ui.scope_with_bounds(region, |ui| {
                 ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
                 contents(ui)
             })
@@ -1065,37 +1066,45 @@ pub fn notice<R>(
 ///
 /// It is a live region, so assistive technology announces it whole when it
 /// appears or changes: an error is an alert, announced at once, and every
-/// other tone a polite status. A plain [`notice`] is static information, and
-/// has no live region even when it is an error.
+/// other tone a polite status. The title and `message` are the words
+/// announced, and the region's name, because AccessKit's platform adapters
+/// announce a live region's name; `actions` draws anything after the
+/// message, such as a recovery action, and its value is returned. A plain
+/// [`notice`] is static information, and has no live region even when it is
+/// an error.
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
 /// use armature_egui::atoms::Tone;
 /// use armature_egui::molecules::result_notice;
 ///
-/// result_notice(ui, Tone::Success, Some("Record saved"), |ui| {
-///     ui.label("Birch is in the library.");
-/// });
+/// result_notice(ui, Tone::Success, Some("Record saved"), "Birch is in the library.", |_| ());
 /// # });
 /// ```
 pub fn result_notice<R>(
     ui: &mut Ui,
     tone: Tone,
     title: Option<&str>,
-    contents: impl FnOnce(&mut Ui) -> R,
+    message: &str,
+    actions: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let (role, politeness) = if tone == Tone::Error {
         (Role::Alert, accesskit::Live::Assertive)
     } else {
         (Role::Status, accesskit::Live::Polite)
     };
+    let words = title.map_or_else(|| message.to_owned(), |title| format!("{title} {message}"));
     let region = egui::UiBuilder::new().accessibility_role(role);
-    ui.scope_builder(region, |ui| {
+    ui.scope_with_bounds(region, |ui| {
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+            node.set_label(words);
             node.set_live(politeness);
             node.set_live_atomic();
         });
-        notice(ui, tone, title, contents)
+        notice(ui, tone, title, |ui| {
+            ui.label(message);
+            actions(ui)
+        })
     })
     .inner
 }
@@ -1158,7 +1167,7 @@ pub fn theme_switch(
     let group = egui::UiBuilder::new()
         .accessibility_role(Role::RadioGroup)
         .accessibility_label(labels.legend);
-    ui.scope_builder(group, |ui| theme_choices(ui, current, labels)).inner
+    ui.scope_with_bounds(group, |ui| theme_choices(ui, current, labels)).inner
 }
 
 /// The choices of a [`theme_switch`], inside its radio group.
@@ -1570,8 +1579,10 @@ impl<'a> ConfirmDialog<'a> {
                 let dialog = egui::UiBuilder::new()
                     .accessibility_role(Role::AlertDialog)
                     .accessibility_label(self.title);
-                ui.scope_builder(dialog, |ui| self.contents(ui, cancel_id, confirm_id, explanation))
-                    .inner
+                ui.scope_with_bounds(dialog, |ui| {
+                    self.contents(ui, cancel_id, confirm_id, explanation)
+                })
+                .inner
             });
         let intent = if escaped {
             Some(ConfirmIntent::Cancel)
@@ -1815,9 +1826,9 @@ impl Facts<'_> {
     pub fn fact<R>(&mut self, label: &str, contents: impl FnOnce(&mut Ui) -> R) -> R {
         let p = foundations::palette(self.ui);
         self.ui
-            .scope_builder(egui::UiBuilder::new().accessibility_role(Role::Group), |ui| {
+            .scope_with_bounds(egui::UiBuilder::new().accessibility_role(Role::Group), |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                ui.scope_builder(egui::UiBuilder::new().accessibility_role(Role::Term), |ui| {
+                ui.scope_with_bounds(egui::UiBuilder::new().accessibility_role(Role::Term), |ui| {
                     ui.add(
                         egui::Label::new(
                             RichText::new(label)
@@ -1830,7 +1841,7 @@ impl Facts<'_> {
                         .wrap(),
                     );
                 });
-                ui.scope_builder(
+                ui.scope_with_bounds(
                     egui::UiBuilder::new().accessibility_role(Role::Definition),
                     |ui| {
                         let font = foundations::emphasis(ui, foundations::TEXT_BASE);
@@ -1865,7 +1876,7 @@ pub fn facts<R>(ui: &mut Ui, add: impl FnOnce(&mut Facts<'_>) -> R) -> R {
     // A browser's 1em margin above and below a description list.
     foundations::gap(ui, foundations::TEXT_BASE);
     let inner = ui
-        .scope_builder(egui::UiBuilder::new().accessibility_role(Role::DescriptionList), |ui| {
+        .scope_with_bounds(egui::UiBuilder::new().accessibility_role(Role::DescriptionList), |ui| {
             ui.spacing_mut().item_spacing.y = foundations::SPACE_DETAIL;
             add(&mut Facts { ui })
         })
@@ -2081,7 +2092,7 @@ pub fn pagination(ui: &mut Ui, pagination: &Pagination<'_>) -> Option<Pagination
     let group = egui::UiBuilder::new()
         .accessibility_role(Role::Navigation)
         .accessibility_label(pagination.label);
-    ui.scope_builder(group, |ui| {
+    ui.scope_with_bounds(group, |ui| {
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(
             foundations::margin(foundations::SPACE_4),
             foundations::margin(foundations::SPACE_DETAIL),
@@ -2303,7 +2314,7 @@ impl<'a> Toolbar<'a> {
             let row = egui::vec2(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
             toolbar = toolbar.max_rect(Rect::from_min_size(ui.cursor().min, row));
         }
-        let shown = ui.scope_builder(toolbar, |ui| {
+        let shown = ui.scope_with_bounds(toolbar, |ui| {
             let orientation = if self.vertical {
                 accesskit::Orientation::Vertical
             } else {
@@ -2386,7 +2397,7 @@ impl ToolbarUi<'_> {
             group = group.accessibility_role(Role::Group).accessibility_label(label);
         }
         let controls = &mut self.controls;
-        let shown = self.ui.scope_builder(group, |ui| {
+        let shown = self.ui.scope_with_bounds(group, |ui| {
             ui.spacing_mut().item_spacing = egui::Vec2::splat(foundations::SPACE_1);
             add(&mut ToolbarGroup { ui, controls })
         });

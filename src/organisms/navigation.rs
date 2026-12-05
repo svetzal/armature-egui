@@ -1,5 +1,6 @@
 //! The side navigation rail.
 
+use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
 use egui::{
@@ -252,7 +253,7 @@ impl<'a> SideNav<'a> {
         let nav = UiBuilder::new()
             .accessibility_role(Role::Navigation)
             .accessibility_label(self.label);
-        ui.scope_builder(nav, |ui| {
+        ui.scope_with_bounds(nav, |ui| {
             let row = self.layout == RailLayout::Row;
             let mut chosen = None;
             let mut draw = |ui: &mut Ui| {
@@ -297,7 +298,7 @@ impl<'a> SideNav<'a> {
             if let Some(subtitle) = self.subtitle.filter(|_| !row) {
                 let mut beside_mark = ui.available_rect_before_wrap();
                 beside_mark.min.x += indent;
-                ui.scope_builder(UiBuilder::new().max_rect(beside_mark), |ui| {
+                ui.scope_with_bounds(UiBuilder::new().max_rect(beside_mark), |ui| {
                     ui.label(
                         RichText::new(subtitle)
                             .size(foundations::TEXT_SMALL)
@@ -630,7 +631,7 @@ impl<'a> GroupedNav<'a> {
         let nav = UiBuilder::new()
             .accessibility_role(Role::Navigation)
             .accessibility_label(self.label);
-        let shown = ui.scope_builder(nav, |ui| {
+        let shown = ui.scope_with_bounds(nav, |ui| {
             let frame = Frame::new().inner_margin(Margin {
                 right: foundations::margin(foundations::SPACE_TEXT),
                 ..Margin::ZERO

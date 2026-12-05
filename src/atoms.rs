@@ -1,5 +1,6 @@
 //! Single controls and text treatments that compose nothing else.
 
+use crate::a11y::BoundedScope as _;
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
@@ -1556,7 +1557,7 @@ fn select_options(
         .fixed_pos(options.under.left_bottom() + egui::vec2(0.0, foundations::SPACE_1))
         .show(ui.ctx(), |ui| {
             let listbox = egui::UiBuilder::new().accessibility_role(Role::ListBox);
-            ui.scope_builder(listbox, |ui| {
+            ui.scope_with_bounds(listbox, |ui| {
                 egui::Frame::new()
                     .fill(p.paper)
                     .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
@@ -1584,7 +1585,7 @@ fn select_options(
                             let group = egui::UiBuilder::new()
                                 .accessibility_role(Role::Group)
                                 .accessibility_label(label);
-                            ui.scope_builder(group, |ui| {
+                            ui.scope_with_bounds(group, |ui| {
                                 let (heading, _) = ui.allocate_exact_size(size, Sense::hover());
                                 ui.painter().text(
                                     heading.left_center() + egui::vec2(foundations::SPACE_2, 0.0),

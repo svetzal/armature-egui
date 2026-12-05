@@ -1,6 +1,7 @@
 //! Complete workflows and the application frame, composed from organisms,
 //! molecules and atoms.
 
+use crate::a11y::BoundedScope as _;
 use crate::atoms::{self, ButtonVariant};
 use crate::foundations;
 use crate::keys;
@@ -272,7 +273,7 @@ impl<'a> ListInspector<'a> {
                         let listbox = egui::UiBuilder::new()
                             .accessibility_role(egui::accesskit::Role::ListBox)
                             .accessibility_label(self.list_label);
-                        let chosen = ui.scope_builder(listbox, |ui| rows(ui, items, selected));
+                        let chosen = ui.scope_with_bounds(listbox, |ui| rows(ui, items, selected));
                         if let Some(key) = chosen.inner {
                             intent = Some(ListInspectorIntent::Selected(key));
                         }
@@ -815,7 +816,7 @@ impl Workflow<'_> {
             } else {
                 Sense::hover()
             });
-        let region = ui.scope_builder(landmark, |ui| {
+        let region = ui.scope_with_bounds(landmark, |ui| {
             if focus {
                 ui.response().request_focus();
             }
@@ -1097,7 +1098,7 @@ impl Main<'_> {
         };
         organisms::top_bar_inset(ui, self.context, inline, |ui| draw(ui, ShellPart::TopActions));
         let main = egui::UiBuilder::new().accessibility_role(Role::Main);
-        ui.scope_builder(main, |ui| {
+        ui.scope_with_bounds(main, |ui| {
             let region = ui.unique_id();
             let side = foundations::margin(inline);
             let heading = egui::Frame::new().inner_margin(egui::Margin {

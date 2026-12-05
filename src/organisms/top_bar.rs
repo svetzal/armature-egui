@@ -1,5 +1,6 @@
 //! The top bar.
 
+use crate::a11y::BoundedScope as _;
 use crate::foundations;
 use egui::{Frame, Margin, RichText, Role, Stroke, Ui, UiBuilder};
 
@@ -37,7 +38,7 @@ pub(crate) fn top_bar_inset<R>(
 ) -> R {
     let p = foundations::palette(ui);
     let banner = UiBuilder::new().accessibility_role(Role::Banner).accessibility_label(context);
-    ui.scope_builder(banner, |ui| {
+    ui.scope_with_bounds(banner, |ui| {
         let measured = ui.scope_id().with("actions");
         // The border sits under the bar's padding, in a margin of its own.
         let frame = Frame::new()

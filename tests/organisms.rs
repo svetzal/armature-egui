@@ -575,6 +575,27 @@ fn both_live_regions_exist_before_any_toast_arrives() {
 }
 
 #[test]
+fn each_live_region_is_named_by_the_words_it_announces() {
+    let harness = toast_harness(Flash {
+        error: Some("Not saved.".to_owned()),
+        success: Some("Saved.".to_owned()),
+        info: Some("Two new records.".to_owned()),
+        ..Flash::default()
+    });
+    let alerts = harness.get_by_role(Role::Alert).accesskit_node();
+    assert_eq!(alerts.label().as_deref(), Some("Not saved."));
+    let statuses = harness.get_by_role(Role::Status).accesskit_node();
+    assert_eq!(statuses.label().as_deref(), Some("Saved. Two new records."));
+}
+
+#[test]
+fn an_empty_live_region_has_no_name() {
+    let harness = toast_harness(Flash::default());
+    assert_eq!(harness.get_by_role(Role::Alert).accesskit_node().label(), None);
+    assert_eq!(harness.get_by_role(Role::Status).accesskit_node().label(), None);
+}
+
+#[test]
 fn toasts_stack_by_kind_with_errors_in_the_alert_region() {
     let harness = toast_harness(Flash {
         error: Some("Not saved.".to_owned()),
@@ -589,7 +610,7 @@ fn toasts_stack_by_kind_with_errors_in_the_alert_region() {
         .iter()
         .map(|words| statuses.get_by_label(words).rect().top())
         .collect();
-    assert!(harness.get_by_label("Not saved.").rect().top() < order[0]);
+    assert!(harness.get_by_role_and_label(Role::Label, "Not saved.").rect().top() < order[0]);
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "warning, success, info");
     assert_eq!(harness.query_all_by_role_and_label(Role::Button, "Dismiss").count(), 4);
 }
@@ -626,7 +647,7 @@ fn dismissing_from_the_button_clears_the_kind_and_returns_the_focus() {
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state().cleared, [ToastKind::Success]);
-    assert!(harness.query_by_label("Saved.").is_none());
+    assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_none());
     assert!(harness.get_by_label("Before").is_focused());
 }
 
@@ -645,12 +666,18 @@ fn a_toast_other_than_an_error_dismisses_itself_after_eight_seconds() {
         ..saved()
     });
     harness.run_steps(14);
-    assert!(harness.query_by_label("Saved.").is_some(), "still showing within 8 seconds");
+    assert!(
+        harness.query_by_role_and_label(Role::Label, "Saved.").is_some(),
+        "still showing within 8 seconds"
+    );
     harness.run_steps(4);
-    assert!(harness.query_by_label("Saved.").is_none());
+    assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_none());
     assert_eq!(harness.state().cleared, [ToastKind::Success]);
     harness.run_steps(60);
-    assert!(harness.query_by_label("Not saved.").is_some(), "an error stays");
+    assert!(
+        harness.query_by_role_and_label(Role::Label, "Not saved.").is_some(),
+        "an error stays"
+    );
 }
 
 #[test]
@@ -658,18 +685,21 @@ fn focus_in_a_toast_pauses_its_time() {
     let mut harness = arriving(saved());
     harness.get_by_label("Dismiss").focus();
     harness.run_steps(40);
-    assert!(harness.query_by_label("Saved.").is_some());
+    assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_some());
     harness.key_press(Key::Tab);
     harness.run_steps(18);
-    assert!(harness.query_by_label("Saved.").is_none(), "the time resumes once focus leaves");
+    assert!(
+        harness.query_by_role_and_label(Role::Label, "Saved.").is_none(),
+        "the time resumes once focus leaves"
+    );
 }
 
 #[test]
 fn the_pointer_over_a_toast_pauses_its_time() {
     let mut harness = arriving(saved());
-    harness.get_by_label("Saved.").hover();
+    harness.get_by_role_and_label(Role::Label, "Saved.").hover();
     harness.run_steps(40);
-    assert!(harness.query_by_label("Saved.").is_some());
+    assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_some());
 }
 
 #[test]
@@ -678,8 +708,11 @@ fn a_new_message_of_a_kind_replaces_it_and_restarts_its_time() {
     harness.run_steps(12);
     harness.state_mut().success = Some("Saved again.".to_owned());
     harness.run_steps(12);
-    assert!(harness.query_by_label("Saved.").is_none());
-    assert!(harness.query_by_label("Saved again.").is_some(), "its time restarted");
+    assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_none());
+    assert!(
+        harness.query_by_role_and_label(Role::Label, "Saved again.").is_some(),
+        "its time restarted"
+    );
     assert_eq!(harness.state().cleared, []);
 }
 
@@ -717,7 +750,7 @@ fn at_a_narrow_window_the_stack_spans_the_width_inside_the_gutter() {
         });
     let dismiss = harness.get_by_label("Dismiss").rect();
     assert!((400.0 - 16.0 - dismiss.right() - 9.0).abs() < 1.0, "{dismiss:?}");
-    let words = harness.get_by_label("Two new records.").rect();
+    let words = harness.get_by_role_and_label(Role::Label, "Two new records.").rect();
     assert!(words.left() < 16.0 + 9.0 + 3.0 + 14.0 + 1.0, "{words:?} starts at the gutter");
 }
 
