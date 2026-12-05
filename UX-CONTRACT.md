@@ -83,6 +83,36 @@ has it or this file says why it is platform-only.
 Each entry gives the APG pattern, the keys, the semantics and the default
 words. Behaviour not listed here follows the APG pattern.
 
+### Number, date and time fields
+
+- **Pattern:** the native number, date and time inputs, which follow the
+  browser. No APG pattern applies. `min`, `max` and `step` bound them.
+- **Keys:**
+  - **Tab, Shift+Tab:** a number is one Tab stop. In a date or time, Tab
+    and Shift+Tab move between its parts (year, month and day; hour and
+    minute) before they leave it.
+  - **Up, Down:** on a number, step by `step` (default 1), counted from
+    `min`, and stay within `min` and `max`. A number outside its bounds
+    steps only toward them: the first step goes to the nearest value inside
+    them that is a whole number of steps from `min`, and a step away does
+    nothing. With `min` 1, `max` 10 and `step` 3, Down from 12 gives 10, then
+    7, and Up from 12 leaves 12; Up from -2 gives 1, and Down from -2 leaves
+    -2.
+  - **Up, Down:** on a date or time, change the focused part by one and wrap
+    around. The year wraps within the years from `min` to `max`; from a year
+    outside them, Up goes to the year of `min` and Down to the year of
+    `max`. The other parts are not held
+    within the bounds, so a stepped date or time can be outside them.
+- **Behaviour:** a value outside `min` and `max` stays as entered. The
+  application shows its own error if it wants one, with `field`'s `errors`.
+- **Semantics:** a number, date or time outside its bounds is invalid for
+  assistive technology, as the browser reports a range underflow or
+  overflow, with no `aria-invalid` from Armature.
+- **Appearance:** as a text field. A value outside its bounds draws no
+  error border, because Armature draws the error border only for
+  `aria-invalid`, not for `:invalid`.
+- **Words:** none.
+
 ### Checkbox field
 
 - **Pattern:** APG Checkbox, dual-state, on the native checkbox.
