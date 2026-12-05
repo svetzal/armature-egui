@@ -56,7 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Input::min`, `Input::max` and `Input::step`, and the same on `Field`, as
   HTML's. Up and Down on a number step from the minimum, or zero, and stay
-  within the bounds. A number, date or time out of range is reported invalid
+  within the bounds; a number outside them steps only toward them, as
+  Armature's contract sets. A number, date or time out of range is reported invalid
   to assistive technology, with no error border, as Armature styles only
   `aria-invalid`. `InputType::out_of_range` makes the same check for the
   application's own error.

@@ -1256,11 +1256,23 @@ impl NumberRange {
         }
     }
 
-    /// The value one step up or down from `number`, as a browser's
-    /// `stepUp` and `stepDown`: the next value a whole number of steps from
-    /// the minimum (or zero), kept within the bounds.
+    /// The value one step up or down from `number`, as Armature's contract
+    /// sets it: the next value a whole number of steps from the minimum (or
+    /// zero), kept within the bounds. A number outside the bounds steps only
+    /// toward them, to the nearest such value inside them; a step away
+    /// leaves it as it is.
     fn step_from(&self, number: f64, up: bool) -> f64 {
         let base = self.min.unwrap_or(0.0);
+        // The greatest value a whole number of steps from the base that is
+        // not above `max`.
+        let last_under = |max: f64| base + ((max - base) / self.step).floor() * self.step;
+        if let Some(max) = self.max.filter(|max| number > *max) {
+            return if up { number } else { last_under(max) };
+        }
+        if let Some(min) = self.min.filter(|min| number < *min) {
+            // The minimum is the base, so it is a whole number of steps.
+            return if up { min } else { number };
+        }
         // Round away the float error in "how many steps", so 0.3 is three
         // steps of 0.1.
         let steps = ((number - base) / self.step * 1e9).round() / 1e9;
@@ -1269,14 +1281,12 @@ impl NumberRange {
         } else {
             steps.ceil() - 1.0
         };
-        let mut next = base + steps * self.step;
-        if let Some(max) = self.max.filter(|max| next > *max) {
-            next = base + ((max - base) / self.step).floor() * self.step;
+        let next = base + steps * self.step;
+        match (self.min, self.max) {
+            (_, Some(max)) if next > max => last_under(max).max(number),
+            (Some(min), _) if next < min => min.min(number),
+            _ => next,
         }
-        if let Some(min) = self.min.filter(|min| next < *min) {
-            next = min;
-        }
-        next
     }
 }
 
