@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::result_notice`, Armature's notice with `result` set: an atomic
+  live region, a polite status for most tones and an alert for an error.
 - The inspector templates start with a skip link to the details region,
   "Skip to " and the inspector title by default, shown only while it has the
   focus. Enter on it focuses the details region, now a complementary landmark

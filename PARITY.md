@@ -50,7 +50,7 @@ They set the build order of the missing components.
 | `page_heading` | `molecules::page_heading` | Built | |
 | `theme_switch` | `molecules::theme_switch` | Built | |
 | `field` | `molecules::Field` | Built, gaps | Text input only; `CheckboxField` is the checkbox type. No select, textarea or other input types. |
-| `notice` | `molecules::notice` | Built, gaps | No `result` option. |
+| `notice` | `molecules::notice`, `molecules::result_notice` | Built | `result_notice` is the notice with `result` set. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
 | `list_row` | `molecules::ListRow` | Built | |
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 28 |
-| Built, gaps | 15 |
+| Built | 29 |
+| Built, gaps | 14 |
 | Missing | 0 |
 | Web only | 0 |

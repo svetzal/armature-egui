@@ -498,6 +498,46 @@ pub fn notice<R>(
     shown.inner
 }
 
+/// A [`notice`] that reports the result of something the person did, such
+/// as "Record saved": Armature's notice with `result` set.
+///
+/// It is a live region, so assistive technology announces it whole when it
+/// appears or changes: an error is an alert, announced at once, and every
+/// other tone a polite status. A plain [`notice`] is static information, and
+/// has no live region even when it is an error.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Tone;
+/// use armature_egui::molecules::result_notice;
+///
+/// result_notice(ui, Tone::Success, Some("Record saved"), |ui| {
+///     ui.label("Birch is in the library.");
+/// });
+/// # });
+/// ```
+pub fn result_notice<R>(
+    ui: &mut Ui,
+    tone: Tone,
+    title: Option<&str>,
+    contents: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let (role, politeness) = if tone == Tone::Error {
+        (Role::Alert, accesskit::Live::Assertive)
+    } else {
+        (Role::Status, accesskit::Live::Polite)
+    };
+    let region = egui::UiBuilder::new().accessibility_role(role);
+    ui.scope_builder(region, |ui| {
+        ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+            node.set_live(politeness);
+            node.set_live_atomic();
+        });
+        notice(ui, tone, title, contents)
+    })
+    .inner
+}
+
 /// The words of a [`theme_switch`]. The defaults are Armature's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThemeSwitchLabels<'a> {
