@@ -5,15 +5,15 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, Input, MenuItem, Progress, Select, Spinner, Tone, label, link,
-    status,
+    self, Button, ButtonVariant, InputType, MenuItem, Progress, Spinner, Tone, link, status,
 };
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, PageHeading, RadioGroup, RadioOption,
-    RecordHeader, SwitchField, ThemeSwitchLabels, collapsible, facts, page_heading, record_header,
+    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, MultiSelectField, PageHeading,
+    RadioGroup, RadioOption, RecordHeader, SelectField, SwitchField, ThemeSwitchLabels,
+    collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Column, Density, SortDirection, cell_detail, cell_text, panel,
@@ -140,7 +140,19 @@ struct Gallery {
     table: TableState,
     trees: Trees,
     progress: Progressing,
+    order: Order,
 }
+
+/// The order form the gallery's typed inputs fill in.
+struct Order {
+    quantity: String,
+    planted: String,
+    delivery: String,
+    email: String,
+    kinds: [bool; 6],
+}
+
+const KINDS: [&str; 6] = ["Alder", "Birch", "Cedar", "Douglas fir", "Elm", "Fir"];
 
 /// The settings, progress and sections the gallery's second row shows.
 struct Progressing {
@@ -220,6 +232,13 @@ impl Default for Gallery {
                 exporting: false,
                 sections: [true, false, false],
             },
+            order: Order {
+                quantity: "3".to_owned(),
+                planted: "2026-04-15".to_owned(),
+                delivery: "09:30".to_owned(),
+                email: String::new(),
+                kinds: [false, true, false, false, false, false],
+            },
         }
     }
 }
@@ -262,14 +281,17 @@ impl Gallery {
                     .placeholder("Alder")
                     .error(error),
             );
-            let shown = label(&mut columns[0], "Group");
             let groups = ["Deciduous", "Evergreen"];
-            let group = Select::new("group", &groups, self.group).labelled_by(shown.id);
+            let group = SelectField::new("group", "Group", &groups, self.group)
+                .hint("Evergreens keep their leaves all year.");
             if let Some(chosen) = group.show(&mut columns[0]).inner {
                 self.group = chosen;
             }
-            let shown = label(&mut columns[0], "Notes");
-            columns[0].add(Input::multiline("notes", &mut self.notes, 3).labelled_by(shown.id));
+            columns[0].add(
+                Field::new("notes", "Notes", &mut self.notes)
+                    .textarea(3)
+                    .hint("Anything a visitor should know."),
+            );
             columns[0].add(
                 CheckboxField::new("Accept terms", &mut self.accepted)
                     .hint("Check the box to agree to the terms."),
@@ -292,6 +314,56 @@ impl Gallery {
             if about {
                 open_tones(&columns[1]);
             }
+        });
+    }
+
+    /// The input's types, with bounds the application checks for its own
+    /// errors, and a multiple select.
+    fn order(&mut self, ui: &mut egui::Ui) {
+        let order = &mut self.order;
+        ui.columns(2, |columns| {
+            let [left, right] = columns else { return };
+            left.set_max_width(320.0);
+            let (fewest, most) = ("1", "12");
+            let error = InputType::Number
+                .out_of_range(&order.quantity, Some(fewest), Some(most))
+                .then_some("Order 1 to 12 trees.");
+            left.add(
+                Field::new("quantity", "Quantity", &mut order.quantity)
+                    .input_type(InputType::Number)
+                    .min(fewest)
+                    .max(most)
+                    .hint("Up and Down change it by one.")
+                    .error(error),
+            );
+            let (first, last) = ("2020-01-01", "2026-12-31");
+            let error = InputType::Date
+                .out_of_range(&order.planted, Some(first), Some(last))
+                .then_some("Choose a date from 2020 to 2026.");
+            left.add(
+                Field::new("planted", "Planted", &mut order.planted)
+                    .input_type(InputType::Date)
+                    .min(first)
+                    .max(last)
+                    .hint("As 2026-04-15.")
+                    .error(error),
+            );
+            left.add(
+                Field::new("delivery", "Delivery time", &mut order.delivery)
+                    .input_type(InputType::Time)
+                    .hint("As 09:30."),
+            );
+            left.add(
+                Field::new("email", "Email", &mut order.email)
+                    .input_type(InputType::Email)
+                    .placeholder("name@example.com"),
+            );
+            let error = (!order.kinds.contains(&true)).then_some("Choose at least one kind.");
+            right.add(
+                MultiSelectField::new("kinds", "Kinds", &KINDS, &mut order.kinds)
+                    .hint("Space or a click chooses; Shift with an arrow chooses as it moves.")
+                    .error(error),
+            );
         });
     }
 
@@ -558,6 +630,8 @@ impl eframe::App for Gallery {
                 self.controls(ui);
                 ui.separator();
                 self.progressing(ui);
+                ui.separator();
+                self.order(ui);
                 ui.separator();
                 self.records(ui);
                 ui.add_space(foundations::SPACE_6);
