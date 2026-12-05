@@ -120,7 +120,8 @@ words. Behaviour not listed here follows the APG pattern.
   it. Off: a `--armature-recessed` track with a `--armature-control-border`
   border and the thumb at the inline start. On: an `--armature-accent` track
   and the thumb at the inline end, so the state is a position as well as a
-  colour. The hint and errors sit below the row, as in every field.
+  colour. A disabled switch has a dashed border and a muted thumb on the
+  canvas colour. The hint and errors sit below the row, as in every field.
 - **Words:** none by default. The label is required. The switch shows no
   "On" or "Off" words; the label names the setting.
 
