@@ -278,6 +278,9 @@ pub struct Field<'a> {
     placeholder: Option<&'a str>,
     error: Option<&'a str>,
     kind: atoms::InputType,
+    min: Option<&'a str>,
+    max: Option<&'a str>,
+    step: Option<f64>,
     rows: Option<usize>,
 }
 
@@ -292,6 +295,9 @@ impl<'a> Field<'a> {
             placeholder: None,
             error: None,
             kind: atoms::InputType::Text,
+            min: None,
+            max: None,
+            step: None,
             rows: None,
         }
     }
@@ -306,6 +312,24 @@ impl<'a> Field<'a> {
     /// [`atoms::InputType::Text`].
     pub fn input_type(mut self, kind: atoms::InputType) -> Self {
         self.kind = kind;
+        self
+    }
+
+    /// The least value, as [`atoms::Input::min`].
+    pub fn min(mut self, min: &'a str) -> Self {
+        self.min = Some(min);
+        self
+    }
+
+    /// The greatest value, as [`atoms::Input::max`].
+    pub fn max(mut self, max: &'a str) -> Self {
+        self.max = Some(max);
+        self
+    }
+
+    /// How far Up and Down step a number, as [`atoms::Input::step`].
+    pub fn step(mut self, step: f64) -> Self {
+        self.step = Some(step);
         self
     }
 
@@ -335,10 +359,21 @@ impl Widget for Field<'_> {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
             let label = atoms::label(ui, self.label);
-            let input = match self.rows {
-                Some(rows) => atoms::Input::multiline(self.id_salt, self.value, rows),
-                None => atoms::Input::new(self.id_salt, self.value).input_type(self.kind),
+            let mut input = if let Some(rows) = self.rows {
+                atoms::Input::multiline(self.id_salt, self.value, rows)
+            } else {
+                atoms::Input::new(self.id_salt, self.value).input_type(self.kind)
             };
+            // A text area is always text, so its input ignores the bounds.
+            if let Some(min) = self.min {
+                input = input.min(min);
+            }
+            if let Some(max) = self.max {
+                input = input.max(max);
+            }
+            if let Some(step) = self.step {
+                input = input.step(step);
+            }
             let mut input = input.labelled_by(label.id).invalid(self.error.is_some());
             if let Some(placeholder) = self.placeholder {
                 input = input.placeholder(placeholder);

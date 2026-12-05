@@ -26,7 +26,7 @@ They set the build order of the missing components.
 | `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
 | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Built | The consumer's inline SVG is `Glyph::Svg`, drawn as the base set is: stroked `path`, `circle`, `line` and `rect` outlines in 24 by 24. Fills and other elements, which a browser would render, are not drawn (README, known gaps). |
-| `input` | `atoms::Input` | Built, gaps | `InputType` gives the text, password, email, url, tel, search, number, date and time types their roles; Up and Down step a number by one. Every type is typed into a text field: no date or time picker, and no `min`, `max` or `step`. A checkbox is `molecules::CheckboxField`. |
+| `input` | `atoms::Input` | Built, gaps | `InputType` gives the text, password, email, url, tel, search, number, date and time types their roles; `min`, `max` and `step` bound Up and Down on a number, and a number, date or time out of range is reported invalid to assistive technology with no error border, as Armature styles only `aria-invalid`. Every type is typed into a text field: no date or time picker. A checkbox is `molecules::CheckboxField`. |
 | `select` | `atoms::Select`, `atoms::MultiSelect` | Built | `multiple` is `MultiSelect`, a list box with the WAI-ARIA recommended selection model and Armature's tokens, where a browser draws its own list box with the platform's keys. |
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | `atoms::MenuItem` | Built | |
@@ -49,7 +49,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `page_heading` | `molecules::page_heading` | Built | |
 | `theme_switch` | `molecules::theme_switch` | Built | |
-| `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option; `MultiSelectField` is the select type with `multiple`. `CheckboxField` and `SwitchField` are the checkbox and switch types. The gap is the input's: no date or time picker. |
+| `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option; `MultiSelectField` is the select type with `multiple`. `CheckboxField` and `SwitchField` are the checkbox and switch types. `Field` passes `min`, `max` and `step` to its input. The gap is the input's: no date or time picker. |
 | `notice` | `molecules::notice`, `molecules::result_notice` | Built | `result_notice` is the notice with `result` set. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
