@@ -79,7 +79,7 @@ egui counterpart.
 | Armature level | Armature name | armature-egui | Notes |
 | --- | --- | --- | --- |
 | Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
-| Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone and leading or trailing icons. |
+| Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
@@ -94,10 +94,16 @@ egui counterpart.
 | Layouts | `grid` | `layouts::grid` | Equal columns at least 192 points wide, as many as fit; one column below 520 points. |
 | Layouts | `split` | `layouts::split` | Two equal regions side by side; stacked when two 192 point regions no longer fit. |
 | Layouts | the `armature-nav-layout` container | `layouts::nav_layout` | A region whose width decides between a grouped navigation's links and its picker; the app shell's content area is one. |
+| Atoms | `spinner` | `atoms::Spinner` | A turning ring, a polite status named "Loading" unless given other words, which it can show. |
+| Atoms | `progress` | `atoms::Progress` | A labelled bar: determinate with its value words, the percentage by default, or indeterminate with a moving segment. |
+| Atoms | `disclosure` | `atoms::disclosure` | A full-width button with a chevron that shows or hides the content it controls. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
 | Molecules | `field` (checkbox) | `molecules::CheckboxField` | A box before its emphasised label in one clickable row, with hint and error beneath. |
+| Molecules | `field` (switch) | `molecules::SwitchField` | A setting that applies at once: a track and thumb before the label in one clickable row, with hint and error beneath. |
+| Molecules | `radio_group` | `molecules::RadioGroup` | A legend above one radio per row, some of them disabled `RadioOption`s; one Tab stop, the arrow keys move and check. |
+| Molecules | `collapsible` | `molecules::collapsible` | A disclosure button and the content it shows while the application keeps it open. |
 | Molecules | `notice` | `molecules::notice`, `molecules::result_notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. `result_notice` reports a result: an atomic polite status, or an alert for an error. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
@@ -480,6 +486,10 @@ contract:
   `atoms::icon` takes an `Icon` from the base set only; draw any other glyph
   with egui's painter or an `egui::Image`. `IconButton` takes a base-set
   glyph too, so Armature's consumer-glyph icon button has no counterpart.
+- Reduced motion: egui does not read the platform's reduced-motion setting.
+  The spinner and indeterminate progress stand still when
+  `foundations::reduced_motion` is true, which is when the application sets
+  `egui::Style::animation_time` to zero.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 

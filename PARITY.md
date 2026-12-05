@@ -78,8 +78,8 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `app_shell` | `templates::AppShell` | Built | The top actions, heading actions and content slots are one closure told which `ShellPart` to draw, an API shape the contract leaves to each side. The footnote slot is `SideNav::footnote_ui`. `focus_heading` is the counterpart of `heading_rest`: the application asks for it in the frame after the rail changes the page. |
-| `table_inspector` | `templates::TableInspector` | Built | The toolbar's `actions` slot is `actions`. The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
-| `list_inspector` | `templates::ListInspector` | Built | The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
+| `table_inspector` | `templates::TableInspector` | Built | The toolbar's `actions` slot is `actions`. |
+| `list_inspector` | `templates::ListInspector` | Built | |
 
 ## New in both libraries
 
@@ -95,12 +95,18 @@ registry lists it.
 | `dialog` | `organisms::Dialog` | Built | The actions slot is `show_with_actions`. |
 | `sheet` | `organisms::Sheet` | Built | `.modal(false)` for the non-modal sheet. |
 | `tabs` | `organisms::Tabs` | Built | The panel takes the selected index; the caller selects on `chosen`. |
+| `field` type `switch` | `molecules::SwitchField` | Built | Contract: "Switch field". The application owns the `bool` and applies it on `changed`; there is no form submission, so no "true" or "false" values. |
+| `radio_group` | `molecules::RadioGroup`, `molecules::RadioOption` | Built | The application owns the checked index, `None` for none. The circle is drawn in Armature's colours where a browser draws its own native radio, so the unchecked circle in the dark appearance is Armature's paper, not the browser's grey. |
+| `progress` | `atoms::Progress` | Built | Reduced motion follows `foundations::reduced_motion`, because egui does not read the platform's setting (see the README's known gaps). The value words have proportional figures, as all text here does. |
+| `spinner`, `button` `busy` | `atoms::Spinner`, `atoms::Button::busy` | Built | The application sets `busy`; nothing makes a button busy by itself, as the contract says of LiveView. Reduced motion as for `progress`. |
+| `disclosure` | `atoms::disclosure` | Built | The caller gives the content's `Id`, which the button controls while expanded. |
+| `collapsible` | `molecules::collapsible` | Built | An accordion is collapsibles in a `Ui` with no vertical item spacing, where Armature's block layout stacks them flush. |
 
 ## Counts
 
 | State | Count |
 | --- | --- |
-| Built | 33 |
+| Built | 39 |
 | Built, gaps | 10 |
 | Missing | 0 |
 | Web only | 0 |

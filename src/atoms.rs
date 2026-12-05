@@ -30,6 +30,10 @@ pub enum ButtonVariant {
 /// disabled treatment for every variant and tone: the canvas surface, muted
 /// words and a dashed boundary. It cannot be focused or clicked.
 ///
+/// Set [`Button::busy`] while the action the button started runs: the button
+/// keeps its size, colours and name, shows a spinner over its words and
+/// reports no click, and it stays a Tab stop that keeps the focus.
+///
 /// In a layout that justifies across, such as [`Layout::top_down_justified`],
 /// a button with words fills the width, as a vertical toolbar's buttons do.
 /// An icon-only button keeps its size.
@@ -57,6 +61,7 @@ pub struct Button<'a> {
     icon_only: bool,
     pressed: Option<bool>,
     id: Option<egui::Id>,
+    busy: bool,
 }
 
 impl<'a> Button<'a> {
@@ -72,6 +77,7 @@ impl<'a> Button<'a> {
             icon_only: false,
             pressed: None,
             id: None,
+            busy: false,
         }
     }
 
@@ -98,6 +104,18 @@ impl<'a> Button<'a> {
     /// A decorative glyph after the words, such as a menu trigger's chevron.
     pub fn trailing_icon(mut self, icon: Icon) -> Self {
         self.trailing_icon = Some(icon);
+        self
+    }
+
+    /// Mark the button busy while the action it started runs, and clear it
+    /// when the action ends. A busy button keeps its size, its variant's
+    /// colours and its name, and shows a spinner centred over its words,
+    /// which keep their space unseen. It is reported busy and disabled, stays
+    /// a Tab stop that keeps the focus, and reports no click for a pointer,
+    /// Enter or Space. The busy state is not announced; report the outcome,
+    /// such as with [`crate::molecules::result_notice`].
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
         self
     }
 
@@ -251,15 +269,22 @@ impl egui::Widget for Button<'_> {
             }
             None => ui.allocate_exact_size(size, Sense::click()),
         };
+        let acts = enabled && !self.busy;
         response.widget_info(|| {
-            let mut info = WidgetInfo::labeled(Role::Button, enabled, self.label);
+            let mut info = WidgetInfo::labeled(Role::Button, acts, self.label);
             info.selected = self.pressed;
             info
         });
+        if self.busy {
+            ui.ctx().accesskit_node_builder(response.id, accesskit::Node::set_busy);
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
+            }
+        }
         if self.icon_only {
             response = response.on_hover_text(self.label);
         }
-        if !enabled {
+        if !acts {
             response.flags.remove(egui::response::Flags::CLICKED);
             response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
         }
@@ -267,7 +292,7 @@ impl egui::Widget for Button<'_> {
         // egui fades a disabled `Ui`; Armature's disabled treatment is
         // already muted, so it is drawn at full opacity.
         painter.set_opacity(1.0);
-        let pressed = enabled && response.is_pointer_button_down_on();
+        let pressed = acts && response.is_pointer_button_down_on();
         let rect = rect.translate(egui::vec2(
             0.0,
             if pressed {
@@ -276,7 +301,12 @@ impl egui::Widget for Button<'_> {
                 0.0
             },
         ));
-        let ink = self.paint_surface(&painter, rect, p, enabled, response.hovered());
+        let ink = self.paint_surface(&painter, rect, p, enabled, acts && response.hovered());
+        if self.busy && enabled {
+            paint_ring(ui, &painter, rect.center(), ink);
+            focus_ring(ui, &response, p);
+            return response;
+        }
         let content = if self.icon_only {
             glyph
         } else {
@@ -306,6 +336,349 @@ impl egui::Widget for Button<'_> {
         response
     }
 }
+
+/// Armature's spinner ring: a circle the icon size across, in `colour`, with
+/// its upper inline-start quarter cut away, turning once every
+/// [`foundations::DURATION_LOOP`] seconds, or standing still when
+/// [`foundations::reduced_motion`].
+fn paint_ring(ui: &Ui, painter: &egui::Painter, centre: egui::Pos2, colour: egui::Color32) {
+    const STEPS: u16 = 24;
+    let width = foundations::BORDER_WIDTH * 2.0;
+    let radius = (foundations::TEXT_LARGE - width) / 2.0;
+    let turn = if foundations::reduced_motion(ui) {
+        0.0
+    } else {
+        ui.ctx().request_repaint();
+        let time = ui.input(|input| input.time);
+        // The fraction of a turn is below one, so f32 holds it closely.
+        #[allow(clippy::cast_possible_truncation)]
+        let fraction = (time / foundations::DURATION_LOOP).fract() as f32;
+        fraction * std::f32::consts::TAU
+    };
+    // Three quarters drawn, clockwise from the top to the inline start.
+    let sweep = std::f32::consts::TAU * 0.75;
+    let start = -std::f32::consts::FRAC_PI_2 + turn;
+    let points = (0..=STEPS)
+        .map(|step| {
+            let angle = start + sweep * f32::from(step) / f32::from(STEPS);
+            centre + radius * egui::vec2(angle.cos(), angle.sin())
+        })
+        .collect();
+    painter.add(egui::Shape::line(points, Stroke::new(width, colour)));
+}
+
+/// A turning ring that says something is loading: Armature's `spinner`
+/// atom, a polite status.
+///
+/// The status is named by its words, "Loading" by default, which are hidden
+/// unless [`Spinner::show_label`] shows them beside the ring. The ring is the
+/// icon size in the text colour, turns once a second, and stands still when
+/// [`foundations::reduced_motion`]. The spinner takes no focus. Inside a
+/// button, set [`Button::busy`] instead.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Spinner;
+///
+/// ui.add(Spinner::new().label("Loading examples").show_label());
+/// # });
+/// ```
+#[derive(Clone, Copy, Debug)]
+#[must_use = "add the spinner with `ui.add(spinner)`"]
+pub struct Spinner<'a> {
+    label: &'a str,
+    show_label: bool,
+}
+
+impl Default for Spinner<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<'a> Spinner<'a> {
+    /// A spinner named "Loading", its words hidden.
+    pub fn new() -> Self {
+        Self {
+            label: "Loading",
+            show_label: false,
+        }
+    }
+
+    /// The words that name the status. Default "Loading".
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
+    }
+
+    /// Show the words beside the ring.
+    pub fn show_label(mut self) -> Self {
+        self.show_label = true;
+        self
+    }
+}
+
+impl egui::Widget for Spinner<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let colour = ui.visuals().text_color();
+        let ring = foundations::TEXT_LARGE;
+        let words = self.show_label.then(|| {
+            ui.painter().layout_no_wrap(
+                self.label.to_owned(),
+                egui::FontId::proportional(foundations::TEXT_BASE),
+                colour,
+            )
+        });
+        let width = words
+            .as_ref()
+            .map_or(ring, |words| ring + foundations::SPACE_CONTROL + words.size().x);
+        let height = words.as_ref().map_or(ring, |words| words.size().y.max(ring));
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+        let centre = egui::pos2(rect.left() + ring / 2.0, rect.center().y);
+        paint_ring(ui, ui.painter(), centre, colour);
+        if let Some(words) = words {
+            let at = egui::pos2(
+                rect.left() + ring + foundations::SPACE_CONTROL,
+                rect.center().y - words.size().y / 2.0,
+            );
+            ui.painter().galley(at, words, colour);
+        }
+        response.widget_info(|| WidgetInfo::labeled(Role::Status, true, self.label));
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_live(accesskit::Live::Polite);
+        });
+        response
+    }
+}
+
+/// A labelled progress bar: Armature's `progress` atom, with the
+/// progressbar role.
+///
+/// [`Progress::new`] is indeterminate: a short accent segment moves along
+/// the track, or stands at its inline start when
+/// [`foundations::reduced_motion`]. [`Progress::value`] makes it determinate:
+/// the bar fills to the value out of the maximum, and the value words, the
+/// rounded percentage unless [`Progress::value_label`] gives others, stand at
+/// the end of the label row and are the bar's value text. The label names
+/// the bar. Progress takes no focus and is not a live region; report the
+/// outcome with a notice or a toast.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Progress;
+///
+/// ui.add(Progress::new("Uploading").value(3.0, 8.0).value_label("3 of 8 files"));
+/// ui.add(Progress::new("Preparing the export"));
+/// # });
+/// ```
+#[derive(Clone, Copy, Debug)]
+#[must_use = "add the progress bar with `ui.add(progress)`"]
+pub struct Progress<'a> {
+    label: &'a str,
+    value: Option<(f32, f32)>,
+    value_label: Option<&'a str>,
+}
+
+impl<'a> Progress<'a> {
+    /// Indeterminate progress named `label`.
+    pub fn new(label: &'a str) -> Self {
+        Self {
+            label,
+            value: None,
+            value_label: None,
+        }
+    }
+
+    /// Determinate progress: `value` done out of `max`. A value outside
+    /// zero to `max` fills the bar no further than its ends.
+    pub fn value(mut self, value: f32, max: f32) -> Self {
+        self.value = Some((value, max));
+        self
+    }
+
+    /// The value words of determinate progress, such as "3 of 8 files".
+    /// Default the rounded percentage, such as "40%".
+    pub fn value_label(mut self, words: &'a str) -> Self {
+        self.value_label = Some(words);
+        self
+    }
+
+    /// The share done, from zero to one, of determinate progress.
+    fn fraction(&self) -> Option<f32> {
+        self.value.map(|(value, max)| {
+            if max > 0.0 {
+                (value / max).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        })
+    }
+
+    /// The value words of determinate progress.
+    fn value_words(&self) -> Option<String> {
+        let (value, max) = self.value?;
+        Some(self.value_label.map_or_else(
+            || {
+                let percent = if max > 0.0 { value / max * 100.0 } else { 0.0 };
+                format!("{}%", percent.round())
+            },
+            str::to_owned,
+        ))
+    }
+}
+
+impl egui::Widget for Progress<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        let width = ui.available_width();
+        let label = ui.painter().layout_no_wrap(
+            self.label.to_owned(),
+            foundations::emphasis(ui, foundations::TEXT_CONTROL),
+            p.ink,
+        );
+        let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+        let words = self.value_words();
+        let height = line + foundations::SPACE_2 + foundations::SPACE_2;
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+        let painter = ui.painter();
+        painter.galley(
+            egui::pos2(rect.left(), rect.top() + (line - label.size().y) / 2.0),
+            label,
+            p.ink,
+        );
+        if let Some(words) = &words {
+            let galley = painter.layout_no_wrap(
+                words.clone(),
+                egui::FontId::proportional(foundations::TEXT_CONTROL),
+                p.muted,
+            );
+            let at = egui::pos2(
+                rect.right() - galley.size().x,
+                rect.top() + (line - galley.size().y) / 2.0,
+            );
+            painter.galley(at, galley, p.muted);
+        }
+        let bar = Rect::from_min_max(
+            egui::pos2(rect.left(), rect.bottom() - foundations::SPACE_2),
+            rect.max,
+        );
+        painter.rect(
+            bar,
+            foundations::RADIUS_SMALL,
+            p.recessed,
+            Stroke::new(foundations::BORDER_WIDTH, p.control_border),
+            egui::StrokeKind::Inside,
+        );
+        let inner = bar.shrink(foundations::BORDER_WIDTH);
+        let radius = foundations::RADIUS_SMALL - foundations::BORDER_WIDTH;
+        let done = if let Some(fraction) = self.fraction() {
+            Rect::from_min_size(inner.min, egui::vec2(inner.width() * fraction, inner.height()))
+        } else {
+            let segment = inner.width() * INDETERMINATE_SHARE;
+            let along = if foundations::reduced_motion(ui) {
+                0.0
+            } else {
+                ui.ctx().request_repaint();
+                sweep(ui.input(|input| input.time))
+            };
+            Rect::from_min_size(
+                egui::pos2(inner.left() + (inner.width() - segment) * along, inner.top()),
+                egui::vec2(segment, inner.height()),
+            )
+        };
+        if done.width() > 0.0 {
+            painter.rect_filled(done, radius, p.accent);
+        }
+        response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, self.label));
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            if let (Some((value, max)), Some(words)) = (self.value, words) {
+                node.set_numeric_value(f64::from(value));
+                node.set_min_numeric_value(0.0);
+                node.set_max_numeric_value(f64::from(max));
+                node.set_value(words);
+            }
+        });
+        response
+    }
+}
+
+/// The share of the track indeterminate progress's segment covers.
+const INDETERMINATE_SHARE: f32 = 0.3;
+
+/// How far along the track, from zero to one, indeterminate progress's
+/// segment stands at `time` seconds: across in one loop duration, then back.
+fn sweep(time: f64) -> f32 {
+    let phase = (time / foundations::DURATION_LOOP).rem_euclid(2.0);
+    let along = if phase <= 1.0 { phase } else { 2.0 - phase };
+    // A share from zero to one keeps its value as f32.
+    #[allow(clippy::cast_possible_truncation)]
+    let along = along as f32;
+    along
+}
+
+/// A disclosure button that shows or hides the content it controls:
+/// Armature's `disclosure` atom. [`crate::molecules::collapsible`] draws its
+/// button with it.
+///
+/// The button spans its row, at least the target size tall, with emphasised
+/// ink words after a chevron that points to the inline end while collapsed
+/// and down while `expanded`. It is reported expanded or collapsed, and
+/// controls `content`, the id of the content's [`Ui`], while expanded. It is
+/// one Tab stop; Enter, Space and a click report a click, and the caller
+/// flips `expanded`.
+pub fn disclosure(ui: &mut Ui, words: &str, expanded: bool, content: egui::Id) -> Response {
+    let p = foundations::palette(ui);
+    let enabled = ui.is_enabled();
+    let ink = if enabled { p.ink } else { p.muted };
+    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+    let format = egui::TextFormat {
+        line_height: Some(line),
+        font_id: foundations::emphasis(ui, foundations::TEXT_CONTROL),
+        color: ink,
+        ..Default::default()
+    };
+    let mut job = egui::text::LayoutJob::single_section(words.to_owned(), format);
+    job.wrap.max_width = (ui.available_width() - DISCLOSURE_INDENT - foundations::SPACE_2).max(0.0);
+    let galley = ui.painter().layout_job(job);
+    // A row count is small, so it is exact as a float.
+    #[allow(clippy::cast_precision_loss)]
+    let lines = galley.rows.len() as f32 * line;
+    let height = (lines + foundations::SPACE_CONTROL * 2.0).max(foundations::target_size(ui));
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, words));
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_expanded(expanded);
+        if expanded {
+            node.push_controlled(content.accesskit_id());
+        }
+    });
+    let painter = ui.painter();
+    if enabled && response.hovered() {
+        painter.rect_filled(rect, foundations::RADIUS_BASE, p.hover);
+    }
+    let glyph = foundations::TEXT_LARGE;
+    let centre = egui::pos2(rect.left() + foundations::SPACE_2 + glyph / 2.0, rect.center().y);
+    let toward = if expanded {
+        egui::Vec2::DOWN
+    } else {
+        egui::Vec2::RIGHT
+    };
+    // The chevron's square turns about the centre of the icon box.
+    paint_chevron(painter, centre, toward, ink);
+    painter.galley(
+        egui::pos2(rect.left() + DISCLOSURE_INDENT, rect.center().y - lines / 2.0),
+        galley,
+        ink,
+    );
+    focus_ring(ui, &response, p);
+    response
+}
+
+/// Where a disclosure's words start, and its content with them: the inline
+/// padding, the icon box and the gap after it.
+pub(crate) const DISCLOSURE_INDENT: f32 =
+    foundations::SPACE_2 + foundations::TEXT_LARGE + foundations::SPACE_CONTROL;
 
 /// `--armature-hover-mix`: how much ink a hovered button's fill takes.
 const HOVER_MIX: f32 = 0.05;
@@ -1065,24 +1438,30 @@ fn paint_select(ui: &Ui, response: &Response, words: &str, font: &egui::FontId, 
     focus_ring(ui, response, p);
 }
 
-/// `--armature-chevron-size`: the side of the square whose two edges draw a
-/// select's chevron.
-const CHEVRON_SIZE: f32 = 5.0;
-
 /// Armature's select chevron: two edges of a small square turned 45
 /// degrees, 16 points in from the trailing edge of `rect`.
 fn chevron(ui: &Ui, rect: Rect, colour: egui::Color32) {
+    let size = foundations::CHEVRON_SIZE;
     let centre = egui::pos2(
-        rect.right() - foundations::SPACE_4 - CHEVRON_SIZE / 2.0,
-        rect.center().y - CHEVRON_SIZE * 0.75 + CHEVRON_SIZE / 2.0,
+        rect.right() - foundations::SPACE_4 - size / 2.0,
+        rect.center().y - size * 0.75 + size / 2.0,
     );
-    let reach = CHEVRON_SIZE * std::f32::consts::FRAC_1_SQRT_2;
-    ui.painter().add(egui::Shape::line(
-        vec![
-            centre + egui::vec2(-reach, 0.0),
-            centre + egui::vec2(0.0, reach),
-            centre + egui::vec2(reach, 0.0),
-        ],
+    paint_chevron(ui.painter(), centre, egui::Vec2::DOWN, colour);
+}
+
+/// Armature's chevron: two edges of a square [`foundations::CHEVRON_SIZE`]
+/// across, centred on `centre` and turned so their corner points `toward`,
+/// a unit direction.
+pub(crate) fn paint_chevron(
+    painter: &egui::Painter,
+    centre: egui::Pos2,
+    toward: egui::Vec2,
+    colour: egui::Color32,
+) {
+    let reach = foundations::CHEVRON_SIZE * std::f32::consts::FRAC_1_SQRT_2;
+    let across = toward.rot90() * reach;
+    painter.add(egui::Shape::line(
+        vec![centre - across, centre + toward * reach, centre + across],
         Stroke::new(foundations::BORDER_WIDTH, colour),
     ));
 }
@@ -1224,7 +1603,7 @@ fn select_options(
 }
 
 /// The dash and gap length of a dashed boundary.
-const DASH: f32 = 3.0;
+pub(crate) const DASH: f32 = 3.0;
 
 /// A named way to somewhere else: accent words, underlined.
 ///
@@ -1465,6 +1844,23 @@ pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, colour: egui::Colo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_indeterminate_segment_crosses_in_one_loop_and_comes_back_in_the_next() {
+        assert_eq!(sweep(0.0), 0.0);
+        assert_eq!(sweep(0.25), 0.25);
+        assert_eq!(sweep(1.0), 1.0);
+        assert_eq!(sweep(1.5), 0.5);
+        assert_eq!(sweep(2.0), 0.0);
+    }
+
+    #[test]
+    fn determinate_progress_words_default_to_the_rounded_percentage() {
+        assert_eq!(Progress::new("Import").value(1.0, 3.0).value_words().as_deref(), Some("33%"));
+        assert_eq!(Progress::new("Import").value(0.0, 0.0).fraction(), Some(0.0));
+        assert_eq!(Progress::new("Import").value(5.0, 4.0).fraction(), Some(1.0));
+        assert_eq!(Progress::new("Import").value_words(), None);
+    }
 
     #[test]
     fn option_runs_name_each_group_and_keep_the_options_between_them() {
