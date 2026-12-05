@@ -497,7 +497,8 @@ contract:
   hidden, and Up and Down step a number by its `step` within its `min` and
   `max`. A value out of range is reported invalid to assistive technology,
   as a browser reports it, with no error border, as in Armature. A browser
-  also offers date and time pickers; here the person types the value.
+  also offers date and time pickers, and steps and tabs between a date's or
+  time's parts; here the person types the whole value.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
   drawn the way the base set is drawn: stroked outlines from `path`,
   `circle`, `line` and `rect` in a 24 by 24 space. Armature's inline SVG is

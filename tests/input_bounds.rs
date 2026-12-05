@@ -76,14 +76,41 @@ fn up_stops_at_the_maximum_and_down_at_the_minimum() {
     assert_eq!(harness.state(), "0");
 }
 
+/// The contract's example: `min` 1, `max` 10, `step` 3, so 1, 4, 7 and 10.
+fn one_to_ten_by_three(value: &str) -> Harness<'static, String> {
+    number(value, Some("1"), Some("10"), Some(3.0))
+}
+
 #[test]
-fn a_value_outside_the_bounds_steps_back_inside_them() {
-    let mut harness = number("-3", Some("0"), Some("10"), None);
+fn above_its_maximum_a_number_steps_down_into_range_and_not_up() {
+    let mut harness = one_to_ten_by_three("12");
+    press(&mut harness, &[Key::ArrowDown]);
+    assert_eq!(harness.state(), "10");
+    press(&mut harness, &[Key::ArrowDown]);
+    assert_eq!(harness.state(), "7");
+    let mut harness = one_to_ten_by_three("12");
     press(&mut harness, &[Key::ArrowUp]);
-    assert_eq!(harness.state(), "0");
+    assert_eq!(harness.state(), "12", "a step away does nothing");
+}
+
+#[test]
+fn below_its_minimum_a_number_steps_up_into_range_and_not_down() {
+    let mut harness = one_to_ten_by_three("-2");
+    press(&mut harness, &[Key::ArrowUp]);
+    assert_eq!(harness.state(), "1");
+    let mut harness = one_to_ten_by_three("-2");
+    press(&mut harness, &[Key::ArrowDown]);
+    assert_eq!(harness.state(), "-2", "a step away does nothing");
+}
+
+#[test]
+fn a_maximum_off_the_steps_holds_a_number_at_the_last_step_under_it() {
     let mut harness = number("12", Some("0"), Some("10"), Some(4.0));
+    press(&mut harness, &[Key::ArrowDown]);
+    assert_eq!(harness.state(), "8");
+    let mut harness = number("9.5", None, Some("9.8"), None);
     press(&mut harness, &[Key::ArrowUp]);
-    assert_eq!(harness.state(), "8", "the greatest step within the maximum");
+    assert_eq!(harness.state(), "9.5", "Up never moves a number down");
 }
 
 #[test]
