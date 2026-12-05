@@ -6,6 +6,49 @@ use egui::{Color32, Painter, Pos2, Rect, Stroke};
 /// The Lucide glyphs, one per line: a name, a tab, and SVG markup.
 const GLYPHS: &str = include_str!("../assets/icons/lucide.txt");
 
+/// A decorative glyph: one of the base set, or the application's own,
+/// written as SVG markup the way the base set is.
+///
+/// An [`Icon`] becomes a glyph wherever one is taken, so most callers name a
+/// base-set icon and never write `Glyph`.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms;
+/// use armature_egui::icons::{Glyph, Icon};
+///
+/// atoms::icon(ui, Icon::Plus);
+/// atoms::icon(ui, Glyph::Svg(r#"<path d="M4 12h16" /><circle cx="12" cy="12" r="3" />"#));
+/// # });
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Glyph<'a> {
+    /// A glyph from the base set.
+    Icon(Icon),
+    /// The application's own glyph, Armature's inline SVG icon: the inner
+    /// markup of a 24 by 24 Lucide-style SVG, drawn stroked 2 wide with round
+    /// caps in the text colour, as Armature draws it in `currentColor`. Its
+    /// `path` (with every command), `circle`, `line` and `rect` elements are
+    /// drawn as outlines; any other element, and any fill, is not drawn.
+    Svg(&'a str),
+}
+
+impl From<Icon> for Glyph<'_> {
+    fn from(icon: Icon) -> Self {
+        Self::Icon(icon)
+    }
+}
+
+impl Glyph<'_> {
+    /// The glyph's outlines in its 24 by 24 drawing space.
+    fn outlines(self) -> Vec<Outline> {
+        match self {
+            Self::Icon(icon) => icon.outlines(),
+            Self::Svg(markup) => outlines(markup),
+        }
+    }
+}
+
 /// A glyph from Armature's base icon set, named as in Lucide.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
@@ -165,14 +208,19 @@ impl Icon {
     }
 }
 
-/// Draw `icon` in `rect` in `colour`, with Lucide's stroke of 2 in 24.
-pub(crate) fn paint(painter: &Painter, rect: Rect, icon: Icon, colour: Color32) {
+/// Draw `glyph` in `rect` in `colour`, with Lucide's stroke of 2 in 24.
+pub(crate) fn paint<'a>(
+    painter: &Painter,
+    rect: Rect,
+    glyph: impl Into<Glyph<'a>>,
+    colour: Color32,
+) {
     let scale = rect.width().min(rect.height()) / VIEW_BOX;
     let width = STROKE * scale;
     let stroke = Stroke::new(width, colour);
     let place =
         |point: Pos2| rect.center() + (point.to_vec2() - egui::Vec2::splat(VIEW_BOX / 2.0)) * scale;
-    for outline in icon.outlines() {
+    for outline in glyph.into().outlines() {
         let points: Vec<Pos2> = outline.points.iter().map(|point| place(*point)).collect();
         if outline.closed {
             painter.add(egui::Shape::closed_line(points, stroke));

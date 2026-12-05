@@ -25,7 +25,7 @@ They set the build order of the missing components.
 | `eyebrow` | `atoms::eyebrow` | Built | |
 | `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
-| `icon` | `atoms::icon`, `icons::Icon` | Built, gaps | Base set only: no consumer inline SVG. |
+| `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Built | The consumer's inline SVG is `Glyph::Svg`, drawn as the base set is: stroked `path`, `circle`, `line` and `rect` outlines in 24 by 24. Fills and other elements, which a browser would render, are not drawn (README, known gaps). |
 | `input` | `atoms::Input` | Built, gaps | Text and password only: no number, date or email types. A checkbox is `molecules::CheckboxField`. |
 | `select` | `atoms::Select` | Built, gaps | One choice only: no `multiple` list box. |
 | `textarea` | `atoms::Input::multiline` | Built | |
@@ -56,7 +56,7 @@ They set the build order of the missing components.
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built | Values have tabular figures from `foundations::tabular`. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates. Its `actions` slot is the templates' `actions`. |
-| `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
+| `icon_button` | `molecules::IconButton` | Built | Takes a base-set `Icon` or the consumer's `Glyph::Svg`. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
 | `record_header` | `molecules::record_header` | Built | |
@@ -106,8 +106,8 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 41 |
-| Built, gaps | 8 |
+| Built | 43 |
+| Built, gaps | 6 |
 | Missing | 0 |
 | Web only | 0 |
 

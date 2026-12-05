@@ -2,7 +2,7 @@
 
 use crate::a11y::BoundedScope as _;
 use crate::foundations::{self, Palette};
-use crate::icons::{self, Icon};
+use crate::icons::{self, Glyph};
 use crate::keys;
 use egui::{
     AsIdSalt, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Stroke, Ui,
@@ -56,8 +56,8 @@ pub struct Button<'a> {
     label: &'a str,
     variant: ButtonVariant,
     tone: Tone,
-    icon: Option<Icon>,
-    trailing_icon: Option<Icon>,
+    icon: Option<Glyph<'a>>,
+    trailing_icon: Option<Glyph<'a>>,
     held: bool,
     icon_only: bool,
     pressed: Option<bool>,
@@ -96,15 +96,15 @@ impl<'a> Button<'a> {
         self
     }
 
-    /// A decorative glyph before the words.
-    pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+    /// A decorative glyph before the words: an [`icons::Icon`] or a [`Glyph`].
+    pub fn icon(mut self, icon: impl Into<Glyph<'a>>) -> Self {
+        self.icon = Some(icon.into());
         self
     }
 
     /// A decorative glyph after the words, such as a menu trigger's chevron.
-    pub fn trailing_icon(mut self, icon: Icon) -> Self {
-        self.trailing_icon = Some(icon);
+    pub fn trailing_icon(mut self, icon: impl Into<Glyph<'a>>) -> Self {
+        self.trailing_icon = Some(icon.into());
         self
     }
 
@@ -314,7 +314,7 @@ impl egui::Widget for Button<'_> {
             galley.size().x + glyph_room
         };
         let mut x = rect.center().x - content / 2.0;
-        let glyph_at = |painter: &egui::Painter, icon: Icon, x: &mut f32| {
+        let glyph_at = |painter: &egui::Painter, icon: Glyph<'_>, x: &mut f32| {
             let square = Rect::from_min_size(
                 egui::pos2(*x, rect.center().y - glyph / 2.0),
                 egui::Vec2::splat(glyph),
@@ -1673,13 +1673,13 @@ pub(crate) fn activate_as_link(ui: &Ui, response: &mut Response) {
 }
 
 /// A decorative glyph, `--armature-text-large` square, in the [`Ui`]'s text
-/// colour: Armature's `icon` atom. The glyphs are
-/// [`Icon`]s.
+/// colour: Armature's `icon` atom. The glyph is an [`icons::Icon`] from the base
+/// set or the application's own [`Glyph::Svg`].
 ///
 /// It is hidden from assistive technology. Put the accessible name on the
 /// control around it, as [`crate::atoms::button`] words or an icon button's
 /// label. Returns the square it was drawn in.
-pub fn icon(ui: &mut Ui, icon: Icon) -> Rect {
+pub fn icon<'a>(ui: &mut Ui, icon: impl Into<Glyph<'a>>) -> Rect {
     let (_, rect) = ui.allocate_space(egui::Vec2::splat(foundations::TEXT_LARGE));
     icons::paint(ui.painter(), rect, icon, ui.visuals().text_color());
     rect
