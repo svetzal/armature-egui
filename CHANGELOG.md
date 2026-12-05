@@ -51,6 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `atoms::MultiSelect`, Armature's `select` with `multiple`: a
+  multi-selectable list box with the WAI-ARIA recommended selection model.
+  Up, Down, Home and End move the focus, Space and a click choose or
+  unchoose, and Shift with Up or Down moves and chooses.
+  `molecules::MultiSelectField` gives it a label, hint and error.
 - `molecules::SelectField`, Armature's `field` of type `select`: a `Select`
   named by its visible label and described by its hint and error.
   `Field::input_type` and `Field::textarea` give a field the input's types
