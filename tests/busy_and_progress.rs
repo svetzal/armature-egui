@@ -139,3 +139,61 @@ fn progress_spans_its_container_with_the_label_row_above_an_8_point_bar() {
     assert_eq!(bar.rect().width(), 800.0 - 16.0, "the full width of the panel");
     assert_eq!(bar.rect().height(), 19.5 + 8.0 + 8.0, "label row, gap and bar");
 }
+
+/// How long egui is asked to wait before drawing again, after the third
+/// pass of a context that draws `draw` alone: by then nothing is settling.
+fn repaint_wait(mut draw: impl FnMut(&mut egui::Ui)) -> std::time::Duration {
+    let ctx = egui::Context::default();
+    let mut wait = std::time::Duration::MAX;
+    for _ in 0..3 {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| draw(ui));
+        output.textures_delta.clear();
+        wait = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+    }
+    wait
+}
+
+#[test]
+fn a_turning_spinner_asks_for_frames_at_the_rate_its_ring_moves() {
+    let wait = repaint_wait(|ui| {
+        ui.add(Spinner::new());
+    });
+    let seconds = wait.as_secs_f64();
+    assert!(seconds > 1.0 / 30.0, "not every frame the display offers: {seconds}");
+    assert!(seconds <= 0.1, "often enough to turn smoothly: {seconds}");
+}
+
+#[test]
+fn a_sweeping_bar_asks_for_frames_sooner_than_a_spinner() {
+    let spinner = repaint_wait(|ui| {
+        ui.add(Spinner::new());
+    });
+    let bar = repaint_wait(|ui| {
+        ui.add(Progress::new("Importing"));
+    });
+    let fastest = std::time::Duration::from_secs_f64(1.0 / 60.0);
+    assert!(bar >= fastest, "no more than 60 frames a second: {bar:?}");
+    assert!(bar < spinner, "the bar's segment travels faster than the ring");
+}
+
+#[test]
+fn an_animation_out_of_sight_asks_for_no_frames() {
+    let wait = repaint_wait(|ui| {
+        let far = egui::Rect::from_min_size(egui::pos2(-500.0, -500.0), egui::vec2(1.0, 1.0));
+        ui.set_clip_rect(far);
+        ui.add(Spinner::new());
+        ui.add(Progress::new("Importing"));
+    });
+    assert_eq!(wait, std::time::Duration::MAX);
+}
+
+#[test]
+fn a_still_animation_asks_for_no_frames() {
+    let wait = repaint_wait(|ui| {
+        ui.style_mut().animation_time = 0.0;
+        ui.add(Spinner::new());
+        ui.add(Button::new("Export records").busy(true));
+        ui.add(Progress::new("Importing"));
+    });
+    assert_eq!(wait, std::time::Duration::MAX);
+}
