@@ -101,6 +101,52 @@ words. Behaviour not listed here follows the APG pattern.
   The hint and errors sit below the row, as in every field.
 - **Words:** none by default. The label is required.
 
+### Switch field
+
+- **Pattern:** APG Switch, on a native checkbox with the switch role.
+- **Keys:**
+  - **Tab:** the switch is one Tab stop. A disabled switch is not.
+  - **Space:** turns the switch on or off. Enter does nothing, as on the
+    native checkbox; the APG makes Enter optional.
+- **Behaviour:** a switch acts at once. The application applies the setting
+  when it changes, with no Save step; for a choice that waits for a Save,
+  use a checkbox. A click on the label turns the switch on or off. An off
+  switch submits "false", an on switch "true", a disabled switch nothing.
+- **Semantics:** a switch named by its visible label, checked when on,
+  described by its hint and errors, and invalid while it has errors. The
+  label does not change with the state.
+- **Appearance:** a track twice as wide as it is tall, before its label in
+  one row at least `--armature-target-size` tall, with a round thumb inside
+  it. Off: a `--armature-recessed` track with a `--armature-control-border`
+  border and the thumb at the inline start. On: an `--armature-accent` track
+  and the thumb at the inline end, so the state is a position as well as a
+  colour. The hint and errors sit below the row, as in every field.
+- **Words:** none by default. The label is required. The switch shows no
+  "On" or "Off" words; the label names the setting.
+
+### Radio group
+
+- **Pattern:** APG Radio Group, on native radios in a fieldset.
+- **Keys:**
+  - **Tab:** the group is one Tab stop, on the checked radio. With none
+    checked, Tab lands on the first radio and Shift+Tab on the last.
+  - **Down, Right:** move to the next radio and check it, and wrap.
+  - **Up, Left:** move to the previous radio and check it, and wrap.
+  - **Space:** checks the focused radio when none is checked.
+  - A disabled radio is skipped.
+- **Behaviour:** one radio is checked at a time, and the application owns
+  which. A click on a radio's label checks it. The radios stand one per
+  row, in the order the application gives.
+- **Semantics:** a group named by its visible legend and described by its
+  hint and errors; each radio named by its label; each radio invalid while
+  the group has errors.
+- **Appearance:** the legend in the field label's style above the radios.
+  Each radio is a native circle, `--armature-space-4` across, in the accent
+  colour, before its label in a row at least `--armature-target-size` tall.
+  The hint and errors sit below the radios, as in every field.
+- **Words:** none by default. The legend and each radio's label are
+  required.
+
 ### Toast
 
 - **Pattern:** none in the APG. These rules stand in for one.
@@ -312,6 +358,75 @@ words. Behaviour not listed here follows the APG pattern.
   words. A vertical tab list stands at the panel's inline start, with the
   bar along the selected tab's inline-end edge.
 - **Words:** none by default. The tab list's label is required.
+
+### Progress
+
+- **Pattern:** the progressbar role, on the native progress element. Not
+  focusable; no keys.
+- **Behaviour:** determinate progress shows how much of a known amount is
+  done; indeterminate progress shows that work goes on with no known end.
+  The application owns the value. Progress is not a live region: the
+  application reports the outcome, such as with a notice or a toast.
+- **Semantics:** a progressbar named by its visible label. Determinate: its
+  value, minimum and maximum, and the value words as its value text.
+  Indeterminate: no value.
+- **Appearance:** the label above a bar the full width of its container,
+  `--armature-space-2` tall, with `--armature-radius-small` corners. The
+  track is `--armature-recessed` with a `--armature-control-border` border;
+  the done part fills from the inline start in `--armature-accent`.
+  Determinate progress shows its value words at the inline end of the label
+  row. Indeterminate progress moves a short accent segment along the track;
+  with reduced motion the segment stands still at the inline start.
+- **Words:** determinate value words default to the rounded percentage, such
+  as "40%". The application can give its own, such as "3 of 8 files". The
+  label is required.
+
+### Spinner and busy button
+
+- **Pattern:** none in the APG. A spinner is a polite status; a busy button
+  follows the button pattern with its busy and disabled states.
+- **Spinner:**
+  - Not focusable; no keys.
+  - **Semantics:** a polite status named "Loading", in words hidden visually
+    unless the application shows them.
+  - **Appearance:** a ring the icon size, `--armature-text-large`, across,
+    in the current text colour, with a gap, turning once every second. With
+    reduced motion it stands still.
+- **Busy button:**
+  - **Keys:** it stays a Tab stop and keeps focus. Enter, Space and a click
+    do nothing while it is busy, and it does not submit its form.
+  - **Behaviour:** the application sets busy while the action it started
+    runs, and clears it when the action ends; focus stays on the button
+    throughout. The button keeps its width and height.
+  - **Semantics:** the button keeps its name, its words, and is busy and
+    disabled. The busy state is not announced by itself; the application
+    reports the outcome.
+  - **Appearance:** a spinner in the centre of the button, over its words,
+    which are hidden visually but keep their space. The button keeps its
+    variant's colours and has the disabled cursor.
+  - **Phoenix:** a button is also busy while LiveView waits for the reply to
+    its own event, so `phx-disable-with` is not needed.
+- **Words:** "Loading" for the spinner. The busy button adds none.
+
+### Collapsible
+
+- **Pattern:** APG Disclosure (Show/Hide). An accordion is a stack of these,
+  with no arrow keys between them.
+- **Keys:**
+  - **Tab:** the disclosure button is one Tab stop. While open, Tab moves on
+    into the content.
+  - **Enter, Space:** show or hide the content. Focus stays on the button.
+- **Behaviour:** the application owns whether the content shows, so a
+  redraw never closes it. Hidden content takes no space and need not exist.
+- **Semantics:** a button named by its words, expanded or collapsed, that
+  controls its content region.
+- **Appearance:** the button spans the row and is at least
+  `--armature-target-size` tall, with `--armature-ink` words at
+  `--armature-weight-emphasis` and a chevron at its inline start that points
+  to the inline end when collapsed and down when expanded. Hover shows the
+  `--armature-hover` surface. No open or close motion. The content follows
+  below, indented to the words.
+- **Words:** none by default. The button's words are required.
 
 ### Action menu
 
