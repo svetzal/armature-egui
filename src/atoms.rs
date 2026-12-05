@@ -942,8 +942,17 @@ pub struct Input<'a> {
     name: ControlName<'a>,
     placeholder: Option<&'a str>,
     kind: InputType,
+    bounds: Bounds<'a>,
     invalid: bool,
     rows: Option<usize>,
+}
+
+/// An input's `min`, `max` and `step`, as HTML's.
+#[derive(Clone, Copy, Debug, Default)]
+struct Bounds<'a> {
+    min: Option<&'a str>,
+    max: Option<&'a str>,
+    step: Option<f64>,
 }
 
 /// What an [`Input`] holds, as the `type` of Armature's native input: it sets
@@ -967,12 +976,12 @@ pub enum InputType {
     Tel,
     /// Search words.
     Search,
-    /// A number. Up and Down add and take away one, when the value is a
-    /// number.
+    /// A number. Up and Down step it by [`Input::step`], one unless set,
+    /// within [`Input::min`] and [`Input::max`], when the value is a number.
     Number,
     /// A date, typed as `2026-12-04`.
     Date,
-    /// A time of day, typed as `14:30`.
+    /// A time of day, typed as `14:30` or `14:30:05`.
     Time,
 }
 
@@ -991,6 +1000,61 @@ impl InputType {
             Self::Time => Role::TimeInput,
         }
     }
+
+    /// Whether `value` lies outside `min` and `max`, as a browser's range
+    /// underflow and overflow: a number compared as a number, a date as
+    /// `YYYY-MM-DD` and a time as `HH:MM` or `HH:MM:SS`. An empty value, one
+    /// that is not of this type, a bound that is not, and the other types
+    /// are never out of range.
+    ///
+    /// ```
+    /// use armature_egui::atoms::InputType;
+    ///
+    /// assert!(InputType::Number.out_of_range("12", Some("1"), Some("10")));
+    /// assert!(InputType::Date.out_of_range("2026-01-05", Some("2026-02-01"), None));
+    /// assert!(!InputType::Time.out_of_range("9:30", Some("10:00"), None), "not HH:MM");
+    /// ```
+    #[must_use]
+    pub fn out_of_range(self, value: &str, min: Option<&str>, max: Option<&str>) -> bool {
+        let value = value.trim();
+        match self {
+            Self::Number => {
+                let parse = |text: &str| text.trim().parse::<f64>().ok();
+                let Some(number) = parse(value) else {
+                    return false;
+                };
+                min.and_then(parse).is_some_and(|min| number < min)
+                    || max.and_then(parse).is_some_and(|max| number > max)
+            }
+            Self::Date | Self::Time => {
+                // Well-formed dates and times order as their text does.
+                let formed = |text: &str| self.well_formed(text);
+                if !formed(value) {
+                    return false;
+                }
+                min.filter(|min| formed(min)).is_some_and(|min| value < min)
+                    || max.filter(|max| formed(max)).is_some_and(|max| value > max)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `text` is a date as `YYYY-MM-DD` or a time as `HH:MM` or
+    /// `HH:MM:SS`, for those types.
+    fn well_formed(self, text: &str) -> bool {
+        let pattern: &[&str] = match self {
+            Self::Date => &["dddd-dd-dd"],
+            Self::Time => &["dd:dd", "dd:dd:dd"],
+            _ => &[],
+        };
+        pattern.iter().any(|pattern| {
+            pattern.len() == text.len()
+                && pattern.bytes().zip(text.bytes()).all(|(want, got)| match want {
+                    b'd' => got.is_ascii_digit(),
+                    other => other == got,
+                })
+        })
+    }
 }
 
 impl<'a> Input<'a> {
@@ -1002,6 +1066,7 @@ impl<'a> Input<'a> {
             name: ControlName::None,
             placeholder: None,
             kind: InputType::Text,
+            bounds: Bounds::default(),
             invalid: false,
             rows: None,
         }
@@ -1047,6 +1112,30 @@ impl<'a> Input<'a> {
         self
     }
 
+    /// The least value, as HTML's `min`: a number for a number input, a
+    /// date or time for those. Up and Down stop at it, and a value below it
+    /// is reported invalid to assistive technology, as a browser reports a
+    /// range underflow. Armature draws no error border for it; show an error
+    /// with [`InputType::out_of_range`].
+    pub fn min(mut self, min: &'a str) -> Self {
+        self.bounds.min = Some(min);
+        self
+    }
+
+    /// The greatest value, as HTML's `max`. As [`Input::min`], above.
+    pub fn max(mut self, max: &'a str) -> Self {
+        self.bounds.max = Some(max);
+        self
+    }
+
+    /// How far Up and Down step a number input, as HTML's `step`, counted
+    /// from [`Input::min`] or else from zero. Default one; a step that is not
+    /// above zero is one.
+    pub fn step(mut self, step: f64) -> Self {
+        self.bounds.step = Some(step);
+        self
+    }
+
     /// Mark the value invalid. Say why in words beside the input.
     pub fn invalid(mut self, invalid: bool) -> Self {
         self.invalid = invalid;
@@ -1067,7 +1156,7 @@ impl egui::Widget for Input<'_> {
         let stepped = input_type == InputType::Number
             && ui.is_enabled()
             && ui.memory(|memory| memory.has_focus(id))
-            && step_number(ui, self.value);
+            && step_number(ui, self.value, &NumberRange::of(self.bounds));
         let response = if ui.is_enabled() {
             let edit = match self.rows {
                 Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),
@@ -1098,16 +1187,7 @@ impl egui::Widget for Input<'_> {
             response.mark_changed();
         }
         if input_type != InputType::Text {
-            let number = self.value.trim().parse::<f64>().ok();
-            ui.ctx().accesskit_node_builder(response.id, |node| {
-                node.set_role(input_type.role());
-                if input_type == InputType::Number {
-                    node.set_numeric_value_step(1.0);
-                    if let Some(number) = number {
-                        node.set_numeric_value(number);
-                    }
-                }
-            });
+            type_node(ui, response.id, input_type, self.value, self.bounds);
         }
         let response = match self.name {
             ControlName::LabelledBy(label) => response.labelled_by(label),
@@ -1133,11 +1213,86 @@ impl egui::Widget for Input<'_> {
     }
 }
 
-/// Take Up and Down, pressed with no modifier, from the input queue and add
-/// one for each Up and take one away for each Down, when `value` is a
-/// number. Returns whether the value changed.
-fn step_number(ui: &Ui, value: &mut String) -> bool {
-    let Ok(number) = value.trim().parse::<f64>() else {
+/// What assistive technology learns of an input of `kind` holding `value`:
+/// its role, a number's value, bounds and step, and whether the value is out
+/// of range.
+fn type_node(ui: &Ui, id: egui::Id, kind: InputType, value: &str, bounds: Bounds<'_>) {
+    let out_of_range = kind.out_of_range(value, bounds.min, bounds.max);
+    ui.ctx().accesskit_node_builder(id, |node| {
+        node.set_role(kind.role());
+        if kind == InputType::Number {
+            let range = NumberRange::of(bounds);
+            node.set_numeric_value_step(range.step);
+            if let Ok(number) = value.trim().parse::<f64>() {
+                node.set_numeric_value(number);
+            }
+            if let Some(min) = range.min {
+                node.set_min_numeric_value(min);
+            }
+            if let Some(max) = range.max {
+                node.set_max_numeric_value(max);
+            }
+        }
+        if out_of_range {
+            node.set_invalid(accesskit::Invalid::True);
+        }
+    });
+}
+
+/// A number input's bounds and step, as numbers.
+struct NumberRange {
+    min: Option<f64>,
+    max: Option<f64>,
+    step: f64,
+}
+
+impl NumberRange {
+    fn of(bounds: Bounds<'_>) -> Self {
+        let parse = |text: &str| text.trim().parse::<f64>().ok();
+        Self {
+            min: bounds.min.and_then(parse),
+            max: bounds.max.and_then(parse),
+            step: bounds.step.filter(|step| *step > 0.0).unwrap_or(1.0),
+        }
+    }
+
+    /// The value one step up or down from `number`, as a browser's
+    /// `stepUp` and `stepDown`: the next value a whole number of steps from
+    /// the minimum (or zero), kept within the bounds.
+    fn step_from(&self, number: f64, up: bool) -> f64 {
+        let base = self.min.unwrap_or(0.0);
+        // Round away the float error in "how many steps", so 0.3 is three
+        // steps of 0.1.
+        let steps = ((number - base) / self.step * 1e9).round() / 1e9;
+        let steps = if up {
+            steps.floor() + 1.0
+        } else {
+            steps.ceil() - 1.0
+        };
+        let mut next = base + steps * self.step;
+        if let Some(max) = self.max.filter(|max| next > *max) {
+            next = base + ((max - base) / self.step).floor() * self.step;
+        }
+        if let Some(min) = self.min.filter(|min| next < *min) {
+            next = min;
+        }
+        next
+    }
+}
+
+/// `number` as a number input shows it, without float noise such as
+/// `0.30000000000000004`.
+fn number_words(number: f64) -> String {
+    let rounded = (number * 1e10).round() / 1e10;
+    // No "-0".
+    (rounded + 0.0).to_string()
+}
+
+/// Take Up and Down, pressed with no modifier, from the input queue and step
+/// `value` once for each, when it is a number. Returns whether the value
+/// changed.
+fn step_number(ui: &Ui, value: &mut String, range: &NumberRange) -> bool {
+    let Ok(mut number) = value.trim().parse::<f64>() else {
         return false;
     };
     let (up, down) = ui.input_mut(|input| {
@@ -1150,10 +1305,14 @@ fn step_number(ui: &Ui, value: &mut String) -> bool {
         };
         (count(Key::ArrowUp), count(Key::ArrowDown))
     });
-    if up == down {
+    for up in std::iter::repeat_n(true, up.into()).chain(std::iter::repeat_n(false, down.into())) {
+        number = range.step_from(number, up);
+    }
+    let words = number_words(number);
+    if up + down == 0 || words == *value {
         return false;
     }
-    *value = (number + f64::from(up) - f64::from(down)).to_string();
+    *value = words;
     true
 }
 

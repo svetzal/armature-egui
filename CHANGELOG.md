@@ -54,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Input::min`, `Input::max` and `Input::step`, and the same on `Field`, as
+  HTML's. Up and Down on a number step from the minimum, or zero, and stay
+  within the bounds. A number, date or time out of range is reported invalid
+  to assistive technology, with no error border, as Armature styles only
+  `aria-invalid`. `InputType::out_of_range` makes the same check for the
+  application's own error.
 - `atoms::MultiSelect`, Armature's `select` with `multiple`: a
   multi-selectable list box with the WAI-ARIA recommended selection model.
   Up, Down, Home and End move the focus, Space and a click choose or
