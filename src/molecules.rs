@@ -232,7 +232,9 @@ pub(crate) fn expose_heading(ui: &Ui, response: &Response, title: &str, level: u
     });
 }
 
-/// A labelled single-line text control with an optional hint and error.
+/// A labelled text control with an optional hint and error: Armature's
+/// `field` of a text-like type, or of type `textarea` with
+/// [`Field::textarea`].
 ///
 /// The visible label names the control for assistive technology. The hint
 /// stays visible beneath the control; the error appears beneath it in the
@@ -246,6 +248,7 @@ pub(crate) fn expose_heading(ui: &Ui, response: &Response, title: &str, level: u
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::InputType;
 /// use armature_egui::molecules::Field;
 ///
 /// let mut name = String::new();
@@ -258,6 +261,12 @@ pub(crate) fn expose_heading(ui: &Ui, response: &Response, title: &str, level: u
 /// if response.changed() {
 ///     // Validate the new value.
 /// }
+///
+/// let mut quantity = String::from("1");
+/// ui.add(Field::new("quantity", "Quantity", &mut quantity).input_type(InputType::Number));
+///
+/// let mut notes = String::new();
+/// ui.add(Field::new("notes", "Notes", &mut notes).textarea(4));
 /// # });
 /// ```
 #[must_use = "add the field with `ui.add(field)`"]
@@ -268,6 +277,8 @@ pub struct Field<'a> {
     hint: Option<&'a str>,
     placeholder: Option<&'a str>,
     error: Option<&'a str>,
+    kind: atoms::InputType,
+    rows: Option<usize>,
 }
 
 impl<'a> Field<'a> {
@@ -280,12 +291,28 @@ impl<'a> Field<'a> {
             hint: None,
             placeholder: None,
             error: None,
+            kind: atoms::InputType::Text,
+            rows: None,
         }
     }
 
     /// Guidance that stays visible beneath the control.
     pub fn hint(mut self, hint: &'a str) -> Self {
         self.hint = Some(hint);
+        self
+    }
+
+    /// What the control holds, as [`atoms::Input::input_type`]. Default
+    /// [`atoms::InputType::Text`].
+    pub fn input_type(mut self, kind: atoms::InputType) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// A multiline text area of `rows` rows, Armature's `field` of type
+    /// `textarea`, as [`atoms::Input::multiline`]. It is always text.
+    pub fn textarea(mut self, rows: usize) -> Self {
+        self.rows = Some(rows);
         self
     }
 
@@ -308,33 +335,105 @@ impl Widget for Field<'_> {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
             let label = atoms::label(ui, self.label);
-            let mut input = atoms::Input::new(self.id_salt, self.value)
-                .labelled_by(label.id)
-                .invalid(self.error.is_some());
+            let input = match self.rows {
+                Some(rows) => atoms::Input::multiline(self.id_salt, self.value, rows),
+                None => atoms::Input::new(self.id_salt, self.value).input_type(self.kind),
+            };
+            let mut input = input.labelled_by(label.id).invalid(self.error.is_some());
             if let Some(placeholder) = self.placeholder {
                 input = input.placeholder(placeholder);
             }
             let response = ui.add(input);
-            for (text, colour) in [(self.hint, p.muted), (self.error, p.error_emphasis)] {
-                if let Some(text) = text {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(text).size(foundations::TEXT_SMALL).color(colour),
-                        )
-                        .wrap(),
-                    );
-                }
-            }
-            let description = [self.hint, self.error].into_iter().flatten().collect::<Vec<_>>();
-            ui.ctx().accesskit_node_builder(response.id, |node| {
-                if !description.is_empty() {
-                    node.set_description(description.join(" "));
-                }
-                if self.error.is_some() {
-                    node.set_invalid(accesskit::Invalid::True);
-                }
-            });
+            field_messages(ui, &[response.id], self.hint, self.error, p);
             response
+        })
+        .inner
+    }
+}
+
+/// A labelled select with an optional hint and error: Armature's `field` of
+/// type `select`.
+///
+/// The visible label names the select for assistive technology, and the hint
+/// and error describe it, as for [`Field`]. While there is an error the
+/// select reports itself invalid and draws Armature's invalid border. A
+/// prompt is an option like any other: put it first, and treat its index as
+/// no choice.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::SelectField;
+///
+/// let options = ["Choose a size", "Small", "Medium", "Large"];
+/// let mut size = 0;
+/// let error = (size == 0).then_some("Choose a size.");
+/// if let Some(choice) = SelectField::new("size", "Size", &options, size).error(error).show(ui).inner {
+///     size = choice;
+/// }
+/// # });
+/// ```
+#[must_use = "show the field with `show`"]
+pub struct SelectField<'a> {
+    id_salt: IdSalt,
+    label: &'a str,
+    options: &'a [&'a str],
+    chosen: usize,
+    groups: &'a [atoms::OptionGroup<'a>],
+    hint: Option<&'a str>,
+    error: Option<&'a str>,
+}
+
+impl<'a> SelectField<'a> {
+    /// A field named `label` that chooses one of `options`, with the option
+    /// at index `chosen` chosen.
+    pub fn new(
+        id_salt: impl AsIdSalt,
+        label: &'a str,
+        options: &'a [&'a str],
+        chosen: usize,
+    ) -> Self {
+        Self {
+            id_salt: IdSalt::new(id_salt),
+            label,
+            options,
+            chosen,
+            groups: &[],
+            hint: None,
+            error: None,
+        }
+    }
+
+    /// Name runs of the options as groups, as [`atoms::Select::groups`].
+    pub fn groups(mut self, groups: &'a [atoms::OptionGroup<'a>]) -> Self {
+        self.groups = groups;
+        self
+    }
+
+    /// Guidance that stays visible beneath the select.
+    pub fn hint(mut self, hint: &'a str) -> Self {
+        self.hint = Some(hint);
+        self
+    }
+
+    /// The validation error to show, or `None` when the choice is valid.
+    pub fn error(mut self, error: Option<&'a str>) -> Self {
+        self.error = error;
+        self
+    }
+
+    /// Draw the field. `inner` is the index the person chose when it
+    /// differs from the chosen one, as [`atoms::Select::show`].
+    pub fn show(self, ui: &mut Ui) -> egui::InnerResponse<Option<usize>> {
+        let p = foundations::palette(ui);
+        ui.vertical(|ui| {
+            let label = atoms::label(ui, self.label);
+            let shown = atoms::Select::new(self.id_salt, self.options, self.chosen)
+                .labelled_by(label.id)
+                .groups(self.groups)
+                .invalid(self.error.is_some())
+                .show(ui);
+            field_messages(ui, &[shown.response.id], self.hint, self.error, p);
+            shown
         })
         .inner
     }
@@ -862,11 +961,6 @@ fn paint_checkbox(painter: &egui::Painter, square: Rect, checked: bool, enabled:
     }
 }
 
-/// The border of an invalid control: the error colour at double weight.
-fn invalid_stroke(p: Palette) -> Stroke {
-    Stroke::new(foundations::BORDER_WIDTH * 2.0, p.error_emphasis)
-}
-
 fn paint_switch(
     painter: &egui::Painter,
     track: Rect,
@@ -884,7 +978,7 @@ fn paint_switch(
     painter.rect_filled(track, round, fill);
     if enabled {
         let stroke = if invalid {
-            invalid_stroke(p)
+            atoms::invalid_stroke(p)
         } else {
             Stroke::new(foundations::BORDER_WIDTH, border)
         };
@@ -926,7 +1020,7 @@ fn paint_radio(
         (true, false) => (p.paper, p.input_border),
     };
     let stroke = if invalid && enabled {
-        invalid_stroke(p)
+        atoms::invalid_stroke(p)
     } else {
         Stroke::new(foundations::BORDER_WIDTH, border)
     };
