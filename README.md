@@ -474,9 +474,6 @@ contract:
 - Tabular figures: Armature's numeric cells, counts and ranges use
   `font-variant-numeric: tabular-nums`. egui cannot select Barlow's tabular
   figures, so digits keep their proportional widths.
-- Record header inset: Armature's `record_header` has a 20px inline inset
-  outside an inspector. `record_header` never has one, so it lines up with
-  the panel or inspector content that holds it.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
 - Icons: Armature's `icon` also takes the consumer's own inline SVG. Here

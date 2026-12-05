@@ -835,7 +835,7 @@ impl Workflow<'_> {
                     ui.ctx().accesskit_node_builder(id, |node| {
                         node.push_labelled_by(heading.id.accesskit_id());
                     });
-                    details(ui);
+                    crate::molecules::inspector_details(ui, details);
                 })
         });
         let rect = region.response.rect;

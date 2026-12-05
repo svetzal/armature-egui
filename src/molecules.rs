@@ -195,6 +195,32 @@ fn page_title(ui: &mut Ui, title: &str, p: Palette) -> Response {
     response
 }
 
+/// Draw `add` as an inspector's details, where a [`record_header`] has no
+/// inline inset of its own.
+pub(crate) fn inspector_details<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let key = inspector_key();
+    let outer: Option<bool> = ui.data(|data| data.get_temp(key));
+    ui.data_mut(|data| data.insert_temp(key, true));
+    let inner = add(ui);
+    ui.data_mut(|data| match outer {
+        Some(outer) => {
+            data.insert_temp(key, outer);
+        }
+        None => data.remove::<bool>(key),
+    });
+    inner
+}
+
+/// Whether `ui` draws inside an inspector's details.
+fn in_inspector(ui: &Ui) -> bool {
+    ui.data(|data| data.get_temp(inspector_key())).unwrap_or(false)
+}
+
+/// Where [`inspector_details`] marks that an inspector's details draw.
+fn inspector_key() -> egui::Id {
+    egui::Id::unique("armature_inspector_details")
+}
+
 /// Expose a text label to assistive technology as a heading of `level`.
 pub(crate) fn expose_heading(ui: &Ui, response: &Response, title: &str, level: usize) {
     ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -1351,8 +1377,9 @@ impl<'a> RecordHeader<'a> {
 /// The head of one record's details: its title, context and status on the
 /// leading side, `actions` on the trailing side, and a divider beneath.
 ///
-/// Returns what `actions` returns. It has no inline inset, so it lines up
-/// with the content of the panel or inspector that holds it.
+/// Returns what `actions` returns. It stands 20 points in from every edge,
+/// except in an inspector template's details, where it has no inline inset
+/// so it lines up with the details around it, as Armature's does.
 pub fn record_header<R>(
     ui: &mut Ui,
     header: &RecordHeader<'_>,
@@ -1360,48 +1387,50 @@ pub fn record_header<R>(
 ) -> R {
     let p = foundations::palette(ui);
     let block = foundations::margin(foundations::SPACE_PANEL);
-    let shown = egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(0, block))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    let title = ui.add(
-                        egui::Label::new(
-                            RichText::new(header.title)
-                                .font(foundations::emphasis(ui, foundations::TEXT_HEADING))
-                                .line_height(Some(
-                                    foundations::TEXT_HEADING * foundations::LINE_HEIGHT,
-                                ))
-                                .color(p.ink),
-                        )
-                        .wrap(),
-                    );
-                    expose_heading(ui, &title, header.title, 2);
-                    if let Some(context) = header.context {
-                        ui.add_space(foundations::SPACE_1);
-                        ui.add(
+    let inline = if in_inspector(ui) { 0 } else { block };
+    let shown =
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(inline, block))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        let title = ui.add(
                             egui::Label::new(
-                                RichText::new(context)
-                                    .size(foundations::TEXT_SMALL)
+                                RichText::new(header.title)
+                                    .font(foundations::emphasis(ui, foundations::TEXT_HEADING))
                                     .line_height(Some(
-                                        foundations::TEXT_SMALL * foundations::LINE_HEIGHT,
+                                        foundations::TEXT_HEADING * foundations::LINE_HEIGHT,
                                     ))
-                                    .color(p.muted),
+                                    .color(p.ink),
                             )
                             .wrap(),
                         );
-                        ui.add_space(foundations::SPACE_1);
-                    }
-                    if let Some(status) = header.status {
-                        atoms::status(ui, status, Tone::Neutral);
-                    }
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner
-            })
-            .inner
-        });
+                        expose_heading(ui, &title, header.title, 2);
+                        if let Some(context) = header.context {
+                            ui.add_space(foundations::SPACE_1);
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(context)
+                                        .size(foundations::TEXT_SMALL)
+                                        .line_height(Some(
+                                            foundations::TEXT_SMALL * foundations::LINE_HEIGHT,
+                                        ))
+                                        .color(p.muted),
+                                )
+                                .wrap(),
+                            );
+                            ui.add_space(foundations::SPACE_1);
+                        }
+                        if let Some(status) = header.status {
+                            atoms::status(ui, status, Tone::Neutral);
+                        }
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), actions).inner
+                })
+                .inner
+            });
     let edge = shown.response.rect;
     ui.painter().line_segment(
         [edge.left_bottom(), edge.right_bottom()],

@@ -59,7 +59,7 @@ They set the build order of the missing components.
 | `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
-| `record_header` | `molecules::record_header` | Built, gaps | No inline inset of its own, as in Armature's inspector. |
+| `record_header` | `molecules::record_header` | Built | |
 
 ## Organisms
 
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 30 |
-| Built, gaps | 13 |
+| Built | 31 |
+| Built, gaps | 12 |
 | Missing | 0 |
 | Web only | 0 |

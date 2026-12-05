@@ -1311,3 +1311,28 @@ fn a_plain_notice_is_static_even_when_it_is_an_error() {
     assert!(harness.query_by_role(Role::Alert).is_none());
     assert!(harness.query_by_role(Role::Status).is_none());
 }
+
+#[test]
+fn a_record_header_stands_20_points_in_except_in_an_inspectors_details() {
+    use armature_egui::templates::{ListInspector, ListItem};
+    let alone = harness().build_ui(|ui| {
+        record_header(ui, &RecordHeader::new("Birch"), |_| ());
+    });
+    let title = alone.get_by_role_and_label(Role::Heading, "Birch").rect();
+    assert!((title.left() - (8.0 + 20.0)).abs() < 0.5, "{title:?}");
+    assert!((title.top() - (8.0 + 20.0)).abs() < 0.5, "{title:?}");
+
+    let inspected = harness().with_size(egui::vec2(900.0, 600.0)).build_ui(|ui| {
+        let items = [ListItem {
+            key: 1,
+            label: "Birch",
+            secondary: None,
+        }];
+        let _ = ListInspector::new("trees", "Trees").show(ui, "", &items, None, |ui| {
+            record_header(ui, &RecordHeader::new("Birch details"), |_| ());
+        });
+    });
+    let heading = inspected.get_by_role_and_label(Role::Heading, "Record details").rect();
+    let title = inspected.get_by_role_and_label(Role::Heading, "Birch details").rect();
+    assert!((title.left() - heading.left()).abs() < 0.5, "lines up with the details");
+}

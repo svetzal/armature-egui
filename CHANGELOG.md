@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `record_header` stands 20 points in from its inline edges, as Armature's
+  does, except in an inspector template's details, where it has none. It had
+  no inline inset anywhere.
 - `empty_state`'s actions sit in a row that wraps, each line centred, with
   8 points between actions and lines, as Armature's do. They stacked
   vertically. The closure now takes `EmptyStateActions` and adds each action
