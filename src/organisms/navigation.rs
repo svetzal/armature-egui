@@ -56,9 +56,17 @@ pub struct SideNav<'a> {
     home_link: bool,
     home_label: Option<&'a str>,
     mark: Option<egui::Image<'a>>,
-    footnote: Option<&'a str>,
+    footnote: Option<Footnote<'a>>,
     layout: RailLayout,
     fill_height: bool,
+}
+
+/// What the rail's footnote holds.
+enum Footnote<'a> {
+    /// Words.
+    Words(&'a str),
+    /// Whatever the closure draws.
+    Drawn(Box<dyn FnOnce(&mut Ui) + 'a>),
 }
 
 /// How the app shell lays out its rail for the shell's width.
@@ -155,7 +163,14 @@ impl<'a> SideNav<'a> {
 
     /// Fine print below the links.
     pub fn footnote(mut self, footnote: &'a str) -> Self {
-        self.footnote = Some(footnote);
+        self.footnote = Some(Footnote::Words(footnote));
+        self
+    }
+
+    /// A footnote that `draw` draws, such as words with a link, in the
+    /// footnote's small muted text. It replaces [`SideNav::footnote`].
+    pub fn footnote_ui(mut self, draw: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.footnote = Some(Footnote::Drawn(Box::new(draw)));
         self
     }
 
@@ -172,7 +187,7 @@ impl<'a> SideNav<'a> {
     }
 
     /// Draw the rail across the available width.
-    pub fn show(self, ui: &mut Ui) -> SideNavResponse {
+    pub fn show(mut self, ui: &mut Ui) -> SideNavResponse {
         let p = foundations::palette(ui);
         let row = self.layout == RailLayout::Row;
         let padding = if row {
@@ -199,22 +214,30 @@ impl<'a> SideNav<'a> {
                     });
                 }
                 let chosen = self.links(ui, id, p);
-                if let Some(footnote) = self.footnote.filter(|_| !row) {
+                if let Some(footnote) = self.footnote.take().filter(|_| !row) {
                     let at_foot = if self.fill_height {
                         egui::Layout::bottom_up(egui::Align::Min)
                     } else {
                         *ui.layout()
                     };
                     ui.with_layout(at_foot, |ui| {
-                        inset(ui, foundations::SPACE_6, 0.0, |ui| {
-                            ui.label(
-                                RichText::new(footnote)
-                                    .size(foundations::TEXT_MICRO)
-                                    .line_height(Some(
-                                        foundations::TEXT_MICRO * foundations::LINE_HEIGHT,
-                                    ))
-                                    .color(p.rail_muted),
-                            )
+                        inset(ui, foundations::SPACE_6, 0.0, |ui| match footnote {
+                            Footnote::Words(words) => {
+                                ui.label(
+                                    RichText::new(words)
+                                        .size(foundations::TEXT_MICRO)
+                                        .line_height(Some(
+                                            foundations::TEXT_MICRO * foundations::LINE_HEIGHT,
+                                        ))
+                                        .color(p.rail_muted),
+                                );
+                            }
+                            Footnote::Drawn(draw) => {
+                                ui.style_mut().override_font_id =
+                                    Some(egui::FontId::proportional(foundations::TEXT_MICRO));
+                                ui.visuals_mut().override_text_color = Some(p.rail_muted);
+                                draw(ui);
+                            }
                         });
                     });
                 }

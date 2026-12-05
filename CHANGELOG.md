@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `AppShell::focus_heading` moves the focus to the page heading in this
+  frame, as Armature's `heading_rest` does after the rail navigates. Ask for
+  it in the frame after `chosen` changes the page.
+- `SideNav::footnote_ui` draws the footnote, Armature's footnote slot, in the
+  footnote's small muted type, in place of the words `footnote` takes.
 - `actions` on `ListInspector` and `TableInspector`, Armature's toolbar
   `actions` slot: controls at the toolbar's trailing end, after the search
   and the count, that move to a line of their own when they do not fit.

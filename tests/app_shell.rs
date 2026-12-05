@@ -235,3 +235,34 @@ fn at_520_points_the_rail_is_a_narrow_column_and_at_800_a_full_one() {
     let full = shell(800.0 + 2.0 * EDGE);
     assert!((rail_link(&full, "Overview").width() - (210.0 - 28.0)).abs() < 0.01);
 }
+
+#[test]
+fn after_the_rail_changes_the_page_focus_heading_puts_the_focus_on_the_new_heading() {
+    let mut harness = harness().with_size(egui::vec2(1024.0, 700.0)).build_ui_state(
+        |ui, page: &mut (usize, bool)| {
+            let nav = SideNav::new("rail", &SECTIONS).current(page.0);
+            let mut shell =
+                AppShell::new("shell", nav, "Library", PageHeading::new(SECTIONS[page.0]));
+            if std::mem::take(&mut page.1) {
+                shell = shell.focus_heading();
+            }
+            if let Some(chosen) = shell.show(ui, |_, _| ()).chosen {
+                *page = (chosen, true);
+            }
+        },
+        (0, false),
+    );
+    harness.get_by_role_and_label(Role::Link, "Guidance").click();
+    harness.run();
+    let heading = harness.get_by_role(Role::Heading);
+    assert_eq!(heading.accesskit_node().label().as_deref(), Some("Guidance"));
+    assert!(heading.is_focused(), "the new page's heading holds the focus");
+}
+
+#[test]
+fn without_focus_heading_the_heading_is_left_alone() {
+    let mut harness = shell(1024.0);
+    harness.get_by_role_and_label(Role::Link, "Guidance").click();
+    harness.run();
+    assert!(!harness.get_by_role(Role::Heading).is_focused());
+}

@@ -971,6 +971,7 @@ pub struct AppShell<'a> {
     context: &'a str,
     heading: PageHeading<'a>,
     skip_label: &'a str,
+    focus_heading: bool,
 }
 
 /// Below this shell width the rail narrows.
@@ -997,12 +998,23 @@ impl<'a> AppShell<'a> {
             context,
             heading,
             skip_label: "Skip to main content",
+            focus_heading: false,
         }
     }
 
     /// The skip link's words, instead of "Skip to main content".
     pub fn skip_label(mut self, label: &'a str) -> Self {
         self.skip_label = label;
+        self
+    }
+
+    /// Move the focus to the page heading in this frame, as the skip link
+    /// does. Ask for it in the frame after the rail changed the page, so a
+    /// keyboard or screen reader starts on the new page rather than back in
+    /// the rail, as Armature's `heading_rest` focus command does after
+    /// navigation. Shift+Tab then returns to the top bar's actions.
+    pub fn focus_heading(mut self) -> Self {
+        self.focus_heading = true;
         self
     }
 
@@ -1026,7 +1038,7 @@ impl<'a> AppShell<'a> {
         let main = Main {
             context: self.context,
             heading: &self.heading,
-            skip,
+            skip: skip || self.focus_heading,
             spacing: ui.spacing().item_spacing,
         };
         ui.scope(|ui| {
