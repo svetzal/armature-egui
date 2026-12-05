@@ -144,7 +144,8 @@ words. Behaviour not listed here follows the APG pattern.
 - **Appearance:** the legend in the field label's style above the radios.
   Each radio is a native circle, `--armature-space-4` across, in the accent
   colour, before its label in a row at least `--armature-target-size` tall.
-  The hint and errors sit below the radios, as in every field.
+  A disabled radio's label is muted. The hint and errors sit below the
+  radios, as in every field.
 - **Words:** none by default. The legend and each radio's label are
   required.
 
