@@ -550,11 +550,9 @@ impl egui::Widget for Progress<'_> {
             p.ink,
         );
         if let Some(words) = &words {
-            let galley = painter.layout_no_wrap(
-                words.clone(),
-                egui::FontId::proportional(foundations::TEXT_CONTROL),
-                p.muted,
-            );
+            let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
+            let galley =
+                painter.layout_no_wrap(words.clone(), foundations::tabular(ui, font), p.muted);
             let at = egui::pos2(
                 rect.right() - galley.size().x,
                 rect.top() + (line - galley.size().y) / 2.0,

@@ -78,7 +78,7 @@ egui counterpart.
 
 | Armature level | Armature name | armature-egui | Notes |
 | --- | --- | --- | --- |
-| Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis}` | Colour roles, measurements and Barlow; see below. |
+| Foundations | token contract | `foundations::{Palette, Theme, install, palette, emphasis, tabular}` | Colour roles, measurements and Barlow; see below. |
 | Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
@@ -372,6 +372,14 @@ Fonts your application set before `install` stay as fallbacks. The Barlow files
 are in `assets/fonts/` under the SIL Open Font License 1.1
 (`assets/fonts/OFL.txt`).
 
+Armature sets numeric cells, fact values, counts, ranges and progress values
+with `font-variant-numeric: tabular-nums`, so every digit is one width.
+egui shapes no OpenType features, so `install` also adds "Barlow Tabular", a
+copy of each weight whose digits are Barlow's tabular figures, and
+`foundations::tabular(ui, font)` gives `font` with them. The components use
+it where Armature does. `scripts/tabular-fonts.py` makes the copies from the
+Barlow files.
+
 The icon glyphs are Armature's, vendored unchanged from Lucide 1.58.0, in
 `assets/icons/lucide.txt` under the ISC licence (`assets/icons/LICENSE.txt`).
 The crate draws them as vectors with egui's painter.
@@ -479,9 +487,6 @@ contract:
 - Sticky headings: Armature's table headings stay in view while the rows
   scroll (until the keyboard is in use). Here the heading row scrolls with the
   rows.
-- Tabular figures: Armature's numeric cells, counts and ranges use
-  `font-variant-numeric: tabular-nums`. egui cannot select Barlow's tabular
-  figures, so digits keep their proportional widths.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
 - Icons: Armature's `icon` also takes the consumer's own inline SVG. Here

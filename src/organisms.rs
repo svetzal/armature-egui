@@ -1525,7 +1525,8 @@ impl<'a> Column<'a> {
         }
     }
 
-    /// Align the column's heading and cells to the trailing edge, for numbers.
+    /// Align the column's heading and cells to the trailing edge, for numbers,
+    /// and set the cells' text in [`foundations::tabular`] figures.
     pub fn numeric(mut self) -> Self {
         self.numeric = true;
         self
@@ -2219,6 +2220,11 @@ impl<'a> DataTable<'a> {
             foundations::emphasis(ui, foundations::TEXT_CONTROL)
         } else {
             FontId::proportional(foundations::TEXT_CONTROL)
+        };
+        let font = if column.numeric {
+            foundations::tabular(ui, font)
+        } else {
+            font
         };
         content_ui.style_mut().override_font_id = Some(font);
         let control = cell(&mut content_ui, row, pos.col);

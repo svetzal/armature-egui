@@ -54,11 +54,11 @@ They set the build order of the missing components.
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
 | `list_row` | `molecules::ListRow` | Built | |
-| `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
+| `facts` | `molecules::facts` | Built | Values have tabular figures from `foundations::tabular`. |
 | `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates. Its `actions` slot is the templates' `actions`. |
 | `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
-| `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
+| `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
 | `record_header` | `molecules::record_header` | Built | |
 
 ## Organisms
@@ -70,7 +70,7 @@ They set the build order of the missing components.
 | `grouped_nav` | `organisms::GroupedNav` | Built | The picker shows inside a `layouts::nav_layout` narrower than 760 points, as inside Armature's `armature-nav-layout` container. |
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
-| `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view; no tabular figures. |
+| `data_table` | `organisms::DataTable` | Built, gaps | Row-label cell takes the focus instead of a button; headings do not stay in view. |
 | `inspector` | | Built, gaps | Private: drawn only inside the inspector templates. |
 
 ## Templates
@@ -97,7 +97,7 @@ registry lists it.
 | `tabs` | `organisms::Tabs` | Built | The panel takes the selected index; the caller selects on `chosen`. |
 | `field` type `switch` | `molecules::SwitchField` | Built | Contract: "Switch field". The application owns the `bool` and applies it on `changed`; there is no form submission, so no "true" or "false" values. |
 | `radio_group` | `molecules::RadioGroup`, `molecules::RadioOption` | Built | The application owns the checked index, `None` for none. The circle is drawn in Armature's colours where a browser draws its own native radio, so the unchecked circle in the dark appearance is Armature's paper, not the browser's grey. |
-| `progress` | `atoms::Progress` | Built | Reduced motion follows `foundations::reduced_motion`, because egui does not read the platform's setting (see the README's known gaps). The value words have proportional figures, as all text here does. |
+| `progress` | `atoms::Progress` | Built | Reduced motion follows `foundations::reduced_motion`, because egui does not read the platform's setting (see the README's known gaps). The value words have tabular figures. |
 | `spinner`, `button` `busy` | `atoms::Spinner`, `atoms::Button::busy` | Built | The application sets `busy`; nothing makes a button busy by itself, as the contract says of LiveView. Reduced motion as for `progress`. |
 | `disclosure` | `atoms::disclosure` | Built | The caller gives the content's `Id`, which the button controls while expanded. |
 | `collapsible` | `molecules::collapsible` | Built | An accordion is collapsibles in a `Ui` with no vertical item spacing, where Armature's block layout stacks them flush. |
@@ -106,8 +106,8 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 39 |
-| Built, gaps | 10 |
+| Built | 41 |
+| Built, gaps | 8 |
 | Missing | 0 |
 | Web only | 0 |
 

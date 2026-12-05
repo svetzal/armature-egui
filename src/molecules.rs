@@ -1822,7 +1822,8 @@ impl Facts<'_> {
     }
 
     /// A fact whose value `contents` draws, such as an [`atoms::status`].
-    /// Text in it is emphasised. Returns what `contents` returns.
+    /// Text in it is emphasised, with [`foundations::tabular`] figures.
+    /// Returns what `contents` returns.
     pub fn fact<R>(&mut self, label: &str, contents: impl FnOnce(&mut Ui) -> R) -> R {
         let p = foundations::palette(self.ui);
         self.ui
@@ -1844,7 +1845,8 @@ impl Facts<'_> {
                 ui.scope_with_bounds(
                     egui::UiBuilder::new().accessibility_role(Role::Definition),
                     |ui| {
-                        let font = foundations::emphasis(ui, foundations::TEXT_BASE);
+                        let emphasis = foundations::emphasis(ui, foundations::TEXT_BASE);
+                        let font = foundations::tabular(ui, emphasis);
                         let style = ui.style_mut();
                         style.override_font_id = Some(font);
                         style.visuals.override_text_color = Some(p.ink);
@@ -2099,7 +2101,8 @@ pub fn pagination(ui: &mut Ui, pagination: &Pagination<'_>) -> Option<Pagination
         ));
         let drawn = frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.style_mut().override_font_id = Some(FontId::proportional(foundations::TEXT_SMALL));
+            let font = FontId::proportional(foundations::TEXT_SMALL);
+            ui.style_mut().override_font_id = Some(foundations::tabular(ui, font));
             ui.horizontal(|ui| page_controls(ui, pagination, p)).inner
         });
         let edge = drawn.response.rect;
