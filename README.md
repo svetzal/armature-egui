@@ -84,7 +84,7 @@ egui counterpart.
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
-| Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. |
+| Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`. |
 | Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |

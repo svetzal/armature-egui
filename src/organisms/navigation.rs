@@ -694,7 +694,7 @@ impl<'a> GroupedNav<'a> {
                             .groups(&groups)
                             .fill()
                             .submits()
-                            .draw(ui)
+                            .show_output(ui)
                     })
                     .inner;
                 (select, ui.add(go))

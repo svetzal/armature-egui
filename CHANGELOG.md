@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Select::groups` with `OptionGroup`, Armature's `optgroup`: named runs of
+  options, each a group in the open list. `Select::fill` takes the width the
+  layout gives. `Select::submits` makes Enter on the closed select submit it,
+  as Enter submits a native select's form; `Select::show_output` returns
+  `SelectOutput` with the choice and the submission.
 - Targets grow to 44 points under a coarse pointer or in a viewport at most
   640 points wide, as Armature's `(pointer: coarse), (max-width: 40rem)` query
   grows them: buttons, inputs, selects, links, checkboxes, theme choices,

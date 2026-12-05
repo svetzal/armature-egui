@@ -835,22 +835,28 @@ pub struct Select<'a> {
 }
 
 /// A named run of a select's options, as an HTML `optgroup`.
-#[derive(Clone, Debug)]
-pub(crate) struct OptionGroup<'a> {
+///
+/// In the open list the group's name stands above its options, and
+/// assistive technology meets the options inside a group named by it.
+/// Options outside every group stand ungrouped where they fall.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OptionGroup<'a> {
     /// The group's name, shown above its options.
-    pub(crate) label: &'a str,
-    /// The indices of the options in the group.
-    pub(crate) options: std::ops::Range<usize>,
+    pub label: &'a str,
+    /// The indices of the options in the group, in order.
+    pub options: std::ops::Range<usize>,
 }
 
-/// What a [`Select`] reported in a frame.
-pub(crate) struct SelectShown {
+/// What a [`Select`] reported in a frame, from [`Select::show_output`].
+#[derive(Debug)]
+pub struct SelectOutput {
     /// The select's response.
-    pub(crate) response: Response,
+    pub response: Response,
     /// The option the person chose, when it differs from the chosen one.
-    pub(crate) choice: Option<usize>,
-    /// Whether the person pressed Enter on the closed select to submit.
-    pub(crate) submitted: bool,
+    pub choice: Option<usize>,
+    /// Whether the person pressed Enter on the closed select to submit it,
+    /// which only a [`Select::submits`] select reports.
+    pub submitted: bool,
 }
 
 impl<'a> Select<'a> {
@@ -887,19 +893,21 @@ impl<'a> Select<'a> {
     }
 
     /// Name runs of the options as groups in the open list.
-    pub(crate) fn groups(mut self, groups: &'a [OptionGroup<'a>]) -> Self {
+    pub fn groups(mut self, groups: &'a [OptionGroup<'a>]) -> Self {
         self.groups = groups;
         self
     }
 
     /// Fill the width the layout gives the select.
-    pub(crate) fn fill(mut self) -> Self {
+    pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// Let Enter on the closed select submit its form rather than open it.
-    pub(crate) fn submits(mut self) -> Self {
+    /// Let Enter on the closed select submit it rather than open it, as
+    /// Enter submits the form a native select is in. Read the submission from
+    /// [`Select::show_output`]. Down, Up and Space still open it.
+    pub fn submits(mut self) -> Self {
         self.submits = true;
         self
     }
@@ -907,7 +915,7 @@ impl<'a> Select<'a> {
     /// Draw the select. `inner` is the index the person chose when it
     /// differs from the chosen one.
     pub fn show(self, ui: &mut Ui) -> egui::InnerResponse<Option<usize>> {
-        let shown = self.draw(ui);
+        let shown = self.show_output(ui);
         egui::InnerResponse::new(shown.choice, shown.response)
     }
 
@@ -938,8 +946,9 @@ impl<'a> Select<'a> {
         egui::vec2(widest + inline, height)
     }
 
-    /// Draw the select and report what the person did with it.
-    pub(crate) fn draw(self, ui: &mut Ui) -> SelectShown {
+    /// Draw the select and report everything the person did with it,
+    /// including a submission.
+    pub fn show_output(self, ui: &mut Ui) -> SelectOutput {
         let p = foundations::palette(ui);
         let id = ui.make_persistent_id(self.id_salt);
         let open_id = id.with("open");
@@ -1021,7 +1030,7 @@ impl<'a> Select<'a> {
             }
             None => data.remove::<usize>(open_id),
         });
-        SelectShown {
+        SelectOutput {
             response,
             choice: state.choice.filter(|index| *index != chosen),
             submitted: state.submitted,
