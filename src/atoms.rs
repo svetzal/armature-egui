@@ -349,7 +349,9 @@ fn paint_ring(ui: &Ui, painter: &egui::Painter, centre: egui::Pos2, colour: egui
     let turn = if foundations::reduced_motion(ui) {
         0.0
     } else {
-        ui.ctx().request_repaint();
+        let ring = Rect::from_center_size(centre, egui::Vec2::splat(radius * 2.0 + width));
+        let speed = std::f64::consts::TAU * f64::from(radius) / foundations::DURATION_LOOP;
+        next_animation_frame(ui, ring, speed);
         let time = ui.input(|input| input.time);
         // The fraction of a turn is below one, so f32 holds it closely.
         #[allow(clippy::cast_possible_truncation)]
@@ -579,7 +581,8 @@ impl egui::Widget for Progress<'_> {
             let along = if foundations::reduced_motion(ui) {
                 0.0
             } else {
-                ui.ctx().request_repaint();
+                let travel = f64::from(inner.width() - segment);
+                next_animation_frame(ui, bar, travel / foundations::DURATION_LOOP);
                 sweep(ui.input(|input| input.time))
             };
             Rect::from_min_size(
@@ -605,6 +608,32 @@ impl egui::Widget for Progress<'_> {
 
 /// The share of the track indeterminate progress's segment covers.
 const INDETERMINATE_SHARE: f32 = 0.3;
+
+/// The fewest frames a second a looping animation is drawn at.
+const SLOWEST_ANIMATION: f64 = 10.0;
+
+/// The most frames a second a looping animation asks for, so a display that
+/// offers 120 does not double the work for motion no one can tell apart.
+const FASTEST_ANIMATION: f64 = 60.0;
+
+/// The most points a looping animation moves between two frames; at this
+/// step a moving edge still reads as smooth.
+const ANIMATION_STEP: f64 = 2.0;
+
+/// Ask for the next frame of a looping animation in `rect` that moves at
+/// `speed` points a second: as soon as it will have moved
+/// [`ANIMATION_STEP`] points, between [`SLOWEST_ANIMATION`] and
+/// [`FASTEST_ANIMATION`] times a second, and not while `rect` is out of
+/// sight. The spinner's ring, 7 points in radius, moves 44 points a second,
+/// so it is drawn about 22 times a second; an indeterminate bar's segment
+/// moves faster and is drawn up to 60.
+fn next_animation_frame(ui: &Ui, rect: Rect, speed: f64) {
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let wait = (ANIMATION_STEP / speed).clamp(1.0 / FASTEST_ANIMATION, 1.0 / SLOWEST_ANIMATION);
+    ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(wait));
+}
 
 /// How far along the track, from zero to one, indeterminate progress's
 /// segment stands at `time` seconds: across in one loop duration, then back.

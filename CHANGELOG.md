@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The spinner, the busy button's ring and the indeterminate progress bar ask
+  egui for their next frame when they will have moved 2 points, between 10
+  and 60 frames a second, and for none while out of sight. They asked for a
+  frame at every frame the display offered. The spinner is drawn about 22
+  times a second.
 - `CheckboxField`'s hint and error lines are Armature's 1.5 line height
   tall, 18 points, as Armature's are. They were egui's default line height
   for their size.

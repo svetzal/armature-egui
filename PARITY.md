@@ -190,6 +190,18 @@ on 2026-11-22 has the same code, so no released version fixes these:
   so the lag is between eframe and the window: cause not verified. Check it
   again with a window that does not take the focus.
 
+Load, ours and fixed in code; not yet measured again on macOS: the spinner
+and the indeterminate bar asked egui for a frame at every frame the display
+offered, and egui rebuilds the whole interface each frame, so the gallery
+used 60 to 75 percent of a core in the debug build. Each now asks for its
+next frame when it will have moved 2 points, between 10 and 60 frames a
+second, and asks for none while out of sight. The spinner's ring is drawn
+about 22 times a second. The bar's segment crosses the bar once a second,
+which needs the 60 frames a second cap at any width over about 170 points,
+so while a bar is in sight the gallery still draws 60 frames a second. egui
+cannot redraw only the bar: every frame runs the whole interface. Repeat
+the measurement with a window that does not take the focus.
+
 Not a defect:
 
 - List rows are `AXStaticText` with `AXSelected`. AccessKit maps
