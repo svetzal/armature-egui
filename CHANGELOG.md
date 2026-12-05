@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A selectable table's row label is at least the target size tall, as
+  Armature's row button is, so a one-line selectable row is 49 points tall,
+  37 when compact, as in Armature. It was 46 and 34.
 - The `page_heading` title is one line of Armature's 1.5 line height per
   line, 45 points, as Armature's `h1` is. It was egui's default line height
   for its size. It takes the focus when asked to, which the app shell's skip
@@ -23,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Targets grow to 44 points under a coarse pointer or in a viewport at most
+  640 points wide, as Armature's `(pointer: coarse), (max-width: 40rem)` query
+  grows them: buttons, inputs, selects, links, checkboxes, theme choices,
+  menu items, tabs, sort headings, the search field and its clear button, and
+  a selectable row's label. egui has no pointer type, so a touch event makes
+  the pointer coarse. `foundations::target_size`, `control_height`,
+  `compact_control`, `coarse_pointer` and `enlarged_targets` give the sizes
+  for your own controls.
 - The `AppShell` template, Armature's `app_shell`: a skip link to the page
   heading, the side navigation as a rail, the top bar, and a main landmark
   named by the page heading. The rail narrows under 800 points and becomes a

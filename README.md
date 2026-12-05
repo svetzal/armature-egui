@@ -346,6 +346,16 @@ same colour as a translucent `Color32`.
 | `--armature-line-height` | `LINE_HEIGHT` | 1.5 |
 | `--armature-text-eyebrow`, `--armature-tracking-eyebrow` | `TEXT_EYEBROW`, `TRACKING_EYEBROW` | 10, 1.6 |
 
+### Target sizes
+
+Armature grows its controls and targets to 44px under `(pointer: coarse),
+(max-width: 40rem)`. The components do the same: `foundations::target_size`
+and `foundations::control_height` give 44 points (`TARGET_COARSE`) once egui
+has received a touch event, or while the viewport is at most 640 points wide
+(`NARROW_VIEWPORT`), and the constants' values otherwise. egui reports no
+pointer type, so a touch screen counts as a coarse pointer once it has been
+touched; a mouse on the same machine keeps the larger targets from then on.
+
 ### Typeface
 
 `install` adds Barlow, Armature's typeface, at weight 400 to the front of
@@ -457,9 +467,6 @@ contract:
   AccessKit platform adapter. That has not been verified with a screen reader.
   `notice` has no `result` option yet, and the empty state never announces
   itself, on either side.
-- Coarse pointers: Armature grows targets to 44px under a coarse pointer or a
-  narrow viewport. egui does not report the pointer type, so targets stay at
-  their fine-pointer size.
 - Empty-state actions: several actions stack vertically, centred, where
   Armature lays them in a wrapping row.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a

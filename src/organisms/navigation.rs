@@ -688,7 +688,7 @@ impl<'a> GroupedNav<'a> {
                 let go = atoms::Button::new(self.go_label).variant(atoms::ButtonVariant::Secondary);
                 let room = ui.available_width() - go.size(ui).x - foundations::SPACE_2;
                 let select = ui
-                    .allocate_ui(Vec2::new(room, foundations::CONTROL_HEIGHT), |ui| {
+                    .allocate_ui(Vec2::new(room, foundations::control_height(ui)), |ui| {
                         atoms::Select::new(id.with("choice"), &options, pending)
                             .labelled_by(label.id)
                             .groups(&groups)
