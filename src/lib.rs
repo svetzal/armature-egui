@@ -36,6 +36,7 @@
 //!
 //! [Armature]: https://hex.pm/packages/armature
 
+mod a11y;
 pub mod atoms;
 pub mod foundations;
 pub mod icons;

@@ -60,7 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `actions` slot: controls at the toolbar's trailing end, after the search
   and the count, that move to a line of their own when they do not fit.
 - `molecules::result_notice`, Armature's notice with `result` set: an atomic
-  live region, a polite status for most tones and an alert for an error.
+  live region, a polite status for most tones and an alert for an error. It
+  takes its message as words, and the region is named by its title and
+  message, because AccessKit's platform adapters announce a live region's
+  name, not the text inside it.
 - The inspector templates start with a skip link to the details region,
   "Skip to " and the inspector title by default, shown only while it has the
   focus. Enter on it focuses the details region, now a complementary landmark
@@ -284,3 +287,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page button that becomes disabled while it has the focus keeps it.
 
 - A gallery example and egui_kittest tests across the accessibility tree.
+
+### Fixed
+
+- The toast stack's alert and status regions are named by the words their
+  toasts show, so macOS announces a toast when it arrives. They had no name,
+  and AccessKit's macOS adapter announces nothing for a live region without
+  one.
+- Groups, radio groups, regions, landmarks and table rows have bounds in the
+  accessibility tree, as do table headings and cells that cannot take the
+  focus. egui writes bounds only for focusable widgets, so these had none,
+  and macOS reported empty frames for them.
+- Each data table heading and cell is a child of its row in the
+  accessibility tree. A heading or cell that could not take the focus hung
+  from the root of the tree, so macOS showed it outside the table.

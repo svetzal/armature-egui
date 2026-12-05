@@ -582,3 +582,26 @@ fn sort_labels_follow_their_translation() {
         Some(accesskit::SortDirection::Descending)
     );
 }
+
+#[test]
+fn every_cell_and_heading_sits_inside_its_row_where_it_is_drawn() {
+    for bench in [Bench::grid(), Bench::plain()] {
+        let harness = bench_harness(bench);
+        let cells: Vec<_> = harness
+            .root()
+            .query_all(egui_kittest::kittest::By::new())
+            .map(|node| node.accesskit_node())
+            .filter(|node| matches!(node.role(), Role::GridCell | Role::Cell | Role::ColumnHeader))
+            .collect();
+        assert_eq!(cells.len(), 15, "three headings and twelve cells");
+        for cell in cells {
+            let row = cell.parent().expect("a parent");
+            assert_eq!(row.role(), Role::Row, "{:?} at {:?}", cell.role(), cell.label());
+            assert_eq!(row.data().row_index(), cell.data().row_index());
+            let bounds = cell.data().bounds().expect("a cell has bounds");
+            assert!(bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0, "{bounds:?}");
+            let around = row.data().bounds().expect("a row has bounds");
+            assert!(around.y0 <= bounds.y0 && bounds.y1 <= around.y1, "{around:?}");
+        }
+    }
+}

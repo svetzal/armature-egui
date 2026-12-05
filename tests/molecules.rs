@@ -226,6 +226,16 @@ fn theme_switch_reports_a_clicked_choice_once() {
 }
 
 #[test]
+fn a_theme_chosen_by_assistive_technology_is_checked_in_the_next_tree() {
+    let mut harness =
+        harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::System));
+    harness.get_by_role_and_label(Role::RadioButton, "Dark").click_accesskit();
+    harness.run();
+    let dark = harness.get_by_role_and_label(Role::RadioButton, "Dark");
+    assert_eq!(dark.accesskit_node().toggled(), Some(Toggled::True));
+}
+
+#[test]
 fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
     let mut harness =
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
@@ -1290,8 +1300,10 @@ fn a_field_in_a_toolbar_keeps_its_own_keys() {
 fn a_result_notice_is_a_polite_atomic_status_and_an_error_result_an_alert() {
     use egui::accesskit::Live;
     let harness = harness().build_ui(|ui| {
-        result_notice(ui, Tone::Success, Some("Record saved"), |ui| ui.label("Birch is in."));
-        result_notice(ui, Tone::Error, Some("Not saved"), |ui| ui.label("Try again."));
+        result_notice(ui, Tone::Success, Some("Record saved"), "Birch is in.", |_| ());
+        result_notice(ui, Tone::Error, Some("Not saved"), "Try again.", |ui| {
+            atoms::button(ui, "Retry", ButtonVariant::Secondary)
+        });
     });
     let saved = harness.get_by_role(Role::Status);
     assert_eq!(saved.accesskit_node().live(), Live::Polite);
@@ -1301,6 +1313,19 @@ fn a_result_notice_is_a_polite_atomic_status_and_an_error_result_an_alert() {
     assert_eq!(failed.accesskit_node().live(), Live::Assertive);
     assert!(failed.accesskit_node().is_live_atomic());
     failed.get_by_label("Try again.");
+    failed.get_by_role_and_label(Role::Button, "Retry");
+}
+
+#[test]
+fn a_result_notice_is_named_by_the_words_it_announces() {
+    let harness = harness().build_ui(|ui| {
+        result_notice(ui, Tone::Success, Some("Record saved"), "Birch is in.", |_| ());
+        result_notice(ui, Tone::Error, None, "Try again.", |_| ());
+    });
+    let saved = harness.get_by_role(Role::Status).accesskit_node();
+    assert_eq!(saved.label().as_deref(), Some("Record saved Birch is in."));
+    let failed = harness.get_by_role(Role::Alert).accesskit_node();
+    assert_eq!(failed.label().as_deref(), Some("Try again."));
 }
 
 #[test]

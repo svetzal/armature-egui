@@ -121,7 +121,8 @@ Method: the gallery (`cargo run --example gallery`, a debug build of eframe
 0.38 with AccessKit) on macOS 27.2, read through System Events with
 JavaScript for Automation: every element's role, subrole, title, value,
 enabled state and help, and every attribute of chosen elements. Checked on
-2026-12-04. The screen locked partway through, so the pass is partial.
+2026-12-04 and again after the fixes below. The screen locked partway
+through the first pass, so it is partial.
 
 What macOS shows as Armature intends:
 
@@ -143,29 +144,57 @@ What macOS shows as Armature intends:
 - Status. The result count, the pagination range and both spinners are
   groups with the `AXApplicationStatus` subrole.
 
-What macOS does not show, cause not yet found:
+Defects that were ours, fixed and checked again on macOS on 2026-12-04:
 
-- Expanded state: the collapsible buttons and the select have no
-  `AXExpanded` attribute, so a screen reader cannot say expanded or
-  collapsed. The AccessKit tree has the state, as the kittest tests show.
-- Invalid state: the name field with its error and the Contact radios have
-  no `AXInvalid` attribute. The error words do reach `AXHelp`.
-- Live regions: the status groups carry no `AXARIALive` attribute. Whether
-  VoiceOver announces their changes is untested (see below).
-- Frames: `AXFrame` places the name field at y = -1519 while the window is at
-  y = 127 on a display 1117 points tall, and the radio groups' frames are
-  empty. VoiceOver would draw its cursor in the wrong place.
-- Tables: the `AXTable`'s `AXRow`s report no cells; the cells appear
-  outside the table, under the window. VoiceOver's table navigation is likely
-  to fail.
-- List rows: the list inspector's rows are `AXStaticText` with `AXSelected`,
-  not options.
-- Activation: `AXPress` sent through System Events to Advance and Export
-  records changed nothing. It is not known whether egui dropped the action or
-  System Events did not deliver it.
-- Load: while a spinner or indeterminate progress turns, the gallery repaints
-  every frame (60 to 75 percent of a core in the debug build) and the
-  accessibility queries slowed until they timed out.
+- Frames. egui writes bounds only for a widget that can take the focus, so
+  every group, region, landmark and table row had none, and macOS reported
+  empty frames (the radio groups) or frames placed by the nearest bounded
+  ancestor. Scopes and rows now write their rectangle (`a11y::bounds`). The
+  name field is at y = 314 in a window at y = 128, and the Delivery radio
+  group has a 191 by 175 frame. Two zero-size elements remain, both
+  intended: the inspectors' selection status, which is not drawn, and egui's
+  own `GenericContainer`, which macOS shows as `AXUnknown`.
+- Tables. A heading or cell that could not take the focus wrote its node
+  before it was a widget of its row, so the node hung from the root of the
+  tree. Each `AXRow` now holds its three `AXCell`s.
+- Live regions. AccessKit's macOS adapter announces a live region by its own
+  name (`NodeWrapper::label`) when it is added or its name changes, and reads
+  no text inside it. `result_notice` and the toast stack's regions had no
+  name, so they could announce nothing. They are named by their words now.
+  The count status, pagination range and spinner were already named.
+
+Upstream, in accesskit_macos 0.27.2 (eframe 0.38's adapter). AccessKit `main`
+on 2026-11-22 has the same code, so no released version fixes these:
+
+- Expanded state: the adapter has no `AXExpanded` (or any disclosure)
+  attribute, so the collapsibles and the select say neither expanded nor
+  collapsed. No AccessKit issue covers macOS; #824 and #665 cover AT-SPI,
+  and #824 says macOS exposes it, which the 0.27.2 source does not.
+- Invalid state: no `AXInvalid` attribute. The error words reach `AXHelp`.
+  #858 covers AT-SPI only; no issue covers macOS.
+- Busy state: no attribute for `busy`. The busy button's spinner words are
+  its description. No issue found.
+- Table structure: `AXRows` is answered only for a container with selectable
+  children (a list box or grid), never for an `AXTable`, and there is no
+  `AXRowCount` or `AXIndex`. #871 (open) covers counts and indices; #10
+  (open) covers computed table information.
+- Polite announcements: VoiceOver drops an announcement at medium priority
+  while it is speaking. #852 (open).
+- Actions: eframe parks AccessKit action requests and the first tree request
+  while its window is occluded or minimized, so `AXPress` from another
+  process does nothing until the window is shown. egui #8671 (open). With
+  the window in front, `AXPress` on the theme radios worked. Read back at
+  once, each radio's checked state showed the press before, not the one just
+  made. In-process the tree is current after the frames egui asks for (the
+  kittest test `a_theme_chosen_by_assistive_technology_is_checked_in_the_next_tree`),
+  so the lag is between eframe and the window: cause not verified. Check it
+  again with a window that does not take the focus.
+
+Not a defect:
+
+- List rows are `AXStaticText` with `AXSelected`. AccessKit maps
+  `ListBoxOption` to static text, as Chromium does for `option`, and
+  VoiceOver reads the selection.
 
 Not checked, and left for a person with VoiceOver:
 

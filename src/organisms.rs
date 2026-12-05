@@ -1,5 +1,6 @@
 //! Organisms: regions of a page built from atoms and molecules.
 
+use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
@@ -265,7 +266,7 @@ impl<'a> ActionMenu<'a> {
                 let menu = egui::UiBuilder::new()
                     .accessibility_role(Role::Menu)
                     .accessibility_label(self.name);
-                ui.scope_builder(menu, |ui| {
+                ui.scope_with_bounds(menu, |ui| {
                     egui::Frame::new()
                         .fill(p.paper)
                         .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
@@ -311,7 +312,7 @@ impl<'a> ActionMenu<'a> {
             if let Some(name) = group.name {
                 builder = builder.accessibility_role(Role::Group).accessibility_label(name);
             }
-            ui.scope_builder(builder, |ui| {
+            ui.scope_with_bounds(builder, |ui| {
                 for item in &group.items {
                     if ui.add(item.id(item_id(index)).width(widest)).clicked() {
                         activated = Some(index);
@@ -783,7 +784,7 @@ fn dialog_scope<R>(ui: &mut Ui, title: &str, modal: bool, add: impl FnOnce(&mut 
     let dialog = egui::UiBuilder::new()
         .accessibility_role(Role::Dialog)
         .accessibility_label(title);
-    ui.scope_builder(dialog, |ui| {
+    ui.scope_with_bounds(dialog, |ui| {
         if modal {
             ui.ctx().accesskit_node_builder(ui.unique_id(), accesskit::Node::set_modal);
         }
@@ -1054,7 +1055,7 @@ impl TabList<'_> {
             } else {
                 Layout::left_to_right(Align::Min).with_main_wrap(true)
             });
-        let shown = ui.scope_builder(list, |ui| {
+        let shown = ui.scope_with_bounds(list, |ui| {
             ui.ctx()
                 .accesskit_node_builder(ui.unique_id(), |node| node.set_orientation(orientation));
             ui.spacing_mut().item_spacing = Vec2::ZERO;
@@ -1115,7 +1116,7 @@ fn tab_panel<R>(ui: &mut Ui, p: Palette, id: Id, tab: Id, add: impl FnOnce(&mut 
         .accessibility_role(Role::TabPanel)
         .sense(Sense::focusable_noninteractive())
         .layout(Layout::top_down(Align::Min));
-    let shown = ui.scope_builder(panel, |ui| {
+    let shown = ui.scope_with_bounds(panel, |ui| {
         ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
             node.push_labelled_by(tab.accesskit_id());
         });
@@ -1284,8 +1285,14 @@ impl<'a> ToastGroup<'a> {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
                 let alerts = egui::UiBuilder::new().accessibility_role(Role::Alert);
-                ui.scope_builder(alerts, |ui| {
-                    live(ui, accesskit::Live::Assertive);
+                let connection =
+                    self.disconnected.then_some([self.connection_title, self.connection_label]);
+                let alert_words = connection
+                    .into_iter()
+                    .flatten()
+                    .chain(self.messages[ToastKind::Error as usize]);
+                ui.scope_with_bounds(alerts, |ui| {
+                    live(ui, accesskit::Live::Assertive, alert_words);
                     if self.disconnected {
                         toast_frame(ui, p, |ui| {
                             crate::molecules::notice(
@@ -1299,8 +1306,11 @@ impl<'a> ToastGroup<'a> {
                     dismissed = dismissed.or(self.toast(ui, id, ToastKind::Error, &button_id));
                 });
                 let statuses = egui::UiBuilder::new().accessibility_role(Role::Status);
-                ui.scope_builder(statuses, |ui| {
-                    live(ui, accesskit::Live::Polite);
+                let status_words = [ToastKind::Warning, ToastKind::Success, ToastKind::Info]
+                    .into_iter()
+                    .filter_map(|kind| self.messages[kind as usize]);
+                ui.scope_with_bounds(statuses, |ui| {
+                    live(ui, accesskit::Live::Polite, status_words);
                     for kind in [ToastKind::Warning, ToastKind::Success, ToastKind::Info] {
                         dismissed = dismissed.or(self.toast(ui, id, kind, &button_id));
                     }
@@ -1382,10 +1392,17 @@ impl<'a> ToastGroup<'a> {
 /// Below this window width the toast stack spans the width.
 const NARROW_WIDTH: f32 = 640.0;
 
-/// Mark the region `ui` builds as a live region of `politeness`.
-fn live(ui: &Ui, politeness: accesskit::Live) {
-    ui.ctx()
-        .accesskit_node_builder(ui.unique_id(), |node| node.set_live(politeness));
+/// Mark the region `ui` builds as a live region of `politeness`, named by
+/// the `words` it shows, because AccessKit's platform adapters announce a
+/// live region's name rather than the text inside it.
+fn live<'w>(ui: &Ui, politeness: accesskit::Live, words: impl Iterator<Item = &'w str>) {
+    let words = words.collect::<Vec<_>>().join(" ");
+    ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+        node.set_live(politeness);
+        if !words.is_empty() {
+            node.set_label(words);
+        }
+    });
 }
 
 /// A toast's surface: paper, a line border and a shadow.
@@ -1441,7 +1458,7 @@ pub fn panel<A, R>(
     let region = egui::UiBuilder::new()
         .accessibility_role(Role::Region)
         .accessibility_label(heading);
-    ui.scope_builder(region, |ui| {
+    ui.scope_with_bounds(region, |ui| {
         egui::Frame::new()
             .fill(p.paper)
             .stroke(Stroke::new(foundations::BORDER_WIDTH, p.line))
@@ -1856,7 +1873,7 @@ impl<'a> DataTable<'a> {
         let table = egui::UiBuilder::new()
             .accessibility_role(role)
             .accessibility_label(self.caption);
-        let drawn = ui.scope_builder(table, |ui| {
+        let drawn = ui.scope_with_bounds(table, |ui| {
             let node = ui.unique_id();
             ui.ctx().accesskit_node_builder(node, |node| {
                 node.set_row_count(rows.len() + 1);
@@ -1922,9 +1939,12 @@ impl<'a> DataTable<'a> {
                 .id_salt(("row", row))
                 .max_rect(row_rect)
                 .accessibility_role(Role::Row);
+            // The cells take no room in the row's `Ui`, so the row's bounds
+            // are its rectangle rather than the room its scope used.
             ui.scope_builder(builder, |ui| {
                 let node = ui.unique_id();
                 ui.ctx().accesskit_node_builder(node, |node| {
+                    node.set_bounds(crate::a11y::bounds(row_rect));
                     node.set_row_index(row);
                     if self.selectable && row > 0 {
                         node.set_selected(selected_row == Some(row - 1));
@@ -2031,7 +2051,19 @@ impl<'a> DataTable<'a> {
             .sort
             .filter(|(key, _)| column.sort_key == Some(*key))
             .map(|(_, direction)| direction);
+        // The cell is a widget of its row before its node is written, so the
+        // node is the row's child; a node written first would hang from the
+        // root of the tree. egui gives only a focusable widget its bounds, so
+        // the node takes the cell's rectangle here.
+        let focusable = focus.grid && column.sort_key.is_none();
+        let sense = if focusable {
+            focus.sense(pos)
+        } else {
+            Sense::hover()
+        };
+        let cell_response = ui.interact(rect, cell_id, sense);
         ui.ctx().accesskit_node_builder(cell_id, |node| {
+            node.set_bounds(crate::a11y::bounds(rect));
             node.set_role(Role::ColumnHeader);
             node.set_label(column.label);
             node.set_column_index(pos.col);
@@ -2047,10 +2079,9 @@ impl<'a> DataTable<'a> {
         let pad = egui::vec2(foundations::SPACE_4, foundations::SPACE_DETAIL);
         let strip = place(rect, pad, size);
         let Some(key) = column.sort_key else {
-            if focus.grid {
-                let response = ui.interact(rect, cell_id, focus.sense(pos));
-                focus.track(&response, pos);
-                ring_inside(ui, &response, rect, p);
+            if focusable {
+                focus.track(&cell_response, pos);
+                ring_inside(ui, &cell_response, rect, p);
             }
             let words = ui.painter().layout_no_wrap(column.label.to_owned(), font, p.muted);
             let line = foundations::TEXT_MICRO * foundations::LINE_HEIGHT;
@@ -2138,7 +2169,20 @@ impl<'a> DataTable<'a> {
         let p = foundations::palette(ui);
         let column = self.columns[pos.col];
         let cell_id = ids.cell(pos);
+        let has_control = ids.control(pos).is_some();
+        // The cell is a widget of its row before its node is written, so the
+        // node is the row's child, and it takes the cell's rectangle as its
+        // bounds whether or not it can take the focus.
+        let sense = if !focus.grid {
+            Sense::hover()
+        } else if has_control {
+            Sense::CLICK
+        } else {
+            focus.sense(pos)
+        };
+        let cell_response = ui.interact(rect, cell_id, sense);
         ui.ctx().accesskit_node_builder(cell_id, |node| {
+            node.set_bounds(crate::a11y::bounds(rect));
             node.set_role(if focus.grid {
                 Role::GridCell
             } else {
@@ -2147,15 +2191,7 @@ impl<'a> DataTable<'a> {
             node.set_column_index(pos.col);
             node.set_row_index(pos.row);
         });
-        let has_control = ids.control(pos).is_some();
-        let response = focus.grid.then(|| {
-            let sense = if has_control {
-                Sense::CLICK
-            } else {
-                focus.sense(pos)
-            };
-            ui.interact(rect, cell_id, sense)
-        });
+        let response = focus.grid.then_some(cell_response);
         let pad = egui::vec2(
             foundations::SPACE_4,
             match self.density {
