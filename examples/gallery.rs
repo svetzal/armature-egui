@@ -1,4 +1,5 @@
-//! A gallery of the components: run `cargo run --example gallery`.
+//! A gallery of the components: run `cargo run --example gallery`. Set
+//! `ARMATURE_GALLERY_BACKGROUND=1` to open it without taking the focus.
 //!
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
@@ -573,10 +574,29 @@ impl eframe::App for Gallery {
 fn main() -> eframe::Result {
     eframe::run_native(
         "Armature for egui",
-        eframe::NativeOptions::default(),
+        native_options(std::env::var_os("ARMATURE_GALLERY_BACKGROUND").is_some()),
         Box::new(|creation| {
             foundations::install(&creation.egui_ctx, Theme::default());
             Ok(Box::<Gallery>::default())
         }),
     )
+}
+
+/// The window options. With `background`, from the environment variable
+/// `ARMATURE_GALLERY_BACKGROUND`, the gallery opens behind the active
+/// application without taking the focus, for checks of its accessibility
+/// tree from another process while someone works at the computer.
+fn native_options(background: bool) -> eframe::NativeOptions {
+    let mut options = eframe::NativeOptions::default();
+    if background {
+        options.viewport = options.viewport.with_active(false);
+        #[cfg(target_os = "macos")]
+        {
+            use winit::platform::macos::EventLoopBuilderExtMacOS as _;
+            options.event_loop_builder = Some(Box::new(|builder| {
+                builder.with_activate_ignoring_other_apps(false);
+            }));
+        }
+    }
+    options
 }

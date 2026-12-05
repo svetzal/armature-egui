@@ -19,6 +19,11 @@ egui = "0.38.0"
 eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui_kittest = "0.38.0"
 
+# Only for the gallery's ARMATURE_GALLERY_BACKGROUND launch on macOS, which
+# needs winit's event-loop option; eframe already depends on this winit.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+winit = { version = "0.30.13", default-features = false }
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
