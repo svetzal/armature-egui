@@ -3,13 +3,16 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
-use armature_egui::atoms::{self, Input, MenuItem, Select, Tone, label, link, status};
+use armature_egui::atoms::{
+    self, Button, ButtonVariant, Input, MenuItem, Progress, Select, Spinner, Tone, label, link,
+    status,
+};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, PageHeading, RecordHeader,
-    ThemeSwitchLabels, facts, page_heading, record_header,
+    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, PageHeading, RadioGroup, RadioOption,
+    RecordHeader, SwitchField, ThemeSwitchLabels, collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Column, Density, SortDirection, cell_detail, cell_text, panel,
@@ -135,7 +138,35 @@ struct Gallery {
     selected: Option<u32>,
     table: TableState,
     trees: Trees,
+    progress: Progressing,
 }
+
+/// The settings, progress and sections the gallery's second row shows.
+struct Progressing {
+    updates: bool,
+    locked: bool,
+    delivery: Option<usize>,
+    contact: Option<usize>,
+    imported: u8,
+    exporting: bool,
+    sections: [bool; 3],
+}
+
+const DELIVERY: [RadioOption<'static>; 4] = [
+    RadioOption::new("Standard"),
+    RadioOption::new("Express"),
+    RadioOption::disabled("Collect in store"),
+    RadioOption::new("Overnight"),
+];
+
+const CONTACT: [RadioOption<'static>; 3] = [
+    RadioOption::new("Email"),
+    RadioOption::new("Phone"),
+    RadioOption::new("Post"),
+];
+
+/// The steps of the gallery's import.
+const IMPORT_STEPS: u8 = 4;
 
 /// The trees a row menu can remove, after a question.
 struct Trees {
@@ -178,6 +209,15 @@ impl Default for Gallery {
                 names: TREES.to_vec(),
                 confirming: None,
                 status: "Nothing removed yet.".to_owned(),
+            },
+            progress: Progressing {
+                updates: false,
+                locked: true,
+                delivery: Some(0),
+                contact: None,
+                imported: 0,
+                exporting: false,
+                sections: [true, false, false],
             },
         }
     }
@@ -251,6 +291,77 @@ impl Gallery {
             if about {
                 open_tones(&columns[1]);
             }
+        });
+    }
+
+    /// Settings that apply at once, a choice of one, progress, busy actions
+    /// and an accordion.
+    fn progressing(&mut self, ui: &mut egui::Ui) {
+        let state = &mut self.progress;
+        ui.columns(2, |columns| {
+            let [left, right] = columns else { return };
+            left.set_max_width(320.0);
+            left.add(
+                SwitchField::new("Email me updates", &mut state.updates).hint("Applies at once."),
+            );
+            left.add_enabled_ui(false, |ui| {
+                ui.add(SwitchField::new("Locked setting", &mut state.locked))
+            });
+            left.label(format!("Email updates are {}.", if state.updates { "on" } else { "off" }));
+            left.add(
+                RadioGroup::new("Delivery", &DELIVERY, &mut state.delivery)
+                    .hint("Express arrives the next working day."),
+            );
+            let error = state.contact.is_none().then_some("Choose how to contact you.");
+            left.add(RadioGroup::new("Contact", &CONTACT, &mut state.contact).error(error));
+            right.add(
+                Progress::new("Import").value(f32::from(state.imported), f32::from(IMPORT_STEPS)),
+            );
+            right.horizontal(|ui| {
+                let advance = ui.add_enabled_ui(state.imported < IMPORT_STEPS, |ui| {
+                    atoms::button(ui, "Advance", ButtonVariant::Primary)
+                });
+                if advance.inner.clicked() {
+                    state.imported += 1;
+                }
+                if atoms::button(ui, "Reset", ButtonVariant::Secondary).clicked() {
+                    state.imported = 0;
+                }
+            });
+            right.add(Progress::new("Storage").value(3.2, 8.0).value_label("3.2 of 8 GB"));
+            right.add(Progress::new("Preparing export"));
+            right.add(Spinner::new());
+            right.add(Spinner::new().label("Loading records").show_label());
+            right.horizontal(|ui| {
+                if ui.add(Button::new("Export records").busy(state.exporting)).clicked() {
+                    state.exporting = true;
+                }
+                ui.add(
+                    Button::new("Export as CSV")
+                        .variant(ButtonVariant::Secondary)
+                        .busy(state.exporting),
+                );
+                let finish = ui.add_enabled_ui(state.exporting, |ui| {
+                    atoms::button(ui, "Finish export", ButtonVariant::Secondary)
+                });
+                if finish.inner.clicked() {
+                    state.exporting = false;
+                }
+            });
+            right.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let [shipping, returns, care] = &mut state.sections;
+                collapsible(ui, "shipping", "Shipping", shipping, |ui| {
+                    ui.label("Orders leave the warehouse within two working days.");
+                    link(ui, "Read the shipping terms");
+                });
+                collapsible(ui, "returns", "Returns", returns, |ui| {
+                    ui.label("Return an unused item within thirty days for a refund.");
+                });
+                collapsible(ui, "care", "Care", care, |ui| {
+                    ui.label("Wipe clean with a damp cloth.");
+                });
+            });
         });
     }
 
@@ -444,6 +555,8 @@ impl eframe::App for Gallery {
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 self.controls(ui);
+                ui.separator();
+                self.progressing(ui);
                 ui.separator();
                 self.records(ui);
                 ui.add_space(foundations::SPACE_6);

@@ -397,7 +397,8 @@ impl Widget for CheckboxField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
-            let mut response = check_row(ui, self.label, *self.checked, p);
+            let mut response =
+                check_row(ui, self.label, Mark::Checkbox, *self.checked, false, p, None);
             if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                 response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
             }
@@ -409,49 +410,436 @@ impl Widget for CheckboxField<'_> {
             response.widget_info(|| {
                 WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), checked, self.label)
             });
-            for (text, colour) in [(self.hint, p.muted), (self.error, p.error_emphasis)] {
-                if let Some(text) = text {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(text).size(foundations::TEXT_SMALL).color(colour),
-                        )
-                        .wrap(),
-                    );
-                }
-            }
-            let description = [self.hint, self.error].into_iter().flatten().collect::<Vec<_>>();
-            ui.ctx().accesskit_node_builder(response.id, |node| {
-                if !description.is_empty() {
-                    node.set_description(description.join(" "));
-                }
-                if self.error.is_some() {
-                    node.set_invalid(accesskit::Invalid::True);
-                }
-            });
+            field_messages(ui, &[response.id], self.hint, self.error, p);
             response
         })
         .inner
     }
 }
 
-/// The checkbox row: the box, then the label, one widget the person clicks.
-fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
+/// A labelled switch with an optional hint and error: Armature's `field` of
+/// type `switch`, the WAI-ARIA Switch pattern.
+///
+/// A switch applies its setting at once, with no Save step; for a choice
+/// that waits for a Save, use [`CheckboxField`]. The track sits before its
+/// label in one row at least the target size tall, and a click anywhere on
+/// the row turns it on or off. Off, the thumb stands at the inline start of
+/// a recessed track; on, at the inline end of an accent track, so the state
+/// is a position as well as a colour. The row is one Tab stop, named by the
+/// label, which does not change with the state; Space turns it on or off,
+/// and Enter does not. The hint and error sit beneath the row and describe
+/// the switch, which reports itself invalid while it has an error. In a
+/// disabled [`Ui`] it is no Tab stop, ignores clicks, and draws a dashed
+/// border and a muted thumb on the canvas colour.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::SwitchField;
+///
+/// let mut updates = false;
+/// if ui.add(SwitchField::new("Email me updates", &mut updates)).changed() {
+///     // Apply the setting now.
+/// }
+/// # });
+/// ```
+#[must_use = "add the field with `ui.add(field)`"]
+pub struct SwitchField<'a> {
+    label: &'a str,
+    on: &'a mut bool,
+    hint: Option<&'a str>,
+    error: Option<&'a str>,
+}
+
+impl<'a> SwitchField<'a> {
+    /// A switch named `label`, on while `on` is true.
+    pub fn new(label: &'a str, on: &'a mut bool) -> Self {
+        Self {
+            label,
+            on,
+            hint: None,
+            error: None,
+        }
+    }
+
+    /// Guidance that stays visible beneath the row.
+    pub fn hint(mut self, hint: &'a str) -> Self {
+        self.hint = Some(hint);
+        self
+    }
+
+    /// The validation error to show, or `None` when the value is valid.
+    pub fn error(mut self, error: Option<&'a str>) -> Self {
+        self.error = error;
+        self
+    }
+}
+
+impl Widget for SwitchField<'_> {
+    /// Returns the switch's response; it reports a change when the person
+    /// turns it on or off.
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        ui.vertical(|ui| {
+            let invalid = self.error.is_some();
+            let mut response = check_row(ui, self.label, Mark::Switch, *self.on, invalid, p, None);
+            if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
+                response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+            }
+            if response.clicked() {
+                *self.on = !*self.on;
+                response.mark_changed();
+            }
+            let on = *self.on;
+            response.widget_info(|| {
+                WidgetInfo::selected(Role::Switch, ui.is_enabled(), on, self.label)
+            });
+            field_messages(ui, &[response.id], self.hint, self.error, p);
+            response
+        })
+        .inner
+    }
+}
+
+/// One choice in a [`RadioGroup`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RadioOption<'a> {
+    /// The words that name the radio.
+    pub label: &'a str,
+    /// Whether the radio is disabled: muted, skipped by the arrow keys and
+    /// never checked by a click.
+    pub disabled: bool,
+}
+
+impl<'a> RadioOption<'a> {
+    /// An enabled choice named `label`.
+    pub const fn new(label: &'a str) -> Self {
+        Self {
+            label,
+            disabled: false,
+        }
+    }
+
+    /// A disabled choice named `label`.
+    pub const fn disabled(label: &'a str) -> Self {
+        Self {
+            label,
+            disabled: true,
+        }
+    }
+}
+
+/// A choice of one among a few options, with a legend, hint and error:
+/// Armature's `radio_group` molecule, the WAI-ARIA Radio Group pattern.
+///
+/// The legend names the group, above one radio per row in the order given.
+/// The application owns which radio is checked, `None` for none yet. The
+/// group is one Tab stop, on the checked radio; with none checked, Tab lands
+/// on the first and Shift+Tab on the last. Down and Right move to the next
+/// radio and check it, Up and Left to the previous one, wrapping at the
+/// ends and skipping disabled radios. Space checks the focused radio, and a
+/// click on a radio or its label checks it. The hint and error sit beneath
+/// the radios and describe the group; every radio reports itself invalid
+/// while the group has an error. In a disabled [`Ui`] every radio is
+/// disabled.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::{RadioGroup, RadioOption};
+///
+/// let options = [RadioOption::new("Standard"), RadioOption::new("Express")];
+/// let mut delivery = Some(0);
+/// if ui.add(RadioGroup::new("Delivery", &options, &mut delivery)).changed() {
+///     // Apply the new choice.
+/// }
+/// # });
+/// ```
+#[must_use = "add the group with `ui.add(group)`"]
+pub struct RadioGroup<'a> {
+    legend: &'a str,
+    options: &'a [RadioOption<'a>],
+    checked: &'a mut Option<usize>,
+    hint: Option<&'a str>,
+    error: Option<&'a str>,
+}
+
+impl<'a> RadioGroup<'a> {
+    /// A group named `legend` of `options`, with `checked` the index of the
+    /// checked radio.
+    pub fn new(
+        legend: &'a str,
+        options: &'a [RadioOption<'a>],
+        checked: &'a mut Option<usize>,
+    ) -> Self {
+        Self {
+            legend,
+            options,
+            checked,
+            hint: None,
+            error: None,
+        }
+    }
+
+    /// Guidance that stays visible beneath the radios.
+    pub fn hint(mut self, hint: &'a str) -> Self {
+        self.hint = Some(hint);
+        self
+    }
+
+    /// The validation error to show, or `None` when the choice is valid.
+    pub fn error(mut self, error: Option<&'a str>) -> Self {
+        self.error = error;
+        self
+    }
+}
+
+impl Widget for RadioGroup<'_> {
+    /// Returns the group's response; it reports a change when the person
+    /// checks another radio.
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        let group = egui::UiBuilder::new()
+            .accessibility_role(Role::RadioGroup)
+            .layout(egui::Layout::top_down(egui::Align::Min));
+        let shown = ui.scope_builder(group, |ui| {
+            ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
+            let legend = ui.add(egui::Label::new(
+                RichText::new(self.legend)
+                    .font(foundations::emphasis(ui, foundations::TEXT_BASE))
+                    .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT))
+                    .color(p.ink),
+            ));
+            ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+                node.push_labelled_by(legend.id.accesskit_id());
+            });
+            let enabled = ui.is_enabled();
+            let usable = |index: usize| enabled && !self.options[index].disabled;
+            let group_id = ui.unique_id();
+            let radio_id = |index: usize| group_id.with(("armature-radio", index));
+            let focused = ui.memory(|memory| {
+                (0..self.options.len()).find(|index| memory.has_focus(radio_id(*index)))
+            });
+            let mut chosen = None;
+            if let Some(from) = focused {
+                for key in keys::pressed_alone(ui) {
+                    let forward = match key {
+                        Key::ArrowDown | Key::ArrowRight => true,
+                        Key::ArrowUp | Key::ArrowLeft => false,
+                        _ => continue,
+                    };
+                    let at = chosen.unwrap_or(from);
+                    if let Some(next) = radio_step(self.options.len(), at, forward, usable) {
+                        chosen = Some(next);
+                    }
+                    keys::hold_focus(ui);
+                }
+                if let Some(next) = chosen {
+                    ui.memory_mut(|memory| memory.request_focus(radio_id(next)));
+                }
+            }
+            // The group's Tab stops: the focused radio, else the checked one,
+            // else the first and the last usable radios.
+            let first = (0..self.options.len()).find(|index| usable(*index));
+            let last = (0..self.options.len()).rev().find(|index| usable(*index));
+            let current = (*self.checked).filter(|index| usable(*index));
+            let stops: Vec<usize> = match chosen.or(focused).or(current) {
+                Some(stop) => vec![stop],
+                None => first.into_iter().chain(last).collect(),
+            };
+            let invalid = self.error.is_some();
+            for (index, option) in self.options.iter().enumerate() {
+                let sense = if stops.contains(&index) {
+                    Sense::click()
+                } else {
+                    Sense::CLICK
+                };
+                let checked = chosen.or(*self.checked) == Some(index);
+                let mut response = ui
+                    .add_enabled_ui(usable(index), |ui| {
+                        check_row(
+                            ui,
+                            option.label,
+                            Mark::Radio,
+                            checked,
+                            invalid,
+                            p,
+                            Some((radio_id(index), sense)),
+                        )
+                    })
+                    .inner;
+                response.widget_info(|| {
+                    WidgetInfo::selected(Role::RadioButton, usable(index), checked, option.label)
+                });
+                if invalid {
+                    ui.ctx().accesskit_node_builder(response.id, |node| {
+                        node.set_invalid(accesskit::Invalid::True);
+                    });
+                }
+                // Space checks the focused radio; Enter does not.
+                if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
+                    response.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+                }
+                if response.clicked() {
+                    response.request_focus();
+                    chosen = Some(index);
+                }
+            }
+            field_messages(ui, &[group_id], self.hint, self.error, p);
+            let changed = chosen.is_some_and(|index| *self.checked != Some(index));
+            if let Some(index) = chosen {
+                *self.checked = Some(index);
+            }
+            changed
+        });
+        let mut response = shown.response;
+        if shown.inner {
+            response.mark_changed();
+        }
+        response
+    }
+}
+
+/// The radio after `from`, or before it when not `forward`, among `count`,
+/// skipping those that are not `usable` and wrapping at the ends; `None`
+/// when no other radio is usable.
+fn radio_step(
+    count: usize,
+    from: usize,
+    forward: bool,
+    usable: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    (1..count)
+        .map(|offset| {
+            if forward {
+                (from + offset) % count
+            } else {
+                (from + count - offset) % count
+            }
+        })
+        .find(|index| usable(*index))
+}
+
+/// A field's hint and error beneath its control, each on its own lines, and
+/// their words as the description of the nodes `described`, which are
+/// invalid while there is an error.
+fn field_messages(
+    ui: &mut Ui,
+    described: &[egui::Id],
+    hint: Option<&str>,
+    error: Option<&str>,
+    p: Palette,
+) {
+    for (text, colour) in [(hint, p.muted), (error, p.error_emphasis)] {
+        if let Some(text) = text {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(text)
+                        .size(foundations::TEXT_SMALL)
+                        .line_height(Some(foundations::TEXT_SMALL * foundations::LINE_HEIGHT))
+                        .color(colour),
+                )
+                .wrap(),
+            );
+        }
+    }
+    let description = [hint, error].into_iter().flatten().collect::<Vec<_>>();
+    for id in described {
+        ui.ctx().accesskit_node_builder(*id, |node| {
+            if !description.is_empty() {
+                node.set_description(description.join(" "));
+            }
+            if error.is_some() {
+                node.set_invalid(accesskit::Invalid::True);
+            }
+        });
+    }
+}
+
+/// The control that leads a check row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mark {
+    /// A square box with a check mark.
+    Checkbox,
+    /// A track twice as wide as it is tall with a round thumb.
+    Switch,
+    /// A native radio's circle.
+    Radio,
+}
+
+impl Mark {
+    /// The control's size, its inline start inset and its vertical shift
+    /// from the row's centre, as the browser places the native control.
+    fn geometry(self) -> (egui::Vec2, f32, f32) {
+        match self {
+            Self::Checkbox => (egui::Vec2::splat(foundations::SPACE_4), 0.0, 0.0),
+            Self::Switch => {
+                (egui::vec2(foundations::SPACE_4 * 2.0, foundations::SPACE_4), 0.0, 0.0)
+            }
+            // A native radio's margin: 5 points before it, 3 after and above.
+            Self::Radio => (egui::Vec2::splat(foundations::SPACE_4), 5.0, 1.5),
+        }
+    }
+
+    /// The room after the control, before the label.
+    fn gap(self) -> f32 {
+        match self {
+            Self::Radio => foundations::SPACE_2 + 3.0,
+            Self::Checkbox | Self::Switch => foundations::SPACE_2,
+        }
+    }
+}
+
+/// A check row: the control, then the label, one widget the person clicks.
+/// `interact` gives the row's id and sense when its owner sets them.
+fn check_row(
+    ui: &mut Ui,
+    label: &str,
+    mark: Mark,
+    checked: bool,
+    invalid: bool,
+    p: Palette,
+    interact: Option<(egui::Id, Sense)>,
+) -> Response {
     let enabled = ui.is_enabled();
     // The label is Armature's `label` atom: emphasised words.
     let font = foundations::emphasis(ui, foundations::TEXT_BASE);
     let ink = if enabled { p.ink } else { p.muted };
     let words = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
-    let box_side = foundations::SPACE_4;
-    let size = egui::vec2(
-        box_side + foundations::SPACE_2 + words.size().x,
-        words.size().y.max(foundations::target_size(ui)),
+    let (control, inset, shift) = mark.geometry();
+    let lead = inset + control.x + mark.gap();
+    let size = egui::vec2(lead + words.size().x, words.size().y.max(foundations::target_size(ui)));
+    let (rect, response) = match interact {
+        Some((id, sense)) => {
+            let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+            (rect, ui.interact(rect, id, sense))
+        }
+        None => ui.allocate_exact_size(size, Sense::click()),
+    };
+    let mut painter = ui.painter().clone();
+    // egui fades a disabled `Ui`; Armature's disabled treatment is drawn.
+    painter.set_opacity(1.0);
+    let area = Rect::from_center_size(
+        egui::pos2(rect.left() + inset + control.x / 2.0, rect.center().y + shift),
+        control,
     );
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    let painter = ui.painter();
-    let square = Rect::from_center_size(
-        egui::pos2(rect.left() + box_side / 2.0, rect.center().y),
-        egui::Vec2::splat(box_side),
-    );
+    match mark {
+        Mark::Checkbox => paint_checkbox(&painter, area, checked, enabled, p),
+        Mark::Switch => paint_switch(&painter, area, checked, enabled, invalid, p),
+        Mark::Radio => paint_radio(&painter, area, checked, enabled, invalid, p),
+    }
+    let at = egui::pos2(rect.left() + lead, rect.center().y - words.size().y / 2.0);
+    painter.galley(at, words, ink);
+    if response.has_focus() {
+        // The browser draws its outline around the native control.
+        let radius = match mark {
+            Mark::Checkbox => 0.0,
+            Mark::Switch | Mark::Radio => control.y / 2.0,
+        };
+        atoms::focus_outline(ui, area, radius, p.focus);
+    }
+    response
+}
+
+fn paint_checkbox(painter: &egui::Painter, square: Rect, checked: bool, enabled: bool, p: Palette) {
     let accent = if enabled { p.accent } else { p.muted };
     if checked {
         painter.rect_filled(square, foundations::RADIUS_SMALL / 2.0, accent);
@@ -470,14 +858,162 @@ fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
             egui::StrokeKind::Inside,
         );
     }
-    let at =
-        egui::pos2(square.right() + foundations::SPACE_2, rect.center().y - words.size().y / 2.0);
-    painter.galley(at, words, ink);
-    if response.has_focus() {
-        // The browser draws a square outline around a native checkbox.
-        atoms::focus_outline(ui, square, 0.0, p.focus);
+}
+
+/// The border of an invalid control: the error colour at double weight.
+fn invalid_stroke(p: Palette) -> Stroke {
+    Stroke::new(foundations::BORDER_WIDTH * 2.0, p.error_emphasis)
+}
+
+fn paint_switch(
+    painter: &egui::Painter,
+    track: Rect,
+    on: bool,
+    enabled: bool,
+    invalid: bool,
+    p: Palette,
+) {
+    let round = track.height() / 2.0;
+    let (fill, border, thumb) = match (enabled, on) {
+        (false, _) => (p.canvas, p.control_border, p.muted),
+        (true, true) => (p.accent, p.accent, p.on_accent),
+        (true, false) => (p.recessed, p.control_border, p.control_border),
+    };
+    painter.rect_filled(track, round, fill);
+    if enabled {
+        let stroke = if invalid {
+            invalid_stroke(p)
+        } else {
+            Stroke::new(foundations::BORDER_WIDTH, border)
+        };
+        painter.rect_stroke(track, round, stroke, egui::StrokeKind::Inside);
+    } else {
+        let edge = track.shrink(foundations::BORDER_WIDTH / 2.0);
+        painter.extend(egui::Shape::dashed_line(
+            &stadium(edge),
+            Stroke::new(foundations::BORDER_WIDTH, border),
+            atoms::DASH,
+            atoms::DASH,
+        ));
     }
-    response
+    // The thumb fills 70 percent of a tile as tall as the inside of the
+    // track, at its inline start when off and its inline end when on.
+    let inner = track.shrink(foundations::BORDER_WIDTH);
+    let tile = inner.height();
+    let x = if on {
+        inner.right() - tile / 2.0
+    } else {
+        inner.left() + tile / 2.0
+    };
+    painter.circle_filled(egui::pos2(x, inner.center().y), tile / 2.0 * 0.73, thumb);
+}
+
+fn paint_radio(
+    painter: &egui::Painter,
+    circle: Rect,
+    checked: bool,
+    enabled: bool,
+    invalid: bool,
+    p: Palette,
+) {
+    let centre = circle.center();
+    let radius = circle.width() / 2.0;
+    let (fill, border) = match (enabled, checked) {
+        (false, _) => (p.canvas, p.control_border),
+        (true, true) => (p.paper, p.accent),
+        (true, false) => (p.paper, p.input_border),
+    };
+    let stroke = if invalid && enabled {
+        invalid_stroke(p)
+    } else {
+        Stroke::new(foundations::BORDER_WIDTH, border)
+    };
+    painter.circle_filled(centre, radius, fill);
+    painter.circle_stroke(centre, radius - stroke.width / 2.0, stroke);
+    if checked {
+        let dot = if enabled { p.accent } else { p.muted };
+        painter.circle_filled(centre, radius - foundations::SPACE_1, dot);
+    }
+}
+
+/// The outline of a pill filling `rect`, its ends half circles.
+fn stadium(rect: Rect) -> Vec<egui::Pos2> {
+    const STEPS: u16 = 12;
+    let round = rect.height() / 2.0;
+    let half_turn = |centre: egui::Pos2, from: f32| {
+        (0..=STEPS).map(move |step| {
+            let angle = from + std::f32::consts::PI * f32::from(step) / f32::from(STEPS);
+            centre + round * egui::vec2(angle.cos(), angle.sin())
+        })
+    };
+    let right = egui::pos2(rect.right() - round, rect.center().y);
+    let left = egui::pos2(rect.left() + round, rect.center().y);
+    let mut points: Vec<egui::Pos2> = half_turn(right, -std::f32::consts::FRAC_PI_2)
+        .chain(half_turn(left, std::f32::consts::FRAC_PI_2))
+        .collect();
+    points.push(points[0]);
+    points
+}
+
+/// A disclosure button and the content it shows: Armature's `collapsible`
+/// molecule, the WAI-ARIA Disclosure pattern.
+///
+/// The application owns `open`, so a redraw never closes it; a click,
+/// Enter or Space on the button flips it, and the focus stays on the button.
+/// While open, `contents` draws below the button, indented to its words,
+/// with 8 points between its parts, and its value is returned; while
+/// closed, it is not drawn and takes no space. The button is one Tab stop;
+/// Tab moves on into open content. An accordion is a stack of collapsibles,
+/// each its own Tab stop; Armature stacks them flush, so draw them in a
+/// [`Ui`] with no vertical item spacing. `id_salt` tells collapsibles apart.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::molecules::collapsible;
+///
+/// let mut open = false;
+/// collapsible(ui, "shipping", "Shipping", &mut open, |ui| {
+///     ui.label("Orders leave the warehouse within two working days.");
+/// });
+/// # });
+/// ```
+pub fn collapsible<R>(
+    ui: &mut Ui,
+    id_salt: impl AsIdSalt,
+    label: &str,
+    open: &mut bool,
+    contents: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let content = ui.make_persistent_id(id_salt).with("content");
+    let flush = egui::UiBuilder::new().layout(egui::Layout::top_down(egui::Align::Min));
+    ui.scope_builder(flush, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let button = atoms::disclosure(ui, label, *open, content);
+        if button.clicked() {
+            *open = !*open;
+        }
+        if !*open {
+            return None;
+        }
+        let margin = egui::Margin {
+            left: foundations::margin(atoms::DISCLOSURE_INDENT),
+            right: 0,
+            top: foundations::margin(foundations::SPACE_2),
+            bottom: foundations::margin(foundations::SPACE_2),
+        };
+        let region = egui::UiBuilder::new()
+            .scope_id(content)
+            .layout(egui::Layout::top_down(egui::Align::Min));
+        let shown = egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+            ui.scope_builder(region, |ui| {
+                ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
+                contents(ui)
+            })
+            .inner
+        });
+        Some(shown.inner)
+    })
+    .inner
 }
 
 fn cue_colour(tone: Tone, p: Palette) -> Color32 {
@@ -2032,6 +2568,16 @@ fn toolbar_keys(ui: &Ui, controls: &[ToolbarControl], vertical: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_radio_step_skips_unusable_radios_and_wraps() {
+        let usable = |index: usize| index != 2;
+        assert_eq!(super::radio_step(4, 1, true, usable), Some(3));
+        assert_eq!(super::radio_step(4, 3, true, usable), Some(0));
+        assert_eq!(super::radio_step(4, 0, false, usable), Some(3));
+        assert_eq!(super::radio_step(4, 3, false, usable), Some(1));
+        assert_eq!(super::radio_step(1, 0, true, |_| true), None, "a lone radio has no other");
+    }
+
     #[test]
     fn actions_that_fit_share_one_centred_line() {
         let sizes = [egui::vec2(100.0, 34.0), egui::vec2(60.0, 34.0)];

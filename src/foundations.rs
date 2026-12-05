@@ -123,6 +123,12 @@ pub const TEXT_BRAND: f32 = 24.0;
 pub const TRACKING_BRAND: f32 = 1.0;
 /// `--armature-line-height`: line height as a multiple of the text size.
 pub const LINE_HEIGHT: f32 = 1.5;
+/// `--armature-duration-loop`: seconds in one cycle of a looping busy
+/// animation, such as a spinner's turn.
+pub const DURATION_LOOP: f64 = 1.0;
+/// `--armature-chevron-size`: the side of the square whose two edges draw a
+/// chevron.
+pub const CHEVRON_SIZE: f32 = 5.0;
 
 /// A spacing token as egui's whole-point [`egui::Margin`] value.
 ///
@@ -525,6 +531,15 @@ pub fn target_size(ui: &Ui) -> f32 {
     } else {
         TARGET_SIZE
     }
+}
+
+/// Whether motion is reduced where `ui` draws, as CSS
+/// `(prefers-reduced-motion: reduce)` asks: egui's
+/// [`egui::Style::animation_time`] is zero. egui does not read the
+/// platform's setting, so an application that follows it sets the
+/// animation time to zero. Looping animations then stand still.
+pub fn reduced_motion(ui: &Ui) -> bool {
+    ui.style().animation_time <= 0.0
 }
 
 /// `--armature-control-height` where `ui` draws: [`CONTROL_HEIGHT`], or

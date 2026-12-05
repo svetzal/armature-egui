@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `CheckboxField`'s hint and error lines are Armature's 1.5 line height
+  tall, 18 points, as Armature's are. They were egui's default line height
+  for their size.
 - `record_header` stands 20 points in from its inline edges, as Armature's
   does, except in an inspector template's details, where it has none. It had
   no inline inset anywhere.
@@ -33,6 +36,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::SwitchField`, Armature's `field` of type `switch`: a setting
+  that applies at once, with Space and a click to turn it, its hint and
+  error, and a dashed track when disabled.
+- `molecules::RadioGroup` with `RadioOption`, Armature's `radio_group`: one
+  Tab stop, arrow keys that move, check and wrap past disabled radios, and a
+  hint and error that describe the group.
+- `atoms::Progress`, Armature's `progress`: determinate with value words, or
+  indeterminate with a moving segment.
+- `atoms::Spinner`, Armature's `spinner`, and `Button::busy`, Armature's
+  busy button: the application sets it, the button keeps its size and the
+  focus, and Enter, Space and a click do nothing while it is busy.
+- `atoms::disclosure` and `molecules::collapsible`, Armature's `disclosure`
+  and `collapsible`: a full-width button with a chevron that shows or hides
+  the content it controls.
+- `foundations::reduced_motion`, `DURATION_LOOP` and `CHEVRON_SIZE`.
 - `AppShell::focus_heading` moves the focus to the page heading in this
   frame, as Armature's `heading_rest` does after the rail navigates. Ask for
   it in the frame after `chosen` changes the page.
