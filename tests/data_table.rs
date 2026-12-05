@@ -613,7 +613,7 @@ fn every_cell_and_heading_sits_inside_its_row_where_it_is_drawn() {
 }
 
 /// The role of the node that has the focus.
-fn focused_role(harness: &Harness<'_, Bench>) -> Option<Role> {
+fn focused_role<State>(harness: &Harness<'_, State>) -> Option<Role> {
     harness
         .root()
         .query_all(egui_kittest::kittest::By::new())
@@ -769,4 +769,59 @@ fn the_headings_scroll_with_the_rows_while_the_focus_is_in_the_table() {
     assert!(harness.get_by_role_and_label(Role::ScrollView, "Numbers").is_focused());
     let scrolled = heading(&harness).top();
     assert!(scrolled < stuck - 100.0, "the headings scrolled away: {stuck} to {scrolled}");
+}
+
+#[test]
+fn the_headings_scroll_with_the_rows_while_a_grid_cell_has_the_focus() {
+    let mut harness = long_table(true);
+    let top = heading(&harness).top();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(focused_role(&harness), Some(Role::GridCell), "the first row's square");
+    wheel(&mut harness, 200.0);
+    let scrolled = heading(&harness).top();
+    assert!(scrolled < top - 100.0, "the headings scrolled away: {top} to {scrolled}");
+}
+
+#[test]
+fn the_headings_scroll_with_the_rows_while_a_control_in_a_plain_table_has_the_focus() {
+    let mut harness = harness().build_ui_state(
+        |ui, (): &mut ()| {
+            let columns = [Column::new("Number"), Column::new("Square").numeric()];
+            let rows: Vec<u32> = (1..=40).collect();
+            let _ = DataTable::new("long", "Numbers", &columns).show(
+                ui,
+                &rows,
+                None,
+                |ui, row, col| {
+                    if col == 0 {
+                        Some(atoms::button(ui, &format!("Row {row}"), ButtonVariant::Secondary))
+                    } else {
+                        cell_text(ui, &(row * row).to_string())
+                    }
+                },
+            );
+        },
+        (),
+    );
+    let top = harness.get_by_role_and_label(Role::ColumnHeader, "Number").rect().top();
+    harness.get_by_role_and_label(Role::Button, "Row 1").focus();
+    harness.run();
+    let middle = harness.get_by_label("Row 3").rect().center();
+    harness.hover_at(middle);
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -200.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::Button, "Row 1").is_focused());
+    let scrolled = harness.get_by_role_and_label(Role::ColumnHeader, "Number").rect().top();
+    assert!(scrolled < top - 100.0, "the headings scrolled away: {top} to {scrolled}");
 }

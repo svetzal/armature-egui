@@ -133,16 +133,19 @@ fn tab_moves_from_the_search_to_the_grid_and_then_to_the_page_controls() {
     harness.run();
     harness.key_press(Key::Tab);
     harness.run();
-    let alder = harness.get_by_label("Alder").accesskit_node();
-    let cell = alder.parent().and_then(|content| content.parent()).expect("a cell");
+    let alder = harness.get_by_role_and_label(Role::Label, "Alder").accesskit_node();
+    let button = alder.parent().expect("the row-label button");
+    assert_eq!(button.role(), Role::Button);
+    let cell = button.parent().and_then(|content| content.parent()).expect("a cell");
     assert_eq!(cell.role(), Role::GridCell);
-    assert!(
+    let button = button.id();
+    let button_focused = |harness: &Harness<'_, Bench>| {
         harness
             .root()
             .query_all(egui_kittest::kittest::By::new())
-            .any(|node| node.is_focused() && node.accesskit_node().role() == Role::GridCell),
-        "the grid's first data cell"
-    );
+            .any(|node| node.is_focused() && node.accesskit_node().id() == button)
+    };
+    assert!(button_focused(&harness), "the first data cell's row-label button");
     harness.key_press(Key::Tab);
     harness.run();
     assert!(
@@ -159,13 +162,7 @@ fn tab_moves_from_the_search_to_the_grid_and_then_to_the_page_controls() {
     harness.run();
     harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
     harness.run();
-    assert!(
-        harness
-            .root()
-            .query_all(egui_kittest::kittest::By::new())
-            .any(|node| node.is_focused() && node.accesskit_node().role() == Role::GridCell),
-        "Shift+Tab returns to the grid's Tab stop"
-    );
+    assert!(button_focused(&harness), "Shift+Tab returns to the grid's Tab stop");
 }
 
 #[test]
