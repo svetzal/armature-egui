@@ -1071,8 +1071,11 @@ impl egui::Widget for Input<'_> {
         let response = if ui.is_enabled() {
             let edit = match self.rows {
                 Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),
+                // A browser centres a single line in an input taller than
+                // the line, as an enlarged target's input is.
                 None => egui::TextEdit::singleline(self.value)
-                    .password(input_type == InputType::Password),
+                    .password(input_type == InputType::Password)
+                    .align(egui::Align2::LEFT_CENTER),
             };
             let mut edit = edit
                 .id(id)

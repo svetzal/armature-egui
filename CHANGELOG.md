@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A single-line `Input`'s text sits in the middle of its box, as a
+  browser's does. It sat 3 points high in a box one control tall, and
+  higher in an enlarged target's.
 - `Field`'s hint and error lines are Armature's 1.5 line height tall, 18
   points, as `CheckboxField`'s are. They were egui's default line height
   for their size.
