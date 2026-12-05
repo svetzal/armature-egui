@@ -464,10 +464,12 @@ and selection never rests on colour alone.
 These differences from Armature come from egui, not from a change in the
 contract:
 
-- Live regions: the result count and selection status are marked as live
-  regions, but whether a screen reader announces their changes depends on the
-  AccessKit platform adapter. That has not been verified with a screen reader.
-  The empty state never announces itself, on either side.
+- Platform accessibility: the AccessKit tree has every role, name and state
+  the tests check, but macOS does not show all of it.
+  Expanded, invalid and live-region states, element frames and table cells
+  are missing or wrong there, and no screen reader has confirmed that live
+  regions are announced. PARITY.md, "Accessibility on macOS", has the
+  details. The empty state never announces itself, on either side.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a
   browser follows the platform's scroll bar style.
 - Row-label control: Armature's selectable rows put the row label in a

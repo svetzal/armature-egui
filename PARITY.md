@@ -110,3 +110,70 @@ registry lists it.
 | Built, gaps | 10 |
 | Missing | 0 |
 | Web only | 0 |
+
+## Accessibility on macOS
+
+The kittest tests read AccessKit's tree inside the process. This section
+records what the macOS accessibility API showed for the same tree, read from
+outside the process. Update it when you repeat the check.
+
+Method: the gallery (`cargo run --example gallery`, a debug build of eframe
+0.38 with AccessKit) on macOS 27.2, read through System Events with
+JavaScript for Automation: every element's role, subrole, title, value,
+enabled state and help, and every attribute of chosen elements. Checked on
+2026-12-04. The screen locked partway through, so the pass is partial.
+
+What macOS shows as Armature intends:
+
+- Roles and names. The theme switch and both radio groups are
+  `AXRadioGroup`s named by their legends, with `AXRadioButton`s named by
+  their labels and checked as the application set them. Switches are
+  `AXCheckBox` with the `AXSwitch` subrole. The checkbox, text field, text
+  area and select (`AXPopUpButton` with the chosen words as its value) are
+  named by their visible labels. Links, buttons and headings have their
+  words. Panels are `AXLandmarkRegion`s, the inspector details an
+  `AXLandmarkComplementary` named by its heading, and pagination an
+  `AXLandmarkNavigation`.
+- Descriptions. A hint and an error reach `AXHelp`: the name field has "The
+  name people use for it. Enter a name.", and the Delivery group its hint.
+- Disabled states. The locked switch, Collect in store, Finish export and
+  Previous have `AXEnabled` false.
+- Progress. Each bar is an `AXProgressIndicator` named by its label, with
+  `AXMinValue` 0, `AXMaxValue`, and the value words as `AXValue`.
+- Status. The result count, the pagination range and both spinners are
+  groups with the `AXApplicationStatus` subrole.
+
+What macOS does not show, cause not yet found:
+
+- Expanded state: the collapsible buttons and the select have no
+  `AXExpanded` attribute, so a screen reader cannot say expanded or
+  collapsed. The AccessKit tree has the state, as the kittest tests show.
+- Invalid state: the name field with its error and the Contact radios have
+  no `AXInvalid` attribute. The error words do reach `AXHelp`.
+- Live regions: the status groups carry no `AXARIALive` attribute. Whether
+  VoiceOver announces their changes is untested (see below).
+- Frames: `AXFrame` places the name field at y = -1519 while the window is at
+  y = 127 on a display 1117 points tall, and the radio groups' frames are
+  empty. VoiceOver would draw its cursor in the wrong place.
+- Tables: the `AXTable`'s `AXRow`s report no cells; the cells appear
+  outside the table, under the window. VoiceOver's table navigation is likely
+  to fail.
+- List rows: the list inspector's rows are `AXStaticText` with `AXSelected`,
+  not options.
+- Activation: `AXPress` sent through System Events to Advance and Export
+  records changed nothing. It is not known whether egui dropped the action or
+  System Events did not deliver it.
+- Load: while a spinner or indeterminate progress turns, the gallery repaints
+  every frame (60 to 75 percent of a core in the debug build) and the
+  accessibility queries slowed until they timed out.
+
+Not checked, and left for a person with VoiceOver:
+
+- Announcements: the result count, `result_notice`, toasts, and a radio
+  checked by an arrow key.
+- Activation with VO+Space on buttons, switches, radios and the
+  collapsibles, and whether the focus follows the VoiceOver cursor.
+- What VoiceOver says for a busy button, a disabled switch, a collapsible's
+  state and an invalid field.
+- Table navigation in `TableInspector`, and dialogs and sheets, which this
+  pass did not open.
