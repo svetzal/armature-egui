@@ -356,8 +356,8 @@ fn empty_state_title_is_emphasised_words_not_a_heading() {
 #[test]
 fn empty_state_centres_its_words_and_actions() {
     let harness = harness().build_ui(|ui| {
-        empty_state(ui, "No records yet", "Add one to begin.", |ui| {
-            atoms::button(ui, "Add record", ButtonVariant::Secondary);
+        empty_state(ui, "No records yet", "Add one to begin.", |actions| {
+            actions.add(|ui| atoms::button(ui, "Add record", ButtonVariant::Secondary));
         });
     });
     let centre = 400.0;
@@ -368,11 +368,36 @@ fn empty_state_centres_its_words_and_actions() {
 }
 
 #[test]
+fn empty_state_actions_wrap_in_centred_lines_8_points_apart() {
+    let harness = harness().with_size(egui::vec2(260.0, 400.0)).build_ui(|ui| {
+        empty_state(ui, "No records yet", "Add one to begin.", |actions| {
+            actions.add(|ui| atoms::button(ui, "Add record", ButtonVariant::Primary));
+            actions.add(|ui| atoms::button(ui, "Import records", ButtonVariant::Secondary));
+            actions.add(|ui| atoms::button(ui, "Read the guide", ButtonVariant::Secondary));
+        });
+    });
+    let add = harness.get_by_label("Add record").rect();
+    let import = harness.get_by_label("Import records").rect();
+    let guide = harness.get_by_label("Read the guide").rect();
+    assert!((import.top() - add.top()).abs() < 0.01, "the first two share a line");
+    assert!((import.left() - add.right() - 8.0).abs() < 0.01, "8 points apart");
+    assert!((guide.top() - add.bottom() - 8.0).abs() < 0.01, "the third wraps 8 below");
+    let centre = 130.0;
+    assert!(
+        (f32::midpoint(add.left(), import.right()) - centre).abs() < 0.5,
+        "the first line is centred"
+    );
+    assert!((guide.center().x - centre).abs() < 0.5, "and so is the second");
+}
+
+#[test]
 fn empty_state_returns_what_its_actions_return() {
     let mut chosen = false;
     let mut harness = harness().build_ui(|ui| {
-        chosen |= empty_state(ui, "No records yet", "Add one to begin.", |ui| {
-            atoms::button(ui, "Add record", ButtonVariant::Secondary).clicked()
+        chosen |= empty_state(ui, "No records yet", "Add one to begin.", |actions| {
+            actions
+                .add(|ui| atoms::button(ui, "Add record", ButtonVariant::Secondary))
+                .clicked()
         });
     });
     harness.get_by_role_and_label(Role::Button, "Add record").click();
@@ -464,9 +489,9 @@ fn field_is_one_tab_stop_that_takes_typing() {
 fn empty_state_actions_are_tab_stops_in_reading_order() {
     let mut harness = harness().build_ui(|ui| {
         between(ui, |ui| {
-            empty_state(ui, "No records yet", "Add one to begin.", |ui| {
-                atoms::button(ui, "Add record", ButtonVariant::Primary);
-                atoms::button(ui, "Import", ButtonVariant::Secondary);
+            empty_state(ui, "No records yet", "Add one to begin.", |actions| {
+                actions.add(|ui| atoms::button(ui, "Add record", ButtonVariant::Primary));
+                actions.add(|ui| atoms::button(ui, "Import", ButtonVariant::Secondary));
             });
         });
     });

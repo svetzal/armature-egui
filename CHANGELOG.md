@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `empty_state`'s actions sit in a row that wraps, each line centred, with
+  8 points between actions and lines, as Armature's do. They stacked
+  vertically. The closure now takes `EmptyStateActions` and adds each action
+  through `add`, so the row can measure and place it.
 - A selectable table's row label is at least the target size tall, as
   Armature's row button is, so a one-line selectable row is 49 points tall,
   37 when compact, as in Armature. It was 46 and 34.
