@@ -617,12 +617,12 @@ impl Workflow<'_> {
         let id = ui.make_persistent_id("search");
         let size = egui::vec2(
             foundations::SEARCH_WIDTH.min(ui.available_width()),
-            foundations::CONTROL_HEIGHT_COMPACT,
+            foundations::compact_control(ui),
         );
         let mut text = query.to_owned();
         let input = ui
             .allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-                let inline = foundations::margin(foundations::CONTROL_HEIGHT_COMPACT);
+                let inline = foundations::margin(foundations::compact_control(ui));
                 ui.add(
                     egui::TextEdit::singleline(&mut text)
                         .id(id)
@@ -657,7 +657,7 @@ impl Workflow<'_> {
         );
         atoms::focus_ring(ui, &input, p);
         if !query.is_empty() {
-            let target = egui::Vec2::splat(foundations::TARGET_SIZE);
+            let target = egui::Vec2::splat(foundations::target_size(ui));
             let clear_rect = Rect::from_min_size(
                 egui::pos2(
                     rect.right() - foundations::BORDER_WIDTH - target.x,

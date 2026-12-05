@@ -146,10 +146,10 @@ impl<'a> Button<'a> {
             foundations::SPACE_CONTROL + foundations::BORDER_WIDTH,
         );
         let size = if self.icon_only {
-            egui::Vec2::splat(foundations::CONTROL_HEIGHT_COMPACT.max(foundations::TARGET_SIZE))
+            egui::Vec2::splat(foundations::compact_control(ui))
         } else {
             (egui::vec2(galley.size().x + glyph_room, line) + inset * 2.0)
-                .max(egui::vec2(foundations::TARGET_SIZE, foundations::CONTROL_HEIGHT_COMPACT))
+                .max(egui::vec2(foundations::target_size(ui), foundations::compact_control(ui)))
         };
         (galley, glyph_room, size)
     }
@@ -406,7 +406,7 @@ impl egui::Widget for MenuItem<'_> {
                 .layout_no_wrap(self.label.to_owned(), font, egui::Color32::PLACEHOLDER);
         let height = (foundations::TEXT_CONTROL * foundations::LINE_HEIGHT
             + foundations::SPACE_INPUT * 2.0)
-            .max(foundations::TARGET_SIZE);
+            .max(foundations::target_size(ui));
         let size = egui::vec2(self.natural_width(ui).max(self.width), height);
         let (rect, mut response) = match self.id {
             Some(id) => {
@@ -617,7 +617,7 @@ impl egui::Widget for Input<'_> {
                 .id(id)
                 .font(egui::FontId::proportional(foundations::TEXT_CONTROL))
                 .desired_width(f32::INFINITY)
-                .min_size(egui::vec2(0.0, foundations::CONTROL_HEIGHT))
+                .min_size(egui::vec2(0.0, foundations::control_height(ui)))
                 .margin(egui::Margin::symmetric(
                     foundations::margin(foundations::SPACE_DETAIL),
                     foundations::margin(foundations::SPACE_INPUT),
@@ -661,7 +661,8 @@ fn disabled_input(ui: &mut Ui, id: egui::Id, value: &str, rows: usize, p: Palett
     let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
     #[allow(clippy::cast_precision_loss)]
     let lines = rows as f32;
-    let height = (line * lines + foundations::SPACE_INPUT * 2.0).max(foundations::CONTROL_HEIGHT);
+    let height =
+        (line * lines + foundations::SPACE_INPUT * 2.0).max(foundations::control_height(ui));
     let (rect, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
     let response = ui.interact(rect, id, Sense::hover());
@@ -914,9 +915,9 @@ impl<'a> Select<'a> {
     /// whole width when it fills, and one control tall.
     fn size(&self, ui: &Ui, font: &egui::FontId) -> egui::Vec2 {
         let height = if self.compact {
-            foundations::CONTROL_HEIGHT_COMPACT
+            foundations::compact_control(ui)
         } else {
-            foundations::CONTROL_HEIGHT
+            foundations::control_height(ui)
         };
         if self.fill {
             return egui::vec2(ui.available_width(), height);
@@ -1234,7 +1235,8 @@ pub fn link(ui: &mut Ui, label: &str) -> Response {
     let job = egui::text::LayoutJob::single_section(label.to_owned(), format);
     let galley = ui.painter().layout_job(job);
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    let size = egui::vec2(galley.size().x, line).max(egui::Vec2::splat(foundations::TARGET_SIZE));
+    let size =
+        egui::vec2(galley.size().x, line).max(egui::Vec2::splat(foundations::target_size(ui)));
     let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, ui.is_enabled(), label));
     activate_as_link(ui, &mut response);
@@ -1379,7 +1381,7 @@ impl egui::Widget for Tab<'_> {
                 .layout_no_wrap(self.label.to_owned(), font, egui::Color32::PLACEHOLDER);
         let height = (foundations::TEXT_CONTROL * foundations::LINE_HEIGHT
             + foundations::SPACE_INPUT * 2.0)
-            .max(foundations::TARGET_SIZE);
+            .max(foundations::target_size(ui));
         let size = egui::vec2(self.natural_width(ui).max(self.width), height);
         let sense = if self.stop.unwrap_or(self.selected) {
             Sense::click()

@@ -418,7 +418,7 @@ fn check_row(ui: &mut Ui, label: &str, checked: bool, p: Palette) -> Response {
     let box_side = foundations::SPACE_4;
     let size = egui::vec2(
         box_side + foundations::SPACE_2 + words.size().x,
-        words.size().y.max(foundations::TARGET_SIZE),
+        words.size().y.max(foundations::target_size(ui)),
     );
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter();
@@ -567,12 +567,12 @@ fn theme_choices(
 ) -> Option<ThemePreference> {
     const PAD: f32 = 4.0;
     const GAP: f32 = 2.0;
-    const CHOICE: egui::Vec2 = egui::vec2(36.0, foundations::TARGET_SIZE);
+    // Each choice is a little wider than tall, and at least the target size.
+    let target = foundations::target_size(ui);
+    let pill = egui::vec2(target + foundations::SPACE_3, target);
     let p = foundations::palette(ui);
-    let (_, track) = ui.allocate_space(egui::vec2(
-        PAD * 2.0 + CHOICE.x * 3.0 + GAP * 2.0,
-        foundations::CONTROL_HEIGHT_COMPACT,
-    ));
+    let (_, track) =
+        ui.allocate_space(egui::vec2(PAD * 2.0 + pill.x * 3.0 + GAP * 2.0, pill.y + PAD * 2.0));
     ui.painter().rect_filled(track, foundations::RADIUS_PILL, p.recessed);
     let choice_id = |choice: ThemePreference| ui.scope_id().with(("armature-theme-choice", choice));
     // The group is one Tab stop: the focused choice, else the checked one.
@@ -602,10 +602,10 @@ fn theme_choices(
     for (index, choice) in THEME_CHOICES.into_iter().enumerate() {
         // Three choices: the index is exact as a float.
         #[allow(clippy::cast_precision_loss)]
-        let offset = index as f32 * (CHOICE.x + GAP);
+        let offset = index as f32 * (pill.x + GAP);
         let rect = Rect::from_min_size(
-            egui::pos2(track.left() + PAD + offset, track.center().y - CHOICE.y / 2.0),
-            CHOICE,
+            egui::pos2(track.left() + PAD + offset, track.center().y - pill.y / 2.0),
+            pill,
         );
         let name = match choice {
             ThemePreference::System => labels.system,

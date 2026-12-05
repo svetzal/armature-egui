@@ -1334,7 +1334,7 @@ impl<'a> ToastGroup<'a> {
         let (response, clicked) = toast_frame(ui, p, |ui| {
             ui.horizontal_top(|ui| {
                 let words = ui.available_width()
-                    - foundations::CONTROL_HEIGHT_COMPACT
+                    - foundations::compact_control(ui)
                     - ui.spacing().item_spacing.x;
                 ui.allocate_ui(egui::vec2(words, 0.0), |ui| {
                     crate::molecules::notice(ui, kind.tone(), None, |ui| ui.label(message));
@@ -2075,7 +2075,7 @@ impl<'a> DataTable<'a> {
         let words = ui.painter().layout_no_wrap(column.label.to_owned(), font, colour);
         let button_size = egui::vec2(
             words.size().x + foundations::SPACE_CONTROL + icon + foundations::SPACE_1 * 2.0,
-            foundations::TARGET_SIZE,
+            foundations::target_size(ui),
         );
         let button_rect = Rect::from_min_size(
             egui::pos2(
@@ -2186,7 +2186,12 @@ impl<'a> DataTable<'a> {
         };
         content_ui.style_mut().override_font_id = Some(font);
         let control = cell(&mut content_ui, row, pos.col);
-        let mut drawn = Drawn::sized(content_ui.min_rect().size());
+        let mut size = content_ui.min_rect().size();
+        if self.selectable && column.row_label {
+            // The row label is the row's target, as Armature's row button is.
+            size.y = size.y.max(foundations::target_size(ui));
+        }
+        let mut drawn = Drawn::sized(size);
         if let Some(control) = control {
             focus.track(&control, pos);
             if focus.moved == Some(pos) {

@@ -74,6 +74,12 @@ pub const CONTROL_HEIGHT: f32 = 36.0;
 pub const CONTROL_HEIGHT_COMPACT: f32 = 32.0;
 /// `--armature-target-size`: minimum interactive target size in either dimension.
 pub const TARGET_SIZE: f32 = 24.0;
+/// What `--armature-control-height` and `--armature-target-size` grow to
+/// under a coarse pointer or a narrow viewport.
+pub const TARGET_COARSE: f32 = 44.0;
+/// The widest viewport Armature treats as narrow, `(max-width: 40rem)`:
+/// at this width or less its targets grow.
+pub const NARROW_VIEWPORT: f32 = 640.0;
 /// `--armature-table-row-height`: minimum height of a default list or table row.
 pub const ROW_HEIGHT: f32 = 44.0;
 /// `--armature-table-row-height-compact`: minimum height of a compact table row.
@@ -496,6 +502,45 @@ pub fn emphasis(ui: &Ui, size: f32) -> FontId {
     } else {
         FontId::proportional(size)
     }
+}
+
+/// Whether the person points with a coarse pointer, as CSS
+/// `(pointer: coarse)` asks: egui has received a touch event. egui reports
+/// no pointer type, so a touch screen counts once it has been touched.
+pub fn coarse_pointer(ui: &Ui) -> bool {
+    ui.input(egui::InputState::has_touch_screen)
+}
+
+/// Whether Armature's targets grow: under a [`coarse_pointer`], or in a
+/// viewport no wider than [`NARROW_VIEWPORT`].
+pub fn enlarged_targets(ui: &Ui) -> bool {
+    coarse_pointer(ui) || ui.ctx().viewport_rect().width() <= NARROW_VIEWPORT
+}
+
+/// `--armature-target-size` where `ui` draws: [`TARGET_SIZE`], or
+/// [`TARGET_COARSE`] when [`enlarged_targets`].
+pub fn target_size(ui: &Ui) -> f32 {
+    if enlarged_targets(ui) {
+        TARGET_COARSE
+    } else {
+        TARGET_SIZE
+    }
+}
+
+/// `--armature-control-height` where `ui` draws: [`CONTROL_HEIGHT`], or
+/// [`TARGET_COARSE`] when [`enlarged_targets`].
+pub fn control_height(ui: &Ui) -> f32 {
+    if enlarged_targets(ui) {
+        TARGET_COARSE
+    } else {
+        CONTROL_HEIGHT
+    }
+}
+
+/// The height of a compact control where `ui` draws: one
+/// [`CONTROL_HEIGHT_COMPACT`] tall, and never under the [`target_size`].
+pub fn compact_control(ui: &Ui) -> f32 {
+    CONTROL_HEIGHT_COMPACT.max(target_size(ui))
 }
 
 /// Install a theme into egui: its palettes, Barlow, Armature's type scale and
