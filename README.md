@@ -98,7 +98,7 @@ egui counterpart.
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
 | Molecules | `field` (checkbox) | `molecules::CheckboxField` | A box before its emphasised label in one clickable row, with hint and error beneath. |
-| Molecules | `notice` | `molecules::notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. |
+| Molecules | `notice` | `molecules::notice`, `molecules::result_notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. `result_notice` reports a result: an atomic polite status, or an alert for an error. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
@@ -461,8 +461,7 @@ contract:
 - Live regions: the result count and selection status are marked as live
   regions, but whether a screen reader announces their changes depends on the
   AccessKit platform adapter. That has not been verified with a screen reader.
-  `notice` has no `result` option yet, and the empty state never announces
-  itself, on either side.
+  The empty state never announces itself, on either side.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a
   browser follows the platform's scroll bar style.
 - Row-label control: Armature's selectable rows put the row label in a

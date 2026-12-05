@@ -7,7 +7,7 @@ use armature_egui::icons::Icon;
 use armature_egui::molecules::{
     CheckboxField, Field, IconButton, ListRow, PageHeading, Pagination, PaginationIntent,
     RecordHeader, ThemeSwitchLabels, Toolbar, empty_state, facts, notice, page_heading, pagination,
-    record_header, theme_switch,
+    record_header, result_notice, theme_switch,
 };
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
@@ -1284,4 +1284,30 @@ fn a_field_in_a_toolbar_keeps_its_own_keys() {
         assert!(field.is_focused(), "the field keeps {key:?}");
     }
     assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
+}
+
+#[test]
+fn a_result_notice_is_a_polite_atomic_status_and_an_error_result_an_alert() {
+    use egui::accesskit::Live;
+    let harness = harness().build_ui(|ui| {
+        result_notice(ui, Tone::Success, Some("Record saved"), |ui| ui.label("Birch is in."));
+        result_notice(ui, Tone::Error, Some("Not saved"), |ui| ui.label("Try again."));
+    });
+    let saved = harness.get_by_role(Role::Status);
+    assert_eq!(saved.accesskit_node().live(), Live::Polite);
+    assert!(saved.accesskit_node().is_live_atomic());
+    saved.get_by_label("Record saved");
+    let failed = harness.get_by_role(Role::Alert);
+    assert_eq!(failed.accesskit_node().live(), Live::Assertive);
+    assert!(failed.accesskit_node().is_live_atomic());
+    failed.get_by_label("Try again.");
+}
+
+#[test]
+fn a_plain_notice_is_static_even_when_it_is_an_error() {
+    let harness = harness().build_ui(|ui| {
+        notice(ui, Tone::Error, Some("Dates must be in order"), |ui| ui.label("Fix them."));
+    });
+    assert!(harness.query_by_role(Role::Alert).is_none());
+    assert!(harness.query_by_role(Role::Status).is_none());
 }
