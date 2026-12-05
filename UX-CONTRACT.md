@@ -98,7 +98,8 @@ words. Behaviour not listed here follows the APG pattern.
   and errors, and invalid while it has errors.
 - **Appearance:** a square box, `--armature-space-4` on a side, in the accent
   colour, before its label in one row at least `--armature-target-size` tall.
-  The hint and errors sit below the row, as in every field.
+  A disabled checkbox's label is muted, as a disabled switch's or radio's
+  is. The hint and errors sit below the row, as in every field.
 - **Words:** none by default. The label is required.
 
 ### Switch field
@@ -121,7 +122,8 @@ words. Behaviour not listed here follows the APG pattern.
   border and the thumb at the inline start. On: an `--armature-accent` track
   and the thumb at the inline end, so the state is a position as well as a
   colour. A disabled switch has a dashed border and a muted thumb on the
-  canvas colour. The hint and errors sit below the row, as in every field.
+  canvas colour, and its label is muted, as a disabled checkbox's or radio's
+  is. The hint and errors sit below the row, as in every field.
 - **Words:** none by default. The label is required. The switch shows no
   "On" or "Off" words; the label names the setting.
 
