@@ -183,6 +183,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui_kittest",
+ "winit",
 ]
 
 [[package]]

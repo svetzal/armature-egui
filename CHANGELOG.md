@@ -292,6 +292,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page button that becomes disabled while it has the focus keeps it.
 
 - A gallery example and egui_kittest tests across the accessibility tree.
+  `ARMATURE_GALLERY_BACKGROUND=1` opens the gallery without taking the
+  focus.
 
 ### Fixed
 

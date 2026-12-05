@@ -187,8 +187,8 @@ on 2026-11-22 has the same code, so no released version fixes these:
   once, each radio's checked state showed the press before, not the one just
   made. In-process the tree is current after the frames egui asks for (the
   kittest test `a_theme_chosen_by_assistive_technology_is_checked_in_the_next_tree`),
-  so the lag is between eframe and the window: cause not verified. Check it
-  again with a window that does not take the focus.
+  so the lag is between eframe and the window: cause not verified. Pending a
+  window session (below).
 
 Load, ours and fixed in code; not yet measured again on macOS: the spinner
 and the indeterminate bar asked egui for a frame at every frame the display
@@ -199,14 +199,23 @@ second, and asks for none while out of sight. The spinner's ring is drawn
 about 22 times a second. The bar's segment crosses the bar once a second,
 which needs the 60 frames a second cap at any width over about 170 points,
 so while a bar is in sight the gallery still draws 60 frames a second. egui
-cannot redraw only the bar: every frame runs the whole interface. Repeat
-the measurement with a window that does not take the focus.
+cannot redraw only the bar: every frame runs the whole interface. The CPU
+measurement is pending a window session (below).
 
 Not a defect:
 
 - List rows are `AXStaticText` with `AXSelected`. AccessKit maps
   `ListBoxOption` to static text, as Chromium does for `option`, and
   VoiceOver reads the selection.
+
+Pending a window session, with the gallery started by
+`ARMATURE_GALLERY_BACKGROUND=1 cargo run --example gallery`, which opens it
+without taking the focus:
+
+- The gallery's CPU use while the spinner and the indeterminate bar turn,
+  against the 60 to 75 percent measured before the pacing.
+- Whether a radio's checked state reaches macOS one press late after
+  `AXPress`.
 
 Not checked, and left for a person with VoiceOver:
 
