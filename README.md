@@ -482,9 +482,6 @@ contract:
   details. The empty state never announces itself, on either side.
 - Scrolling: egui draws its own thin scroll bar inside the list, where a
   browser follows the platform's scroll bar style.
-- Sticky headings: Armature's table headings stay in view while the rows
-  scroll (until the keyboard is in use). Here the heading row scrolls with the
-  rows.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup

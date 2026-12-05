@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A `DataTable`'s headings stay in view at the top of its scroll region
+  while the rows scroll, as Armature's sticky headings do, and scroll with
+  the rows while the focus is in the table. They scrolled out of view.
 - In a selectable `DataTable`, each row-label cell holds a button named by
   its words, as Armature's does. The grid focuses the button in place of
   the cell, and Enter, Space or a click on it selects the row. The cell

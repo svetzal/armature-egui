@@ -666,3 +666,107 @@ fn a_table_that_only_sorts_has_no_row_buttons() {
     let birch = harness.get_by_role_and_label(Role::Label, "Birch").accesskit_node();
     assert_ne!(birch.parent().map(|node| node.role()), Some(Role::Button));
 }
+
+/// A plain table, or a sortable and selectable one, of 40 numbered rows,
+/// taller than its scroll region, with a "Before" button above it. The
+/// state keeps what the table reported.
+fn long_table(grid: bool) -> Harness<'static, Vec<DataTableIntent<u32>>> {
+    harness().build_ui_state(
+        move |ui, intents: &mut Vec<DataTableIntent<u32>>| {
+            atoms::button(ui, "Before", ButtonVariant::Secondary);
+            let name = if grid {
+                Column::new("Number").sort_key("number").row_label()
+            } else {
+                Column::new("Number")
+            };
+            let columns = [name, Column::new("Square").numeric()];
+            let rows: Vec<u32> = (1..=40).collect();
+            let mut table = DataTable::new("long", "Numbers", &columns);
+            if grid {
+                table = table.selectable();
+            }
+            let intent = table.show(ui, &rows, None, |ui, row, col| {
+                let words = if col == 0 {
+                    format!("Row {row}")
+                } else {
+                    (row * row).to_string()
+                };
+                cell_text(ui, &words)
+            });
+            intents.extend(intent);
+        },
+        vec![],
+    )
+}
+
+type Long = Harness<'static, Vec<DataTableIntent<u32>>>;
+
+/// Scroll the table's region down by `points` with the mouse wheel.
+fn wheel(harness: &mut Long, points: f32) {
+    let middle = harness.get_by_label("Row 3").rect().center();
+    harness.hover_at(middle);
+    harness.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -points),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+}
+
+fn heading(harness: &Long) -> egui::Rect {
+    harness.get_by_role_and_label(Role::ColumnHeader, "Number").rect()
+}
+
+#[test]
+fn the_headings_stay_at_the_top_of_the_scroll_region_while_the_rows_scroll() {
+    for grid in [false, true] {
+        let mut harness = long_table(grid);
+        let top = heading(&harness).top();
+        let first = harness.get_by_label("Row 1").rect().top();
+        wheel(&mut harness, 200.0);
+        let moved = harness.get_by_label("Row 1").rect().top();
+        assert!(moved < first - 100.0, "the rows scrolled: {first} to {moved}");
+        assert!(
+            (heading(&harness).top() - top).abs() <= 1.0,
+            "the headings stayed, grid {grid}: {top} to {}",
+            heading(&harness).top()
+        );
+    }
+}
+
+#[test]
+fn a_click_on_a_heading_over_scrolled_rows_reaches_the_heading() {
+    let mut harness = long_table(true);
+    wheel(&mut harness, 200.0);
+    let sort = harness.get_by_role_and_label(Role::Button, "Sort by Number").rect();
+    assert!(sort.intersects(heading(&harness)), "the sort button is in the stuck heading");
+    let at = sort.center();
+    harness.hover_at(at);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+    }
+    assert_eq!(harness.state(), &vec![DataTableIntent::Sort("number".to_owned())]);
+}
+
+#[test]
+fn the_headings_scroll_with_the_rows_while_the_focus_is_in_the_table() {
+    let mut harness = long_table(false);
+    wheel(&mut harness, 200.0);
+    let stuck = heading(&harness).top();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::ScrollView, "Numbers").is_focused());
+    let scrolled = heading(&harness).top();
+    assert!(scrolled < stuck - 100.0, "the headings scrolled away: {stuck} to {scrolled}");
+}

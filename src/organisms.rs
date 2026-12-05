@@ -1610,6 +1610,11 @@ type EmptyContent<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
 /// A table with neither is a plain table, with no keyboard behaviour of its
 /// own.
 ///
+/// The headings stay in view at the top of the table's scroll region while
+/// the rows scroll beneath them, and the rows take no pointer input there.
+/// While the focus is in the table the headings scroll with the rows, so
+/// they never cover the focused cell.
+///
 /// ```
 /// # egui::__run_test_ui(|ui| {
 /// use armature_egui::organisms::{Column, DataTable, DataTableIntent, cell_text};
@@ -1933,10 +1938,20 @@ impl<'a> DataTable<'a> {
         let mut measured = vec![Vec2::ZERO; count];
         let mut controls = Vec::new();
         let mut clicked = None;
-        let painter = ui.painter().clone();
+        let heading_rect = geometry.row_rect(rect, 0);
+        let lift = sticky_lift(ui, rect, heading_rect.height());
+        // While the headings stay in view, the body rows draw and take
+        // pointer input only below them.
+        let mut body_clip = ui.clip_rect();
+        body_clip.min.y = body_clip.min.y.max(heading_rect.bottom() + lift);
         for row in 0..=rows.len() {
-            let row_rect = geometry.row_rect(rect, row);
-            if ui.clip_rect().intersects(row_rect) || focus.involves(row) {
+            let (row_rect, clip) = if row == 0 {
+                (heading_rect.translate(egui::vec2(0.0, lift)), ui.clip_rect())
+            } else {
+                (geometry.row_rect(rect, row), body_clip)
+            };
+            let painter = ui.painter().with_clip_rect(clip);
+            if clip.intersects(row_rect) || focus.involves(row) {
                 self.paint_row(&painter, row_rect, row, selected_row, focus, ui, p);
             }
             let builder = egui::UiBuilder::new()
@@ -1946,6 +1961,7 @@ impl<'a> DataTable<'a> {
             // The cells take no room in the row's `Ui`, so the row's bounds
             // are its rectangle rather than the room its scope used.
             ui.scope_builder(builder, |ui| {
+                ui.set_clip_rect(clip);
                 let node = ui.unique_id();
                 ui.ctx().accesskit_node_builder(node, |node| {
                     node.set_bounds(crate::a11y::bounds(row_rect));
@@ -1957,6 +1973,11 @@ impl<'a> DataTable<'a> {
                 for col in 0..self.columns.len() {
                     let pos = Pos { row, col };
                     let cell_rect = geometry.cell_rect(rect, pos);
+                    let cell_rect = if row == 0 {
+                        cell_rect.translate(egui::vec2(0.0, lift))
+                    } else {
+                        cell_rect
+                    };
                     let index = row * self.columns.len() + col;
                     let size = sizes[index];
                     let drawn = if row == 0 {
@@ -2348,6 +2369,24 @@ fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
             egui::StrokeKind::Inside,
         );
     }
+}
+
+/// How far the heading row of a table drawn in `table` moves down to stay
+/// in view at the top of the scroll region, as Armature's sticky headings
+/// do: as far as the table has scrolled up out of view, but not past its
+/// last row. While the focus is in the table the headings scroll with the
+/// rows, as Armature's do, so they never cover the focused cell.
+fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32) -> f32 {
+    let clip = ui.clip_rect();
+    let shown = table.intersect(clip);
+    let focus_within = ui
+        .memory(egui::Memory::focused)
+        .and_then(|id| ui.ctx().read_response(id))
+        .is_some_and(|focused| focused.rect.intersects(shown));
+    if focus_within {
+        return 0.0;
+    }
+    (clip.top() - table.top()).clamp(0.0, (table.height() - heading_height).max(0.0))
 }
 
 /// A selectable row's label: what `draw` draws, inside a button named by
