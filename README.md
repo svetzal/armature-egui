@@ -430,8 +430,8 @@ and moves the focus inside itself with the keys below.
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
 | `templates::AppShell` | Skip link, then the rail, banner and main landmarks | The skip link first, shown only while it has the focus; then the rail's links, the top bar's actions, the heading's actions and the content | Enter on the skip link moves the focus to the page heading, which takes no other focus and is no Tab stop; Tab and Shift+Tab move on from it to the next or previous control. A click on the hidden skip link does nothing. |
-| `templates::TableInspector` | Search field, grid, pagination | The search, its clear button, the grid as one stop, the page-size select, Previous, Next | As for each part. A page button that becomes disabled while focused (Next onto the last page) keeps the focus, reported as disabled; once left, it is no Tab stop. |
-| `templates::ListInspector` | Search field, single-select listbox | The search field, its clear button, then the list as one stop | In the list, Up and Down move to the previous or next row without wrapping, Home and End to the first or last; the selection follows the focus. Enter or Space selects the focused row. |
+| `templates::TableInspector` | Skip link, search field, grid, pagination, and the details region as a complementary landmark named by its heading | The skip link (shown only while focused), the search, its clear button, the grid as one stop, the page-size select, Previous, Next | Enter on the skip link moves the focus to the details region, as in `ListInspector`. Otherwise as for each part. A page button that becomes disabled while focused (Next onto the last page) keeps the focus, reported as disabled; once left, it is no Tab stop. |
+| `templates::ListInspector` | Skip link, search field, single-select listbox, and the details region as a complementary landmark named by its heading | The skip link (shown only while focused), the search field, its clear button, then the list as one stop | Enter on the skip link moves the focus to the details region, and Tab goes on into the details; the region is otherwise no Tab stop. In the list, Up and Down move to the previous or next row without wrapping, Home and End to the first or last; the selection follows the focus. Enter or Space selects the focused row. |
 
 A radio group has no Home or End keys in the pattern or in native radio
 buttons, so `theme_switch` has none.
@@ -458,10 +458,6 @@ and selection never rests on colour alone.
 These differences from Armature come from egui, not from a change in the
 contract:
 
-- Skip link: Armature's inspector templates start with a "Skip to Record
-  details" link. `ListInspector` and `TableInspector` have none, and their
-  toolbar starts at the top of the panel. `AppShell` has its skip link, since
-  a keyboard user otherwise passes every rail link to reach the page.
 - Live regions: the result count and selection status are marked as live
   regions, but whether a screen reader announces their changes depends on the
   AccessKit platform adapter. That has not been verified with a screen reader.

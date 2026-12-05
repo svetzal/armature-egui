@@ -116,6 +116,7 @@ pub struct ListInspector<'a> {
 struct Workflow<'a> {
     id_salt: IdSalt,
     inspector_title: &'a str,
+    skip_label: Option<&'a str>,
     selection_label: &'a str,
     search_label: &'a str,
     clear_label: &'a str,
@@ -149,6 +150,13 @@ impl<'a> ListInspector<'a> {
     /// The heading that names the details region. Default "Record details".
     pub fn inspector_title(mut self, title: &'a str) -> Self {
         self.workflow.inspector_title = title;
+        self
+    }
+
+    /// The words of the skip link to the details region. Default "Skip to "
+    /// and the inspector title, "Skip to Record details".
+    pub fn skip_label(mut self, label: &'a str) -> Self {
+        self.workflow.skip_label = Some(label);
         self
     }
 
@@ -358,6 +366,13 @@ impl<'a> TableInspector<'a> {
         self
     }
 
+    /// The words of the skip link to the details region. Default "Skip to "
+    /// and the inspector title, "Skip to Record details".
+    pub fn skip_label(mut self, label: &'a str) -> Self {
+        self.workflow.skip_label = Some(label);
+        self
+    }
+
     /// The selection status assistive technology announces when it changes.
     /// Default "No record selected.".
     pub fn selection_label(mut self, label: &'a str) -> Self {
@@ -502,6 +517,7 @@ impl Workflow<'_> {
         Self {
             id_salt: IdSalt::new(id_salt),
             inspector_title: "Record details",
+            skip_label: None,
             selection_label: "No record selected.",
             search_label: "Search records",
             clear_label: "Clear search",
@@ -522,6 +538,11 @@ impl Workflow<'_> {
     ) -> R {
         let p = foundations::palette(ui);
         ui.push_id(self.id_salt, |ui| {
+            let words = self
+                .skip_label
+                .map_or_else(|| format!("Skip to {}", self.inspector_title), str::to_owned);
+            let area = ui.available_rect_before_wrap();
+            let skip = skip_link(ui, ui.make_persistent_id("skip"), &words, area, p);
             let status = ui.make_persistent_id("selection-status");
             ui.ctx().accesskit_node_builder(status, |node| {
                 announce(node, self.selection_label);
@@ -547,7 +568,7 @@ impl Workflow<'_> {
                             ui.allocate_ui_with_layout(
                                 egui::vec2(foundations::INSPECTOR_WIDTH, height),
                                 Layout::top_down(Align::Min),
-                                |ui| self.inspector(ui, details, height, true),
+                                |ui| self.inspector(ui, details, height, true, skip),
                             );
                             main.inner
                         })
@@ -555,7 +576,7 @@ impl Workflow<'_> {
                     } else {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         let inner = primary(ui);
-                        self.inspector(ui, details, 0.0, false);
+                        self.inspector(ui, details, 0.0, false, skip);
                         inner
                     }
                 })
@@ -697,7 +718,19 @@ impl Workflow<'_> {
     /// The details region on the canvas surface, divided from the list along
     /// its leading edge when it sits beside the list and along its top edge
     /// when it sits below. Beside the list it is at least `min_height` tall.
-    fn inspector(&self, ui: &mut Ui, details: impl FnOnce(&mut Ui), min_height: f32, beside: bool) {
+    ///
+    /// It is a complementary landmark named by its heading. It takes the
+    /// focus when `focus` asks, as the skip link does, and is then focusable
+    /// until the focus moves on, with Tab going on to the details; otherwise
+    /// it is no Tab stop.
+    fn inspector(
+        &self,
+        ui: &mut Ui,
+        details: impl FnOnce(&mut Ui),
+        min_height: f32,
+        beside: bool,
+        focus: bool,
+    ) {
         let p = foundations::palette(ui);
         let inset = foundations::margin(foundations::SPACE_PANEL);
         // The panel's border sits outside this region, so its corners round
@@ -720,22 +753,43 @@ impl Workflow<'_> {
                 se: round,
             }
         };
-        let region = egui::Frame::new()
-            .fill(p.canvas)
-            .corner_radius(corners)
-            .inner_margin(inset)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let padding = f32::from(inset) * 2.0;
-                ui.set_min_height((min_height - padding).max(0.0));
-                let heading = ui.label(
-                    RichText::new(self.inspector_title)
-                        .font(foundations::emphasis(ui, foundations::TEXT_BASE)),
-                );
-                expose_heading(ui, &heading, self.inspector_title, 2);
-                details(ui);
+        let id = ui.make_persistent_id("inspector");
+        let focused = ui.memory(|memory| memory.has_focus(id));
+        let landmark = egui::UiBuilder::new()
+            .scope_id(id)
+            .accessibility_role(egui::Role::Complementary)
+            .sense(if focused {
+                Sense::FOCUSABLE
+            } else {
+                Sense::hover()
             });
+        let region = ui.scope_builder(landmark, |ui| {
+            if focus {
+                ui.response().request_focus();
+            }
+            egui::Frame::new()
+                .fill(p.canvas)
+                .corner_radius(corners)
+                .inner_margin(inset)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    let padding = f32::from(inset) * 2.0;
+                    ui.set_min_height((min_height - padding).max(0.0));
+                    let heading = ui.label(
+                        RichText::new(self.inspector_title)
+                            .font(foundations::emphasis(ui, foundations::TEXT_BASE)),
+                    );
+                    expose_heading(ui, &heading, self.inspector_title, 2);
+                    ui.ctx().accesskit_node_builder(id, |node| {
+                        node.push_labelled_by(heading.id.accesskit_id());
+                    });
+                    details(ui);
+                })
+        });
         let rect = region.response.rect;
+        if focused {
+            atoms::focus_outline(ui, rect, 0.0, p.focus);
+        }
         let edge = if beside {
             [rect.left_top(), rect.left_bottom()]
         } else {

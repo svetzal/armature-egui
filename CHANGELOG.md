@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The inspector templates start with a skip link to the details region,
+  "Skip to " and the inspector title by default, shown only while it has the
+  focus. Enter on it focuses the details region, now a complementary landmark
+  named by its heading, and Tab goes on into the details. `skip_label` on
+  `ListInspector` and `TableInspector` sets its words.
 - `Select::groups` with `OptionGroup`, Armature's `optgroup`: named runs of
   options, each a group in the open list. `Select::fill` takes the width the
   layout gives. `Select::submits` makes Enter on the closed select submit it,

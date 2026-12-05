@@ -78,8 +78,8 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `app_shell` | `templates::AppShell` | Built, gaps | The footnote is text, as in `SideNav`. The top actions, heading actions and content are one closure told which `ShellPart` to draw, in place of three slots. `heading_rest`, which forwards LiveView focus commands to the heading after patch navigation, has no counterpart. |
-| `table_inspector` | `templates::TableInspector` | Built, gaps | No skip link; no toolbar `actions` slot. |
-| `list_inspector` | `templates::ListInspector` | Built, gaps | No skip link. |
+| `table_inspector` | `templates::TableInspector` | Built, gaps | No toolbar `actions` slot. The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
+| `list_inspector` | `templates::ListInspector` | Built | The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
 
 ## New in both libraries
 
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 27 |
-| Built, gaps | 16 |
+| Built | 28 |
+| Built, gaps | 15 |
 | Missing | 0 |
 | Web only | 0 |

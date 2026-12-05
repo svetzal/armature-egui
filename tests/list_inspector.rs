@@ -488,3 +488,75 @@ fn every_word_the_template_shows_can_be_replaced() {
     harness.run();
     harness.get_by_role_and_label(Role::ListBoxOption, "Érable");
 }
+
+/// A list inspector of three trees whose details hold an "Edit" button, with
+/// the inspector title `title` and, when given, the skip link's words.
+fn with_details(title: &'static str, skip: Option<&'static str>) -> Harness<'static> {
+    harness().build_ui(move |ui| {
+        let items: Vec<_> = RECORDS
+            .iter()
+            .map(|&(key, label, _)| ListItem {
+                key,
+                label,
+                secondary: None,
+            })
+            .collect();
+        let mut inspector = ListInspector::new("trees", "Trees").inspector_title(title);
+        if let Some(words) = skip {
+            inspector = inspector.skip_label(words);
+        }
+        let _ = inspector.show(ui, "", &items, None, |ui| {
+            let _ = armature_egui::atoms::button(
+                ui,
+                "Edit",
+                armature_egui::atoms::ButtonVariant::Secondary,
+            );
+        });
+    })
+}
+
+#[test]
+fn the_skip_link_comes_first_and_moves_the_focus_to_the_details_region() {
+    let mut harness = with_details("Record details", None);
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::Link, "Skip to Record details").is_focused());
+    harness.key_press(Key::Enter);
+    harness.run();
+    let region = harness.get_by_role(Role::Complementary);
+    assert!(region.is_focused(), "the details region takes the focus");
+    let heading = harness.get_by_role_and_label(Role::Heading, "Record details");
+    let names: Vec<_> = region.accesskit_node().labelled_by().map(|node| node.id()).collect();
+    assert_eq!(names, [heading.accesskit_node().id()], "named by its heading");
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Edit").is_focused(), "Tab goes on into the details");
+}
+
+#[test]
+fn the_details_region_is_no_tab_stop_of_its_own() {
+    let mut harness = with_details("Record details", None);
+    // The skip link, the search, the list, then the details' own control.
+    for _ in 0..4 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert!(!harness.get_by_role(Role::Complementary).is_focused());
+    }
+    assert!(harness.get_by_label("Edit").is_focused());
+}
+
+#[test]
+fn the_skip_link_follows_the_inspector_title_or_takes_its_own_words() {
+    let harness = with_details("Tree details", None);
+    harness.get_by_role_and_label(Role::Link, "Skip to Tree details");
+    let harness = with_details("Tree details", Some("Jump to the tree"));
+    harness.get_by_role_and_label(Role::Link, "Jump to the tree");
+}
+
+#[test]
+fn the_hidden_inspector_skip_link_takes_no_click() {
+    let mut harness = with_details("Record details", None);
+    harness.get_by_role_and_label(Role::Link, "Skip to Record details").click();
+    harness.run();
+    assert!(!harness.get_by_role(Role::Complementary).is_focused());
+}
