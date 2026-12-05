@@ -475,9 +475,19 @@ const BARLOW: &str = "Barlow";
 const BARLOW_EMPHASIS: &str = "Barlow SemiBold";
 /// The family [`emphasis`] text uses: Barlow 600, then the proportional fonts.
 const EMPHASIS_FAMILY: &str = "armature-emphasis";
+/// The font data name of Barlow at weight 400 with tabular figures.
+const BARLOW_TABULAR: &str = "Barlow Tabular";
+/// The font data name of Barlow at weight 600 with tabular figures.
+const BARLOW_TABULAR_EMPHASIS: &str = "Barlow Tabular SemiBold";
+/// The family [`tabular`] gives regular text: Barlow Tabular 400, then the
+/// proportional fonts.
+const TABULAR_FAMILY: &str = "armature-tabular";
+/// The family [`tabular`] gives [`emphasis`] text: Barlow Tabular 600, then
+/// the proportional fonts.
+const TABULAR_EMPHASIS_FAMILY: &str = "armature-tabular-emphasis";
 
 /// Add Barlow to `fonts`: first in the proportional family, and first in the
-/// emphasis family, ahead of every proportional fallback.
+/// emphasis and both tabular families, ahead of every proportional fallback.
 fn with_barlow(mut fonts: FontDefinitions) -> FontDefinitions {
     fonts.font_data.insert(
         BARLOW.into(),
@@ -490,10 +500,30 @@ fn with_barlow(mut fonts: FontDefinitions) -> FontDefinitions {
     let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
     proportional.retain(|name| name != BARLOW);
     proportional.insert(0, BARLOW.into());
-    let emphasis = std::iter::once(BARLOW_EMPHASIS.to_owned())
-        .chain(proportional.iter().cloned())
-        .collect();
-    fonts.families.insert(FontFamily::Name(EMPHASIS_FAMILY.into()), emphasis);
+    let proportional = proportional.clone();
+    let ahead_of_proportional = |first: &str| {
+        std::iter::once(first.to_owned()).chain(proportional.iter().cloned()).collect()
+    };
+    fonts
+        .families
+        .insert(FontFamily::Name(EMPHASIS_FAMILY.into()), ahead_of_proportional(BARLOW_EMPHASIS));
+    for (name, data, family) in [
+        (
+            BARLOW_TABULAR,
+            include_bytes!("../assets/fonts/Barlow-Tabular-400.ttf").as_slice(),
+            TABULAR_FAMILY,
+        ),
+        (
+            BARLOW_TABULAR_EMPHASIS,
+            include_bytes!("../assets/fonts/Barlow-Tabular-600.ttf").as_slice(),
+            TABULAR_EMPHASIS_FAMILY,
+        ),
+    ] {
+        fonts.font_data.insert(name.into(), Arc::new(FontData::from_static(data)));
+        fonts
+            .families
+            .insert(FontFamily::Name(family.into()), ahead_of_proportional(name));
+    }
     fonts
 }
 
@@ -507,6 +537,32 @@ pub fn emphasis(ui: &Ui, size: f32) -> FontId {
         FontId::new(size, family)
     } else {
         FontId::proportional(size)
+    }
+}
+
+/// `font` with tabular figures, as CSS `font-variant-numeric: tabular-nums`
+/// gives: every digit is as wide as every other, so figures line up in
+/// columns and a changing number keeps its width. The weight stays:
+/// [`emphasis`] text stays emphasised.
+///
+/// egui shapes no OpenType features, so Barlow's `tnum` cannot be turned on;
+/// [`install`] adds copies of Barlow whose digits are its tabular figures.
+/// Before [`install`] has taken effect, or after an application replaces the
+/// fonts, this is `font` unchanged.
+pub fn tabular(ui: &Ui, font: FontId) -> FontId {
+    let emphasised = font.family == FontFamily::Name(EMPHASIS_FAMILY.into());
+    let family = FontFamily::Name(
+        if emphasised {
+            TABULAR_EMPHASIS_FAMILY
+        } else {
+            TABULAR_FAMILY
+        }
+        .into(),
+    );
+    if ui.fonts(|fonts| fonts.definitions().families.contains_key(&family)) {
+        FontId::new(font.size, family)
+    } else {
+        font
     }
 }
 

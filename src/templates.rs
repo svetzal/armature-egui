@@ -639,8 +639,11 @@ impl Workflow<'_> {
                         ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
                         let search = self.search(ui, query, &mut intent);
                         let count = (self.count_label)(count);
+                        let font = FontId::proportional(foundations::TEXT_SMALL);
                         let shown = ui.label(
-                            RichText::new(&count).size(foundations::TEXT_SMALL).color(p.muted),
+                            RichText::new(&count)
+                                .font(foundations::tabular(ui, font))
+                                .color(p.muted),
                         );
                         ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
                         if last <= ui.available_width()

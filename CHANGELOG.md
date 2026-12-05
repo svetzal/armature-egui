@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `foundations::tabular` gives a font with tabular figures, every digit one
+  width, from "Barlow Tabular", which `install` adds: a copy of each Barlow
+  weight whose digits are Barlow's `tnum` figures, because egui shapes no
+  OpenType features. Fact values, numeric table cells, the pagination range,
+  the inspector result count and progress value words use it, as Armature's
+  `tabular-nums` does.
 - `molecules::SwitchField`, Armature's `field` of type `switch`: a setting
   that applies at once, with Space and a click to turn it, its hint and
   error, and a dashed track when disabled.
