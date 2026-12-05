@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `icons::Glyph`, a base-set `Icon` or the application's own glyph as SVG
+  markup (`Glyph::Svg`), Armature's consumer inline SVG icon. `atoms::icon`,
+  `Button::icon`, `Button::trailing_icon` and `IconButton::new` take either.
+  The markup is drawn as the base set is: stroked `path`, `circle`, `line`
+  and `rect` outlines in a 24 by 24 space.
 - `foundations::tabular` gives a font with tabular figures, every digit one
   width, from "Barlow Tabular", which `install` adds: a copy of each Barlow
   weight whose digits are Barlow's `tnum` figures, because egui shapes no

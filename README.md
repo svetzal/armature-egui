@@ -85,7 +85,7 @@ egui counterpart.
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, password, invalid, disabled. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`. |
-| Atoms | `icon` | `atoms::icon`, `icons::Icon` | Armature's 33 Lucide glyphs as vectors; hidden from assistive technology. |
+| Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 33 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
 | Atoms | `tab` | `atoms::Tab` | One tab in a tab list: muted words, or ink with the selected cue bar when selected. |
@@ -111,7 +111,7 @@ egui counterpart.
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
-| Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words; a toggle when `pressed`. |
+| Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words, with a base-set or the application's own glyph; a toggle when `pressed`. |
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote (words, or drawn with `footnote_ui`); marks the current page and returns the link chosen. |
@@ -489,10 +489,10 @@ contract:
   rows.
 - Select: `Select` chooses one option. Armature's `select` can also be a
   native multiple select (a list box); there is no egui counterpart yet.
-- Icons: Armature's `icon` also takes the consumer's own inline SVG. Here
-  `atoms::icon` takes an `Icon` from the base set only; draw any other glyph
-  with egui's painter or an `egui::Image`. `IconButton` takes a base-set
-  glyph too, so Armature's consumer-glyph icon button has no counterpart.
+- Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
+  drawn the way the base set is drawn: stroked outlines from `path`,
+  `circle`, `line` and `rect` in a 24 by 24 space. Armature's inline SVG is
+  whatever the browser renders, fills and other elements included.
 - Reduced motion: egui does not read the platform's reduced-motion setting.
   The spinner and indeterminate progress stand still when
   `foundations::reduced_motion` is true, which is when the application sets

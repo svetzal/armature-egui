@@ -46,8 +46,9 @@ pub struct IconButton<'a> {
 }
 
 impl<'a> IconButton<'a> {
-    /// A secondary icon button showing `icon`, named `label`.
-    pub fn new(label: &'a str, icon: Icon) -> Self {
+    /// A secondary icon button showing `icon`, an [`Icon`] or the
+    /// application's own [`crate::icons::Glyph`], named `label`.
+    pub fn new(label: &'a str, icon: impl Into<crate::icons::Glyph<'a>>) -> Self {
         Self {
             button: atoms::Button::new(label)
                 .variant(atoms::ButtonVariant::Secondary)
