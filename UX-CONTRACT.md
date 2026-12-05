@@ -406,8 +406,10 @@ words. Behaviour not listed here follows the APG pattern.
   - **Appearance:** a spinner in the centre of the button, over its words,
     which are hidden visually but keep their space. The button keeps its
     variant's colours and has the disabled cursor.
-  - **Phoenix:** a button is also busy while LiveView waits for the reply to
-    its own event, so `phx-disable-with` is not needed.
+  - **Phoenix:** the application sets `busy`. LiveView's wait for the reply
+    to an event does not make a button busy, so a quick action shows no
+    spinner. A submit needs no `phx-disable-with`: LiveView disables a
+    submitting form's buttons until the reply.
 - **Words:** "Loading" for the spinner. The busy button adds none.
 
 ### Collapsible
