@@ -7,12 +7,13 @@ use crate::foundations;
 use crate::keys;
 use crate::layouts;
 use crate::molecules::{
-    ListRow, PageHeading, Pagination, PaginationIntent, announce, empty_state, expose_heading,
-    group_digits, page_heading_title, pagination,
+    ListRow, PageHeading, Pagination, PaginationIntent, TableToolbar, TableToolbarIntent,
+    TableToolbarResponse, ToolbarActions, announce, empty_state, group_digits, page_heading_title,
+    pagination,
 };
 use crate::organisms::{
-    self, Column, DataTable, DataTableIntent, Density, RailLayout, SideNav, SideNavResponse,
-    SortDirection, SortLabel,
+    self, Column, DataTable, DataTableIntent, Density, Inspector, InspectorPlacement, RailLayout,
+    SideNav, SideNavResponse, SortDirection, SortLabel,
 };
 use egui::{
     Align, AsIdSalt, FontId, IdSalt, Layout, Rect, RichText, Role, Sense, Stroke, Ui, Vec2,
@@ -128,15 +129,6 @@ struct Workflow<'a> {
     actions: std::cell::Cell<Option<ToolbarActions<'a>>>,
 }
 
-/// What draws an inspector template's toolbar actions.
-type ToolbarActions<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
-
-/// What the person asked the shared search to do.
-enum SearchIntent {
-    QueryChanged(String),
-    Clear,
-}
-
 /// Below this width the details stack beneath the list: Armature's `44rem`
 /// container query on the inspector workflow.
 const STACK_BELOW: f32 = 704.0;
@@ -244,10 +236,13 @@ impl<'a> ListInspector<'a> {
     ) -> Option<ListInspectorIntent<K>> {
         ui.spacing_mut().item_spacing.y = 0.0;
         let width = ui.available_width();
-        let (search, searched) = self.workflow.toolbar(ui, query, items.len());
+        let TableToolbarResponse {
+            search,
+            intent: searched,
+        } = self.workflow.toolbar(ui, query, items.len());
         let mut intent = searched.map(|searched| match searched {
-            SearchIntent::QueryChanged(text) => ListInspectorIntent::QueryChanged(text),
-            SearchIntent::Clear => ListInspectorIntent::ClearSearch,
+            TableToolbarIntent::QueryChanged(text) => ListInspectorIntent::QueryChanged(text),
+            TableToolbarIntent::Clear => ListInspectorIntent::ClearSearch,
         });
         let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
         egui::Frame::new().inner_margin(foundations::margin(inset)).show(ui, |ui| {
@@ -487,10 +482,15 @@ impl<'a> TableInspector<'a> {
             ui,
             |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let (search, searched) = workflow.toolbar(ui, query, paging.total());
+                let TableToolbarResponse {
+                    search,
+                    intent: searched,
+                } = workflow.toolbar(ui, query, paging.total());
                 let mut intent = searched.map(|searched| match searched {
-                    SearchIntent::QueryChanged(text) => TableInspectorIntent::QueryChanged(text),
-                    SearchIntent::Clear => TableInspectorIntent::ClearSearch,
+                    TableToolbarIntent::QueryChanged(text) => {
+                        TableInspectorIntent::QueryChanged(text)
+                    }
+                    TableToolbarIntent::Clear => TableInspectorIntent::ClearSearch,
                 });
                 let cleared = std::cell::Cell::new(false);
                 let mut table = DataTable::new("table", caption, columns)
@@ -591,7 +591,10 @@ impl Workflow<'_> {
                             ui.allocate_ui_with_layout(
                                 egui::vec2(foundations::INSPECTOR_WIDTH, height),
                                 Layout::top_down(Align::Min),
-                                |ui| self.inspector(ui, details, height, true, skip),
+                                |ui| {
+                                    self.inspector(InspectorPlacement::Beside, height, skip)
+                                        .show(ui, details);
+                                },
                             );
                             main.inner
                         })
@@ -599,7 +602,7 @@ impl Workflow<'_> {
                     } else {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         let inner = primary(ui);
-                        self.inspector(ui, details, 0.0, false, skip);
+                        self.inspector(InspectorPlacement::Below, 0.0, skip).show(ui, details);
                         inner
                     }
                 })
@@ -608,69 +611,27 @@ impl Workflow<'_> {
         .inner
     }
 
-    /// The toolbar: the search and the result count, divided from what is
-    /// below. Returns the search's id and what the person asked of it.
-    fn toolbar(&self, ui: &mut Ui, query: &str, count: usize) -> (egui::Id, Option<SearchIntent>) {
-        let p = foundations::palette(ui);
-        let mut intent = None;
-        let toolbar = egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(
-                foundations::margin(foundations::SPACE_4),
-                foundations::margin(foundations::SPACE_2),
-            ))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let mut actions = self.actions.take();
-                let measured = ui.make_persistent_id("toolbar-actions");
-                let last: f32 = ui.data(|data| data.get_temp(measured)).unwrap_or_default();
-                let mut width = None;
-                // The actions keep to the trailing end, beside the count or,
-                // when they do not fit there, on a line of their own.
-                let mut trailing = |ui: &mut Ui, draw: ToolbarActions<'_>| {
-                    ui.add_space((ui.available_width() - last).max(0.0));
-                    let drawn = ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
-                        draw(ui);
-                    });
-                    width = Some(drawn.response.rect.width());
-                };
-                let search = ui
-                    .horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
-                        let search = self.search(ui, query, &mut intent);
-                        let count = (self.count_label)(count);
-                        let font = FontId::proportional(foundations::TEXT_SMALL);
-                        let shown = ui.label(
-                            RichText::new(&count)
-                                .font(foundations::tabular(ui, font))
-                                .color(p.muted),
-                        );
-                        ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
-                        if last <= ui.available_width()
-                            && let Some(draw) = actions.take()
-                        {
-                            trailing(ui, draw);
-                        }
-                        search
-                    })
-                    .inner;
-                if let Some(draw) = actions.take() {
-                    ui.add_space(foundations::SPACE_3 - ui.spacing().item_spacing.y);
-                    ui.horizontal(|ui| trailing(ui, draw));
-                }
-                if let Some(width) = width.filter(|width| (width - last).abs() > f32::EPSILON) {
-                    ui.data_mut(|data| data.insert_temp(measured, width));
-                    ui.ctx().request_discard("inspector toolbar measured its actions");
-                }
-                search
-            });
-        let edge = toolbar.response.rect;
-        ui.painter().line_segment(
-            [edge.left_bottom(), edge.right_bottom()],
-            Stroke::new(foundations::BORDER_WIDTH, p.line),
-        );
-        ui.add_space(foundations::BORDER_WIDTH);
-        (toolbar.inner, intent)
+    /// The toolbar: Armature's `table_toolbar`, with this template's words
+    /// and actions. Returns the search's id and what the person asked of it.
+    fn toolbar(&self, ui: &mut Ui, query: &str, count: usize) -> TableToolbarResponse {
+        TableToolbar::new("toolbar")
+            .search_label(self.search_label)
+            .clear_label(self.clear_label)
+            .count_label(|total| (self.count_label)(total))
+            .show_with_actions(ui, query, count, self.actions.take())
+    }
+
+    /// The details region, Armature's `inspector`, placed in the panel.
+    fn inspector(
+        &self,
+        placement: InspectorPlacement,
+        min_height: f32,
+        focus: bool,
+    ) -> Inspector<'_> {
+        Inspector::new("inspector", self.inspector_title)
+            .placement(placement)
+            .min_height(min_height)
+            .focus(focus)
     }
 
     /// The empty state shown when a search for `query` finds nothing. Its
@@ -687,171 +648,6 @@ impl Workflow<'_> {
             ui.memory_mut(|memory| memory.request_focus(search));
         }
         cleared
-    }
-
-    /// The toolbar's search: an input with a leading search icon and, while
-    /// the query is not empty, a trailing clear button. Returns the input's id.
-    fn search(&self, ui: &mut Ui, query: &str, intent: &mut Option<SearchIntent>) -> egui::Id {
-        let p = foundations::palette(ui);
-        let id = ui.make_persistent_id("search");
-        let size = egui::vec2(
-            foundations::SEARCH_WIDTH.min(ui.available_width()),
-            foundations::compact_control(ui),
-        );
-        let mut text = query.to_owned();
-        let input = ui
-            .allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-                let inline = foundations::margin(foundations::compact_control(ui));
-                ui.add(
-                    egui::TextEdit::singleline(&mut text)
-                        .id(id)
-                        .font(FontId::proportional(foundations::TEXT_CONTROL))
-                        .desired_width(f32::INFINITY)
-                        .min_size(size)
-                        .align(egui::Align2::LEFT_CENTER)
-                        .margin(egui::Margin {
-                            left: inline,
-                            right: inline,
-                            top: foundations::margin(foundations::SPACE_1),
-                            bottom: foundations::margin(foundations::SPACE_1),
-                        }),
-                )
-            })
-            .inner;
-        ui.ctx()
-            .accesskit_node_builder(input.id, |node| node.set_label(self.search_label));
-        if input.changed() {
-            *intent = Some(SearchIntent::QueryChanged(text));
-        }
-        let rect = input.rect;
-        let icon = egui::Vec2::splat(foundations::TEXT_LARGE);
-        crate::icons::paint(
-            ui.painter(),
-            Rect::from_min_size(
-                egui::pos2(rect.left() + foundations::SPACE_DETAIL, rect.center().y - icon.y / 2.0),
-                icon,
-            ),
-            crate::icons::Icon::Search,
-            p.muted,
-        );
-        atoms::focus_ring(ui, &input, p);
-        if !query.is_empty() {
-            let target = egui::Vec2::splat(foundations::target_size(ui));
-            let clear_rect = Rect::from_min_size(
-                egui::pos2(
-                    rect.right() - foundations::BORDER_WIDTH - target.x,
-                    rect.center().y - target.y / 2.0,
-                ),
-                target,
-            );
-            let clear = ui.interact(clear_rect, id.with("clear"), Sense::click());
-            clear.widget_info(|| {
-                WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), self.clear_label)
-            });
-            if clear.hovered() {
-                ui.painter().rect_stroke(
-                    clear_rect,
-                    foundations::RADIUS_BASE,
-                    Stroke::new(foundations::BORDER_WIDTH, p.control_border),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            crate::icons::paint(
-                ui.painter(),
-                Rect::from_center_size(clear_rect.center(), icon),
-                crate::icons::Icon::X,
-                p.muted,
-            );
-            atoms::focus_ring(ui, &clear, p);
-            if clear.clicked() {
-                ui.memory_mut(|memory| memory.request_focus(id));
-                *intent = Some(SearchIntent::Clear);
-            }
-        }
-        id
-    }
-
-    /// The details region on the canvas surface, divided from the list along
-    /// its leading edge when it sits beside the list and along its top edge
-    /// when it sits below. Beside the list it is at least `min_height` tall.
-    ///
-    /// It is a complementary landmark named by its heading. It takes the
-    /// focus when `focus` asks, as the skip link does, and is then focusable
-    /// until the focus moves on, with Tab going on to the details; otherwise
-    /// it is no Tab stop.
-    fn inspector(
-        &self,
-        ui: &mut Ui,
-        details: impl FnOnce(&mut Ui),
-        min_height: f32,
-        beside: bool,
-        focus: bool,
-    ) {
-        let p = foundations::palette(ui);
-        let inset = foundations::margin(foundations::SPACE_PANEL);
-        // The panel's border sits outside this region, so its corners round
-        // one border width less than the panel's.
-        let round = foundations::margin(foundations::RADIUS_PANEL - foundations::BORDER_WIDTH);
-        #[allow(clippy::cast_sign_loss)]
-        let round = round as u8;
-        let corners = if beside {
-            egui::CornerRadius {
-                nw: 0,
-                ne: round,
-                sw: 0,
-                se: round,
-            }
-        } else {
-            egui::CornerRadius {
-                nw: 0,
-                ne: 0,
-                sw: round,
-                se: round,
-            }
-        };
-        let id = ui.make_persistent_id("inspector");
-        let focused = ui.memory(|memory| memory.has_focus(id));
-        let landmark = egui::UiBuilder::new()
-            .scope_id(id)
-            .accessibility_role(egui::Role::Complementary)
-            .sense(if focused {
-                Sense::FOCUSABLE
-            } else {
-                Sense::hover()
-            });
-        let region = ui.scope_with_bounds(landmark, |ui| {
-            if focus {
-                ui.response().request_focus();
-            }
-            egui::Frame::new()
-                .fill(p.canvas)
-                .corner_radius(corners)
-                .inner_margin(inset)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    let padding = f32::from(inset) * 2.0;
-                    ui.set_min_height((min_height - padding).max(0.0));
-                    let heading = ui.label(
-                        RichText::new(self.inspector_title)
-                            .font(foundations::emphasis(ui, foundations::TEXT_BASE)),
-                    );
-                    expose_heading(ui, &heading, self.inspector_title, 2);
-                    ui.ctx().accesskit_node_builder(id, |node| {
-                        node.push_labelled_by(heading.id.accesskit_id());
-                    });
-                    crate::molecules::inspector_details(ui, details);
-                })
-        });
-        let rect = region.response.rect;
-        if focused {
-            atoms::focus_outline(ui, rect, 0.0, p.focus);
-        }
-        let edge = if beside {
-            [rect.left_top(), rect.left_bottom()]
-        } else {
-            [rect.left_top(), rect.right_top()]
-        };
-        ui.painter().line_segment(edge, Stroke::new(foundations::BORDER_WIDTH, p.line));
     }
 }
 
