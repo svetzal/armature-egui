@@ -560,3 +560,63 @@ fn the_hidden_inspector_skip_link_takes_no_click() {
     harness.run();
     assert!(!harness.get_by_role(Role::Complementary).is_focused());
 }
+
+/// A list inspector `width` wide with an "Add tree" action in its toolbar.
+fn with_action(width: f32) -> Harness<'static, usize> {
+    harness().with_size(egui::vec2(width, 600.0)).build_ui_state(
+        |ui, added: &mut usize| {
+            let items: Vec<_> = RECORDS
+                .iter()
+                .map(|&(key, label, _)| ListItem {
+                    key,
+                    label,
+                    secondary: None,
+                })
+                .collect();
+            let _ = ListInspector::new("trees", "Trees")
+                .actions(|ui| {
+                    let add = armature_egui::atoms::button(
+                        ui,
+                        "Add tree",
+                        armature_egui::atoms::ButtonVariant::Primary,
+                    );
+                    if add.clicked() {
+                        *added += 1;
+                    }
+                })
+                .show(ui, "", &items, None, |ui| {
+                    ui.label("Nothing selected.");
+                });
+        },
+        0,
+    )
+}
+
+#[test]
+fn toolbar_actions_sit_at_its_trailing_end_after_the_count() {
+    let mut harness = with_action(900.0);
+    let search = harness.get_by_role_and_label(Role::TextInput, "Search records").rect();
+    let add = harness.get_by_role_and_label(Role::Button, "Add tree").rect();
+    assert!((add.center().y - search.center().y).abs() < 1.0, "on the search's line");
+    // The list's column ends where the 290-point details begin; the toolbar
+    // stands 16 points in from it.
+    let column_end = 900.0 - 8.0 - 1.0 - 290.0;
+    assert!((add.right() - (column_end - 16.0)).abs() < 0.5, "{add:?}");
+    harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Add tree").is_focused(), "after the search");
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(*harness.state(), 1);
+}
+
+#[test]
+fn toolbar_actions_that_do_not_fit_move_under_the_search_at_the_trailing_end() {
+    let harness = with_action(420.0);
+    let search = harness.get_by_role_and_label(Role::TextInput, "Search records").rect();
+    let add = harness.get_by_role_and_label(Role::Button, "Add tree").rect();
+    assert!((add.top() - search.bottom() - 12.0).abs() < 0.5, "12 below: {add:?} {search:?}");
+    assert!((add.right() - (420.0 - 8.0 - 1.0 - 16.0)).abs() < 0.5, "{add:?}");
+}

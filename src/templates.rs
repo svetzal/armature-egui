@@ -123,7 +123,12 @@ struct Workflow<'a> {
     no_results_title: &'a str,
     no_results_label: Box<dyn Fn(&str) -> String + 'a>,
     count_label: Box<dyn Fn(usize) -> String + 'a>,
+    /// The toolbar's actions, drawn once.
+    actions: std::cell::Cell<Option<ToolbarActions<'a>>>,
 }
+
+/// What draws an inspector template's toolbar actions.
+type ToolbarActions<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
 
 /// What the person asked the shared search to do.
 enum SearchIntent {
@@ -157,6 +162,14 @@ impl<'a> ListInspector<'a> {
     /// and the inspector title, "Skip to Record details".
     pub fn skip_label(mut self, label: &'a str) -> Self {
         self.workflow.skip_label = Some(label);
+        self
+    }
+
+    /// Controls at the toolbar's trailing end, after the search and the
+    /// count, such as a button that adds a record. `actions` draws them; they
+    /// move to a line of their own under the search when they do not fit.
+    pub fn actions(self, actions: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.workflow.actions.set(Some(Box::new(actions)));
         self
     }
 
@@ -373,6 +386,14 @@ impl<'a> TableInspector<'a> {
         self
     }
 
+    /// Controls at the toolbar's trailing end, after the search and the
+    /// count, such as a button that adds a record. `actions` draws them; they
+    /// move to a line of their own under the search when they do not fit.
+    pub fn actions(self, actions: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.workflow.actions.set(Some(Box::new(actions)));
+        self
+    }
+
     /// The selection status assistive technology announces when it changes.
     /// Default "No record selected.".
     pub fn selection_label(mut self, label: &'a str) -> Self {
@@ -524,6 +545,7 @@ impl Workflow<'_> {
             no_results_title: "No matching records",
             no_results_label: Box::new(|query| format!("No records match “{query}”.")),
             count_label: Box::new(|total| format!("{} results", group_digits(total))),
+            actions: std::cell::Cell::new(None),
         }
     }
 
@@ -597,16 +619,46 @@ impl Workflow<'_> {
             ))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
-                    let search = self.search(ui, query, &mut intent);
-                    let count = (self.count_label)(count);
-                    let shown = ui
-                        .label(RichText::new(&count).size(foundations::TEXT_SMALL).color(p.muted));
-                    ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
-                    search
-                })
-                .inner
+                let mut actions = self.actions.take();
+                let measured = ui.make_persistent_id("toolbar-actions");
+                let last: f32 = ui.data(|data| data.get_temp(measured)).unwrap_or_default();
+                let mut width = None;
+                // The actions keep to the trailing end, beside the count or,
+                // when they do not fit there, on a line of their own.
+                let mut trailing = |ui: &mut Ui, draw: ToolbarActions<'_>| {
+                    ui.add_space((ui.available_width() - last).max(0.0));
+                    let drawn = ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
+                        draw(ui);
+                    });
+                    width = Some(drawn.response.rect.width());
+                };
+                let search = ui
+                    .horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = foundations::SPACE_3;
+                        let search = self.search(ui, query, &mut intent);
+                        let count = (self.count_label)(count);
+                        let shown = ui.label(
+                            RichText::new(&count).size(foundations::TEXT_SMALL).color(p.muted),
+                        );
+                        ui.ctx().accesskit_node_builder(shown.id, |node| announce(node, &count));
+                        if last <= ui.available_width()
+                            && let Some(draw) = actions.take()
+                        {
+                            trailing(ui, draw);
+                        }
+                        search
+                    })
+                    .inner;
+                if let Some(draw) = actions.take() {
+                    ui.add_space(foundations::SPACE_3 - ui.spacing().item_spacing.y);
+                    ui.horizontal(|ui| trailing(ui, draw));
+                }
+                if let Some(width) = width.filter(|width| (width - last).abs() > f32::EPSILON) {
+                    ui.data_mut(|data| data.insert_temp(measured, width));
+                    ui.ctx().request_discard("inspector toolbar measured its actions");
+                }
+                search
             });
         let edge = toolbar.response.rect;
         ui.painter().line_segment(

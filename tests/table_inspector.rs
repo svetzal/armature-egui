@@ -321,3 +321,37 @@ fn the_skip_link_comes_first_and_moves_the_focus_to_the_details_region() {
     harness.run();
     assert!(harness.get_by_role(Role::Complementary).is_focused());
 }
+
+#[test]
+fn toolbar_actions_sit_on_the_search_line_and_come_after_it_in_the_tab_order() {
+    let mut harness = harness().with_size(egui::vec2(900.0, 700.0)).build_ui(|ui| {
+        let columns = [Column::new("Name").row_label()];
+        let paging = Pagination::new(1, 1, 1, 2, 2);
+        let _ = TableInspector::new("trees", "Trees", &columns, paging)
+            .actions(|ui| {
+                let _ = armature_egui::atoms::button(
+                    ui,
+                    "Add tree",
+                    armature_egui::atoms::ButtonVariant::Primary,
+                );
+            })
+            .show(
+                ui,
+                "",
+                &[0_usize, 1],
+                None,
+                |ui, index, _| cell_text(ui, NAMES[*index]),
+                |ui| {
+                    ui.label("Details go here.");
+                },
+            );
+    });
+    let search = harness.get_by_role_and_label(Role::TextInput, "Search records").rect();
+    let add = harness.get_by_role_and_label(Role::Button, "Add tree").rect();
+    assert!((add.center().y - search.center().y).abs() < 1.0);
+    harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Add tree").is_focused());
+}

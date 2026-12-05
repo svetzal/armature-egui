@@ -55,7 +55,7 @@ They set the build order of the missing components.
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built, gaps | No tabular figures. |
-| `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates, with no `actions` slot. |
+| `table_toolbar` | | Built, gaps | Private: drawn only inside the inspector templates. Its `actions` slot is the templates' `actions`. |
 | `icon_button` | `molecules::IconButton` | Built, gaps | Base-set glyphs only: no consumer inline SVG. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built, gaps | Tabular figures are not available. |
@@ -78,7 +78,7 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `app_shell` | `templates::AppShell` | Built, gaps | The footnote is text, as in `SideNav`. The top actions, heading actions and content are one closure told which `ShellPart` to draw, in place of three slots. `heading_rest`, which forwards LiveView focus commands to the heading after patch navigation, has no counterpart. |
-| `table_inspector` | `templates::TableInspector` | Built, gaps | No toolbar `actions` slot. The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
+| `table_inspector` | `templates::TableInspector` | Built | The toolbar's `actions` slot is `actions`. The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
 | `list_inspector` | `templates::ListInspector` | Built | The skip link shows only while focused, as the contract says; Armature's catalogue shows it always (reported to the Phoenix side). |
 
 ## New in both libraries
@@ -100,7 +100,7 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 29 |
-| Built, gaps | 14 |
+| Built | 30 |
+| Built, gaps | 13 |
 | Missing | 0 |
 | Web only | 0 |
