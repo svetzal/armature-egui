@@ -1121,7 +1121,7 @@ impl egui::Widget for Input<'_> {
             ui.painter().rect_stroke(
                 response.rect,
                 foundations::RADIUS_BASE,
-                Stroke::new(foundations::BORDER_WIDTH * 2.0, p.error_emphasis),
+                invalid_stroke(p),
                 egui::StrokeKind::Inside,
             );
             ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -1332,10 +1332,20 @@ pub struct Select<'a> {
     options: &'a [&'a str],
     chosen: usize,
     name: SelectName<'a>,
-    compact: bool,
+    height: SelectHeight,
     groups: &'a [OptionGroup<'a>],
     fill: bool,
     submits: bool,
+    invalid: bool,
+}
+
+/// How tall a closed [`Select`] stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SelectHeight {
+    /// One control tall, as in a form.
+    Control,
+    /// One compact control tall, as in a pagination bar.
+    Compact,
 }
 
 /// A named run of a select's options, as an HTML `optgroup`.
@@ -1371,11 +1381,20 @@ impl<'a> Select<'a> {
             options,
             chosen,
             name: SelectName::None,
-            compact: false,
+            height: SelectHeight::Control,
             groups: &[],
             fill: false,
             submits: false,
+            invalid: false,
         }
+    }
+
+    /// Mark the select invalid: Armature's error border, and an invalid
+    /// state for assistive technology. Pair it with a visible error, as
+    /// [`crate::molecules::SelectField`] does.
+    pub fn invalid(mut self, invalid: bool) -> Self {
+        self.invalid = invalid;
+        self
     }
 
     /// Name the select by a visible label, such as one from [`label`].
@@ -1392,7 +1411,7 @@ impl<'a> Select<'a> {
 
     /// One compact control tall, as in a pagination bar.
     pub(crate) fn compact(mut self) -> Self {
-        self.compact = true;
+        self.height = SelectHeight::Compact;
         self
     }
 
@@ -1426,10 +1445,9 @@ impl<'a> Select<'a> {
     /// The closed select's size: wide enough for its widest option, or the
     /// whole width when it fills, and one control tall.
     fn size(&self, ui: &Ui, font: &egui::FontId) -> egui::Vec2 {
-        let height = if self.compact {
-            foundations::compact_control(ui)
-        } else {
-            foundations::control_height(ui)
+        let height = match self.height {
+            SelectHeight::Control => foundations::control_height(ui),
+            SelectHeight::Compact => foundations::compact_control(ui),
         };
         if self.fill {
             return egui::vec2(ui.available_width(), height);
@@ -1490,6 +1508,14 @@ impl<'a> Select<'a> {
         }
         let words = self.options.get(shown).copied().unwrap_or_default();
         paint_select(ui, &response, words, &font, p);
+        if self.invalid {
+            ui.painter().rect_stroke(
+                rect,
+                foundations::RADIUS_BASE,
+                invalid_stroke(p),
+                egui::StrokeKind::Inside,
+            );
+        }
 
         let option_id = |index: usize| id.with(("option", index));
         if let Some(active) = state.open {
@@ -1520,6 +1546,9 @@ impl<'a> Select<'a> {
             if let Some(active) = state.open {
                 node.set_active_descendant(option_id(active).accesskit_id());
             }
+            if self.invalid {
+                node.set_invalid(accesskit::Invalid::True);
+            }
         });
         // While the options are open, Escape closes them rather than leaving
         // the select, as egui otherwise would.
@@ -1540,6 +1569,12 @@ impl<'a> Select<'a> {
             submitted: state.submitted,
         }
     }
+}
+
+/// The border of an invalid control: the error colour at double weight, so
+/// the state does not rest on a colour change alone.
+pub(crate) fn invalid_stroke(p: Palette) -> Stroke {
+    Stroke::new(foundations::BORDER_WIDTH * 2.0, p.error_emphasis)
 }
 
 /// The closed select: its box, chosen words, chevron and focus ring.

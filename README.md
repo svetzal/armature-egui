@@ -84,7 +84,7 @@ egui counterpart.
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time). |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
-| Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`. |
+| Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |
 | Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 33 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
@@ -99,7 +99,8 @@ egui counterpart.
 | Atoms | `disclosure` | `atoms::disclosure` | A full-width button with a chevron that shows or hides the content it controls. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
-| Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. |
+| Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. `input_type` gives the input's type; `textarea` makes it a text area. |
+| Molecules | `field` (select) | `molecules::SelectField` | A `Select` with a visible label, persistent hint and error. A prompt is the first option. |
 | Molecules | `field` (checkbox) | `molecules::CheckboxField` | A box before its emphasised label in one clickable row, with hint and error beneath. |
 | Molecules | `field` (switch) | `molecules::SwitchField` | A setting that applies at once: a track and thumb before the label in one clickable row, with hint and error beneath. |
 | Molecules | `radio_group` | `molecules::RadioGroup` | A legend above one radio per row, some of them disabled `RadioOption`s; one Tab stop, the arrow keys move and check. |
@@ -429,7 +430,8 @@ and moves the focus inside itself with the keys below.
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
 | `molecules::Toolbar` | Toolbar with its orientation; a named group is a group | One: the control last focused, at first the first | Left and Right (Up and Down when vertical) move between enabled controls and wrap; Home and End go to the ends. A control added with `add_field` keeps its own keys. Tab and Shift+Tab leave the toolbar. |
-| `molecules::Field` | Text input | One | Typing edits; Tab leaves. |
+| `molecules::Field` | Text input, or the input of its type | One | Typing edits; Tab leaves. A number field steps by one with Up and Down. |
+| `molecules::SelectField` | Select-only combobox | One | As `atoms::Select`. |
 | `molecules::CheckboxField` | Checkbox, dual-state | One: the row; none when disabled | Space checks or unchecks it; Enter does not. A click on the label checks or unchecks it. |
 | `molecules::theme_switch` | Radio group | One: the checked choice | Right or Down checks the next choice, Left or Up the previous, wrapping at the ends. Space checks the focused choice. |
 | `molecules::ConfirmDialog` | Alert dialog, modal | Cancel and Confirm only, in that order; the page behind takes no focus | Opening focuses Cancel. Tab and Shift+Tab move between the two and wrap. Enter or Space activates the focused button. Escape cancels. On closing, the focus returns to the widget that opened the dialog, or to `return_focus` when that widget is gone. |

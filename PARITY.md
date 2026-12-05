@@ -49,7 +49,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `page_heading` | `molecules::page_heading` | Built | |
 | `theme_switch` | `molecules::theme_switch` | Built | |
-| `field` | `molecules::Field` | Built, gaps | Text input only; `CheckboxField` is the checkbox type. No select, textarea or other input types. |
+| `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option. `CheckboxField` and `SwitchField` are the checkbox and switch types. The gaps are the input's (no date or time picker) and the select's (no `multiple`). |
 | `notice` | `molecules::notice`, `molecules::result_notice` | Built | `result_notice` is the notice with `result` set. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Field`'s hint and error lines are Armature's 1.5 line height tall, 18
+  points, as `CheckboxField`'s are. They were egui's default line height
+  for their size.
 - A `DataTable`'s headings stay in view at the top of its scroll region
   while the rows scroll, as Armature's sticky headings do, and scroll with
   the rows while the focus is in the table. They scrolled out of view.
@@ -48,6 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::SelectField`, Armature's `field` of type `select`: a `Select`
+  named by its visible label and described by its hint and error.
+  `Field::input_type` and `Field::textarea` give a field the input's types
+  and the `textarea` type. `atoms::Select::invalid` draws the error border
+  and reports the select invalid.
 - `atoms::InputType` and `Input::input_type`: the text, password, email,
   url, tel, search, number, date and time types of Armature's `input`. The
   type sets the role assistive technology reports. Up and Down add and take
