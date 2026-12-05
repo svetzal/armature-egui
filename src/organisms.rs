@@ -1765,10 +1765,12 @@ impl<'a> DataTable<'a> {
                             .id_salt("cells")
                             .max_height(foundations::CONTROL_HEIGHT * 12.0)
                             .auto_shrink([false, true])
-                            .show(ui, |ui| self.grid(ui, rows, selected, &mut cell))
+                            .show(ui, |ui| self.grid(ui, rows, selected, false, &mut cell))
                             .inner;
                     }
-                    self.scroll_region(ui, p, |ui| self.grid(ui, rows, selected, &mut cell))
+                    self.scroll_region(ui, p, |ui, focused| {
+                        self.grid(ui, rows, selected, focused, &mut cell)
+                    })
                 })
                 .inner
         })
@@ -1782,8 +1784,13 @@ impl<'a> DataTable<'a> {
 
     /// A plain table's scroll region: one Tab stop, named by the caption,
     /// whose arrow keys scroll it, as a browser scrolls Armature's focusable
-    /// table region.
-    fn scroll_region<R>(&self, ui: &mut Ui, p: Palette, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    /// table region. `draw` learns whether the region has the focus.
+    fn scroll_region<R>(
+        &self,
+        ui: &mut Ui,
+        p: Palette,
+        draw: impl FnOnce(&mut Ui, bool) -> R,
+    ) -> R {
         const STEP: f32 = 40.0;
         let id = ui.make_persistent_id("region");
         let rect_id = id.with("rect");
@@ -1812,7 +1819,7 @@ impl<'a> DataTable<'a> {
                 if delta != Vec2::ZERO {
                     ui.scroll_with_delta(delta);
                 }
-                draw(ui)
+                draw(ui, region.has_focus())
             });
         let rect = shown.inner_rect;
         if rect != last {
@@ -1849,6 +1856,7 @@ impl<'a> DataTable<'a> {
         ui: &mut Ui,
         rows: &[K],
         selected: Option<&K>,
+        region_focused: bool,
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> Option<DataTableIntent<K>> {
         let base = ui.make_persistent_id("grid");
@@ -1870,6 +1878,9 @@ impl<'a> DataTable<'a> {
         } else {
             GridFocus::default()
         };
+        focus.within = region_focused
+            || focus.current().is_some()
+            || ui.memory(|memory| ids.controls.iter().any(|(.., id)| memory.has_focus(*id)));
         let mut intent = None;
         if let Some(to) = focus.moved {
             let from = focus.focused.map_or(0, |at| at.row);
@@ -1939,7 +1950,7 @@ impl<'a> DataTable<'a> {
         let mut controls = Vec::new();
         let mut clicked = None;
         let heading_rect = geometry.row_rect(rect, 0);
-        let lift = sticky_lift(ui, rect, heading_rect.height());
+        let lift = sticky_lift(ui, rect, heading_rect.height(), focus.within);
         // While the headings stay in view, the body rows draw and take
         // pointer input only below them.
         let mut body_clip = ui.clip_rect();
@@ -2376,16 +2387,16 @@ fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
 /// do: as far as the table has scrolled up out of view, but not past its
 /// last row. While the focus is in the table the headings scroll with the
 /// rows, as Armature's do, so they never cover the focused cell.
-fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32) -> f32 {
-    let clip = ui.clip_rect();
-    let shown = table.intersect(clip);
-    let focus_within = ui
-        .memory(egui::Memory::focused)
-        .and_then(|id| ui.ctx().read_response(id))
-        .is_some_and(|focused| focused.rect.intersects(shown));
+///
+/// The table knows where the focus is from its own cells. It must not ask
+/// egui for the focused widget's response: `Context::read_response` runs that
+/// widget's interaction, which drops its focus when a click this frame landed
+/// elsewhere, even when the click asked to focus it.
+fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32, focus_within: bool) -> f32 {
     if focus_within {
         return 0.0;
     }
+    let clip = ui.clip_rect();
     (clip.top() - table.top()).clamp(0.0, (table.height() - heading_height).max(0.0))
 }
 
@@ -2627,6 +2638,9 @@ struct GridFocus {
     tab_stop: Option<Pos>,
     /// Tab or Shift+Tab is taking the focus out of the grid.
     leaving: Option<egui::FocusDirection>,
+    /// The focus is in the table: on a cell, on a control in one, or on a
+    /// plain table's scroll region.
+    within: bool,
 }
 
 impl GridFocus {
