@@ -171,6 +171,14 @@ fn out_of_range_compares_only_well_formed_values_and_bounds() {
     assert!(!InputType::Number.out_of_range("abc", Some("1"), None), "not a number");
     assert!(!InputType::Number.out_of_range("5", Some("one"), None), "not a bound");
     assert!(InputType::Time.out_of_range("18:00:01", None, Some("18:00:00")));
+    // A time with no seconds, and a bound with none, count as :00.
+    assert!(!InputType::Time.out_of_range("10:30:00", None, Some("10:30")));
+    assert!(InputType::Time.out_of_range("10:30:01", None, Some("10:30")));
+    assert!(InputType::DateTime.out_of_range(
+        "2028-03-15T10:30:01",
+        None,
+        Some("2028-03-15T10:30")
+    ));
     assert!(!InputType::Date.out_of_range("2026-1-5", Some("2026-02-01"), None));
     assert!(!InputType::Date.out_of_range("2026-01-05", Some("Feb 1"), None));
     assert!(!InputType::Text.out_of_range("b", Some("c"), None), "text has no range");

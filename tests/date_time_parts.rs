@@ -170,6 +170,17 @@ fn tab_leaves_after_the_last_part_and_shift_tab_before_the_first() {
 }
 
 #[test]
+fn a_time_has_no_tab_stop_after_its_minutes() {
+    let mut harness = input(InputType::Time, "10:30", None, None);
+    focus(&mut harness, "Hours");
+    press(&mut harness, &[Key::Tab]);
+    assert_eq!(focused_part(&harness).as_deref(), Some("Minutes"));
+    press(&mut harness, &[Key::Tab]);
+    assert_eq!(focused_part(&harness), None);
+    assert!(harness.get_by_label("After").is_focused(), "no picker button between");
+}
+
+#[test]
 fn typing_fills_each_part_and_moves_to_the_next() {
     let mut harness = input(InputType::Date, "", None, None);
     focus(&mut harness, "Year");
