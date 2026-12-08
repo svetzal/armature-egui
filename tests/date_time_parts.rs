@@ -515,3 +515,47 @@ fn a_time_shows_seconds_for_seconds_that_are_not_zero_or_a_step_that_is_not_whol
         assert_eq!(harness.state(), value, "the value stays as given");
     }
 }
+
+/// The colour of each piece of text the last frame drew: the parts and the
+/// separators between them.
+fn text_colours(harness: &Harness<'_, String>) -> Vec<(String, egui::Color32)> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) => Some((text.galley.text().to_owned(), text.fallback_color)),
+            _ => None,
+        })
+        .filter(|(words, _)| words != "After")
+        .collect()
+}
+
+#[test]
+fn an_input_with_every_part_empty_is_muted_like_a_placeholder() {
+    let harness = date("");
+    let p = Theme::default().palette(harness.ctx.theme());
+    let drawn = text_colours(&harness);
+    assert_eq!(drawn.len(), 5, "three parts and two separators: {drawn:?}");
+    assert!(drawn.iter().all(|(_, colour)| *colour == p.muted), "{drawn:?}");
+}
+
+#[test]
+fn once_one_part_has_a_value_every_part_is_ink() {
+    let mut harness = date("");
+    let p = Theme::default().palette(harness.ctx.theme());
+    focus(&mut harness, "Month");
+    press(&mut harness, &[Key::ArrowUp]);
+    let drawn = text_colours(&harness);
+    assert!(drawn.iter().any(|(words, _)| words == "yyyy"), "the year is still empty");
+    assert!(drawn.iter().all(|(_, colour)| *colour == p.ink), "{drawn:?}");
+}
+
+#[test]
+fn a_complete_date_is_ink() {
+    let harness = date("2028-03-15");
+    let p = Theme::default().palette(harness.ctx.theme());
+    let drawn = text_colours(&harness);
+    assert_eq!(drawn.len(), 5, "{drawn:?}");
+    assert!(drawn.iter().all(|(_, colour)| *colour == p.ink), "{drawn:?}");
+}

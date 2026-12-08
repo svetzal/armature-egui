@@ -119,6 +119,14 @@ fn the_input_is_a_date_input_named_by_the_label_with_its_bounds() {
 }
 
 #[test]
+fn the_input_sits_at_the_control_height() {
+    let harness = picker();
+    let height = harness.get_by_role(Role::DateInput).rect().height();
+    let control = armature_egui::foundations::CONTROL_HEIGHT;
+    assert!((height - control).abs() < 0.01, "{height} against {control}");
+}
+
+#[test]
 fn the_button_is_the_tab_stop_after_the_input() {
     let mut harness = picker();
     harness.query_all_by_role(Role::SpinButton).next().unwrap().focus();

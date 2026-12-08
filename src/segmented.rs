@@ -148,8 +148,10 @@ fn part_keys(ui: &Ui, parts: &mut Parts, index: usize, typed: &mut String, years
 }
 
 /// Draw each part of `parts` in `rect`, with the separators between them.
-/// The part with the focus has Armature's selected surface. A part takes the
-/// focus when clicked.
+/// While every part is empty the input is muted, as a placeholder; once any
+/// part has a value, every part and separator is ink. The part with the
+/// focus has Armature's selected surface. A part takes the focus when
+/// clicked.
 fn draw_parts(
     ui: &mut Ui,
     parts: &Parts,
@@ -161,20 +163,15 @@ fn draw_parts(
     let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
     let painter = ui.painter().clone();
     let filled = (0..parts.len()).any(|index| parts.get(index).is_some());
+    let colour = if filled { p.ink } else { p.muted };
     let mut x = rect.left() + foundations::SPACE_DETAIL;
     for index in 0..parts.len() {
         if index > 0 {
-            let colour = if filled { p.ink } else { p.muted };
             let galley = painter.layout_no_wrap(parts.separator().to_owned(), font.clone(), colour);
             let width = galley.size().x;
             painter.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley, colour);
             x += width;
         }
-        let colour = if parts.get(index).is_some() {
-            p.ink
-        } else {
-            p.muted
-        };
         let galley = painter.layout_no_wrap(parts.words(index), font.clone(), colour);
         let size = galley.size();
         let part_rect = Rect::from_min_size(egui::pos2(x, rect.center().y - size.y / 2.0), size);
