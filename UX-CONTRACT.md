@@ -130,7 +130,8 @@ words. Behaviour not listed here follows the APG pattern.
   overflow, with no `aria-invalid` from Armature.
 - **Appearance:** as a text field. A value outside its bounds draws no
   error border, because Armature draws the error border only for
-  `aria-invalid`, not for `:invalid`.
+  `aria-invalid`, not for `:invalid`. An input with every part empty is
+  muted, like a placeholder; once any part has a value, all parts are ink.
 - **Words:** none.
 
 ### Calendar
