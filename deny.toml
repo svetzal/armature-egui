@@ -6,7 +6,15 @@ all-features = true
 
 [advisories]
 version = 2
-ignore = []
+# Linux gallery accessibility uses AccessKit's zbus 5 stack.
+# Upstream tracks these crates at https://github.com/AccessKit/accesskit/pull/834.
+# Remove each exception when the lockfile passes without it. These exceptions
+# expire 2027-03-01. Review sooner if AccessKit drops them or we ship the gallery.
+ignore = [
+    { id = "RUSTSEC-2026-0370", reason = "AccessKit still requires the standalone zvariant crate through zbus 5." },
+    { id = "RUSTSEC-2026-0371", reason = "AccessKit still requires the standalone zbus_names crate through zbus 5." },
+    { id = "RUSTSEC-2026-0372", reason = "AccessKit still requires the standalone zvariant_derive macros through zvariant." },
+]
 
 [licenses]
 version = 2
