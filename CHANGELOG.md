@@ -86,6 +86,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `layouts::ResizableSplit` and `SplitOutput`, Armature's split with a
+  separator, as the contract's "Split with a separator" sets it: the APG
+  Window Splitter between the panes of a split. The primary pane's share
+  is a whole percentage, 20 to 80 in steps of 5 unless the application
+  sets them; the application keeps it, and `SplitOutput::settled` reports
+  each settled value, after a key or when a drag ends. The panes stack and
+  the separator hides below two minimum regions and the gap.
 - `organisms::TreeGrid` and `TreeGridOutput`, Armature's treegrid, as the
   contract's "Treegrid" sets it: the tree view's `TreeNode`s and
   `TreeState` in rows, with the application's cells in columns, under its
