@@ -148,17 +148,27 @@ words. Behaviour not listed here follows the APG pattern.
   - **Home, End:** move focus to the first or last day of the week.
   - **Page Up, Page Down:** move focus to the same day of the previous or
     next month. **Shift+Page Up, Shift+Page Down** move it by a year. Where
-    that month is shorter, focus goes to its last day.
+    that month is shorter, focus goes to its last day. They stop at the
+    month that holds `min` or `max`: where the new day's month has no day
+    from `min` to `max`, focus goes to `min` or `max`, whichever it passed.
+  - **At the bounds:** an arrow, Home or End that would move focus into a
+    month with no day from `min` to `max` does nothing.
   - **Enter, Space:** choose the focused day. On a disabled day they do
     nothing.
   - **Enter, Space on a month button:** show the previous or next month.
-    Focus stays on the button.
+    Focus stays on the button. On a disabled month button they do nothing.
 - **Behaviour:** the application owns the month shown and the selected day.
   When focus moves to a day in another month, that month shows and the day
   keeps focus. A day before `min` or after `max` is disabled: it is
-  focusable and cannot be chosen. The month buttons are never disabled. A
-  click on an enabled day chooses it. The week starts on Sunday unless the
-  application names another day.
+  focusable and cannot be chosen. The calendar never shows a month with no
+  day from `min` to `max`; given one, it shows the month of the nearer
+  bound. The previous-month button is disabled while the month shown holds
+  `min`, and the next-month button while it holds `max`, as pagination's
+  boundary buttons: a disabled month button stays focusable, focus does not
+  move when it becomes disabled, and activating it does nothing. Inside the
+  month of `min` or `max`, the days outside them stay disabled and
+  focusable. A click on an enabled day chooses it. The week starts on
+  Sunday unless the application names another day.
 - **Semantics:** a grid named by the month heading, with one column header
   per weekday that carries the full weekday name. Each day is a gridcell
   that holds a button named by its day number; the selected day's gridcell
@@ -166,7 +176,9 @@ words. Behaviour not listed here follows the APG pattern.
   button is disabled. The days of the adjacent months that fill the first
   and last weeks are shown but are not buttons and are hidden from
   assistive technology. The month heading is a polite live region, so a
-  new month is announced. The month buttons are named by their labels.
+  new month is announced. The month buttons are named by their labels, and
+  a disabled month button is disabled for assistive technology but stays
+  focusable.
 - **Appearance:** a heading row holds the month and year, with the
   previous-month button at its inline start and the next-month button at
   its inline end, as icon buttons with chevrons. Below it, seven columns
@@ -182,6 +194,8 @@ words. Behaviour not listed here follows the APG pattern.
   - **Disabled:** muted words with a line through them, and the
     not-allowed cursor.
   - **Adjacent month:** muted words, with no ring, fill or hover.
+  - **Disabled month button:** as a disabled pagination button: a dashed
+    border, muted words and the not-allowed cursor.
   - **Focus:** the standard focus ring, drawn inside the cell so
     neighbouring cells do not hide it.
   - No motion when the month changes.
@@ -198,7 +212,8 @@ words. Behaviour not listed here follows the APG pattern.
   - **The input:** as in "Number, date and time fields". The input and the
     calendar button are two Tab stops.
   - **Enter, Space on the calendar button:** open the dialog and focus the
-    selected day: the input's date if it has one, else today.
+    selected day: the input's date if it has one, else today. A date in a
+    month with no day from `min` to `max` gives way to the nearer bound.
   - **In the dialog:** the calendar's keys. Tab and Shift+Tab move between
     the month buttons and the grid and wrap inside the dialog.
   - **Enter, Space on a day:** fill the input with that date, close the
@@ -208,9 +223,10 @@ words. Behaviour not listed here follows the APG pattern.
 - **Behaviour:** the dialog opens below the input. It shows the month of
   the input's date, else today's month. Choosing a day sets the input's
   value and sends the input's input and change events, so a form sees it as
-  typed. The calendar disables the days outside the input's `min` and
-  `max`. A click outside the dialog closes it without a change and leaves
-  focus where the click put it. The dialog stays open across a redraw. The
+  typed. The calendar takes the input's `min` and `max` as its own: it
+  disables the days outside them, and its month buttons and keys stop at
+  their months. A click outside the dialog closes it without a change and
+  leaves focus where the click put it. The dialog stays open across a redraw. The
   browser's own picker indicator is not shown.
 - **Semantics:** the calendar button has a dialog popup and an expanded
   state, and is named by its label. The dialog is modal and named by the
