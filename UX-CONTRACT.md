@@ -512,6 +512,82 @@ words. Behaviour not listed here follows the APG pattern.
   - Selection status: "No record selected."
   - Inspector title: "Record details".
 
+### Tree view
+
+- **Pattern:** the APG Tree View, vertical, single-select or multi-select.
+  Focus moves to each node (a roving Tab stop), not by active descendant.
+- **Keys:**
+  - **Tab, Shift+Tab:** the tree is one Tab stop. Tab lands on the selected
+    node; in a multi-select tree, on the first selected node; else, or when
+    that node is inside a collapsed parent, on the first node. Tab and
+    Shift+Tab then leave the tree.
+  - **Down, Up:** move focus to the next or previous visible node, without
+    expanding or collapsing. They do not wrap.
+  - **Right:** on a collapsed parent, expands it and keeps focus. On an
+    expanded parent, moves focus to its first child. On an end node, does
+    nothing.
+  - **Left:** on an expanded parent, collapses it and keeps focus. On a child,
+    collapsed or an end node, moves focus to its parent. On a top-level node
+    that is collapsed or an end node, does nothing.
+  - **Home, End:** move focus to the first node or the last visible node.
+  - **\*:** expands every collapsed parent at the focused node's level under
+    the same parent. Focus stays.
+  - **A printable character:** moves focus to the next visible node whose
+    words start with it, and wraps. Each press is one character on its own,
+    as in the action menu; characters are not collected over time.
+  - **Single-select. Enter, Space:** select the focused node. Selection does
+    not follow focus.
+  - **Multi-select. Space, Enter:** select or unselect the focused node, and
+    keep the rest. **Shift+Down, Shift+Up:** move focus and select or
+    unselect the node they reach. **Shift+Space:** select every visible node
+    from the last node selected or unselected to the focused one. **Ctrl+A:**
+    selects every visible node, or unselects them all when all are already
+    selected. Selection never follows focus.
+- **Behaviour:**
+  - The application owns which parents are expanded and which nodes are
+    selected, so a redraw keeps both and keeps focus on its node.
+  - A click on a node's chevron expands or collapses it. A click on a node's
+    words focuses it and selects it (single-select) or selects or unselects
+    it (multi-select).
+  - Collapsing a parent that holds focus inside it moves focus to the parent.
+    Collapsing keeps the selection of the nodes it hides.
+  - **Children from the server:** a parent can have children not yet loaded.
+    Expanding it marks it busy, the application loads the children, and they
+    show under it. Focus stays on the parent throughout. A busy parent
+    takes the keys as any expanded parent; Right does nothing until its
+    children arrive.
+  - An expanded parent with no children shows "Empty" below its words.
+  - A tree with no nodes shows "No items" in place of the tree.
+  - Disabled nodes are not part of the tree.
+- **Semantics:**
+  - A tree named by the application's label, multi-selectable when it is
+    multi-select. Each node is a treeitem named by its words, with its level,
+    its position and its set size, as the children can load later. A parent
+    is expanded or collapsed and holds its children in a group; an end node
+    has no expanded state.
+  - Every node has a selected state, true or false, in both modes. The
+    selected state, not a checked state, carries selection in a
+    multi-select tree too.
+  - A busy parent is busy and described by "Loading". An empty expanded
+    parent is described by "Empty".
+- **Appearance:**
+  - Each node is a row at least `--armature-target-size` tall with
+    `--armature-ink` words at `--armature-text-base`. Each level indents its
+    rows by `--armature-space-4` more than its parent's.
+  - A parent has a chevron at its inline start that points to the inline
+    end when collapsed and down when expanded, at `--armature-text-small`
+    square in `--armature-muted`; it points the other way in a right-to-left
+    page. An end node keeps the chevron's space empty, so words at one level
+    line up. A busy parent shows the spinner in the chevron's place.
+  - A selected node has the `--armature-selected` surface and an
+    `--armature-accent` bar `--armature-cue-width` wide at its inline start,
+    as a selected list row does. Hover shows `--armature-hover`. The focus
+    ring is drawn inside the row and covers the bar.
+  - "Empty" is `--armature-muted` words at `--armature-text-small`, indented
+    as a child. "No items" is `--armature-muted` words.
+- **Words:** "Loading", "Empty" and "No items", each a parameter. The tree's
+  label is required. The node words come from the application.
+
 ### data_table and table_inspector
 
 - **Pattern:** a grid when the table sorts or selects. Otherwise a plain
