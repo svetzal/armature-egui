@@ -552,6 +552,58 @@ words. Behaviour not listed here follows the APG pattern.
   - Selection status: "No record selected."
   - Inspector title: "Record details".
 
+### Feed
+
+- **Pattern:** the APG Feed: a scrolling list of articles that can load
+  more at either end as a person reads, such as an activity stream or a
+  conversation. It is not a composite widget, so Tab moves through it in
+  page order.
+- **Keys:**
+  - **Tab, Shift+Tab:** each article is a Tab stop, followed by the
+    controls inside it, in page order.
+  - **Page Down, Page Up:** with focus on an article or inside one, move
+    focus to the next or previous article. On the last or first article,
+    when the application has more in that direction, they ask for more,
+    and focus moves to the next or previous article when it arrives;
+    otherwise they do nothing.
+  - **Ctrl+End:** moves focus to the first focusable element after the
+    feed. **Ctrl+Home:** moves focus to the focusable element just before
+    the feed. Both leave a long feed without moving through it.
+  - A control inside an article that uses these keys itself, such as a
+    text area, keeps them while it has focus.
+- **Behaviour:**
+  - The application owns the articles and says whether it has more before
+    the first and after the last. Focus or scrolling that reaches the first
+    or last article asks for more in that direction; nothing loads on a
+    timer.
+  - While articles load or leave, the feed is busy, and a spinner with
+    "Loading" shows at the end that is loading. Focus stays where it is.
+    The feed stops being busy as soon as the change is complete.
+  - Articles added before the first keep the articles in view where they
+    are. An article added after the last keeps the feed scrolled to the end
+    when it was at the end; otherwise the view stays where it is. The feed
+    does not move focus to a new article or announce it.
+  - When the focused article leaves, focus moves to the next article, or
+    the previous one when it was the last.
+  - A feed with no articles and no more to load shows "No items".
+- **Semantics:**
+  - A feed named by the application's label, busy while articles load or
+    leave.
+  - Each article is an article, labelled by its own words that tell it
+    apart, such as its author and time, and described by its main content.
+    It has its position in the feed and the feed's size, or an unknown size
+    while more can load.
+- **Appearance:** articles stack in one column, divided by
+  `--armature-border-width` lines in `--armature-line`, with
+  `--armature-space-3` around each article's content. The focus ring is
+  drawn inside the article. The loading row is the spinner and
+  `--armature-muted` "Loading" words, centred. "No items" is
+  `--armature-muted` words. An application can draw its articles
+  differently, such as a conversation's messages; the keys, behaviour and
+  semantics stay.
+- **Words:** "Loading" and "No items", each a parameter. The label is
+  required. The article words come from the application.
+
 ### Tree view
 
 - **Pattern:** the APG Tree View, vertical, single-select or multi-select.
