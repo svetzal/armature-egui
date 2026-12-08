@@ -61,6 +61,7 @@ They set the build order of the missing components.
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
 | `breadcrumb` | `molecules::Breadcrumb` | Built, gaps | Contract: "Breadcrumb". `show` returns the index of the page followed. The current page is a `Label` node with `aria-current` page; AccessKit keeps a label's words in its value. The chevrons are painted with no node. Gap: egui has no right-to-left page direction, so the chevron never flips. No side-by-side yet: Armature main has the contract but no `breadcrumb` component or catalogue entry. |
+| `combobox_field` | `molecules::ComboboxField`, `ComboboxOption` | Built, gaps | Contract: "Combobox field". The application's filter is a closure from the typed words to options, run each frame while the input has the focus; when its options change, no option is in visual focus. The value is `chosen`, an option the application owns and can set; the response is changed only when the choice changes. Keys, leaving, clearing, "No matches", the polite count, eight options then a scroll, and the option's muted detail follow the contract. The clear button takes clicks but is not a Tab stop. AccessKit reports the focus on the input's active descendant while it has one, as a browser does. Gaps: Enter on a closed popup is egui's single-line Enter, which gives up the focus as egui's submit, so the field is left and its words settle as leaving settles them; a browser keeps the focus and submits the form. The status announces when its words change, so new options with the same count are not announced again. No side-by-side yet: Armature main has the contract but no `combobox_field` component or catalogue entry. |
 | `record_header` | `molecules::record_header` | Built | |
 
 ## Organisms
@@ -111,7 +112,7 @@ registry lists it.
 | State | Count |
 | --- | --- |
 | Built | 50 |
-| Built, gaps | 3 |
+| Built, gaps | 4 |
 | Missing | 0 |
 | Web only | 0 |
 
