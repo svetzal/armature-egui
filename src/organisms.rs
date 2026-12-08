@@ -1316,7 +1316,7 @@ impl<'a> ToastGroup<'a> {
                                 ui,
                                 atoms::Tone::Warning,
                                 Some(self.connection_title),
-                                |ui| ui.label(self.connection_label),
+                                |ui| crate::molecules::notice_words(ui, self.connection_label),
                             );
                         });
                     }
@@ -1364,7 +1364,9 @@ impl<'a> ToastGroup<'a> {
                     - foundations::compact_control(ui)
                     - ui.spacing().item_spacing.x;
                 ui.allocate_ui(egui::vec2(words, 0.0), |ui| {
-                    crate::molecules::notice(ui, kind.tone(), None, |ui| ui.label(message));
+                    crate::molecules::notice(ui, kind.tone(), None, |ui| {
+                        crate::molecules::notice_words(ui, message)
+                    });
                 });
                 let dismiss = atoms::Button::new(self.dismiss_label)
                     .variant(atoms::ButtonVariant::Secondary)
