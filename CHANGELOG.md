@@ -62,6 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `dates`: `Date`, `Month` and `Weekday`, with the calendar arithmetic a
+  calendar needs, written here with no date dependency. `dates::today` is
+  the date components mark as today: the date `dates::set_today` gave, or
+  else the system clock's date in UTC. An empty year in a date `Input`
+  with no `min` or `max` steps to today's year.
 - `Input::min`, `Input::max` and `Input::step`, and the same on `Field`, as
   HTML's. Up and Down on a number step from the minimum, or zero, and stay
   within the bounds; a number outside them steps only toward them, as

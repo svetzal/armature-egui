@@ -1168,7 +1168,8 @@ impl egui::Widget for Input<'_> {
             _ => None,
         };
         let response = if let Some(format) = parts.filter(|_| ui.is_enabled()) {
-            let years = crate::dates::Years::of(self.bounds.min, self.bounds.max);
+            let current = crate::dates::today(ui.ctx()).year();
+            let years = crate::dates::Years::of(self.bounds.min, self.bounds.max, current);
             crate::segmented::show(ui, id, self.value, format, years, p)
         } else if ui.is_enabled() {
             let edit = match self.rows {
