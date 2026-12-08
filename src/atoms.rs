@@ -1812,6 +1812,7 @@ impl<'a> Select<'a> {
             submitted: false,
         };
         if ui.memory(|memory| memory.has_focus(id)) {
+            keys::keep_page_keys(ui, id);
             state = select_keys(ui, state, chosen, last, self.submits);
         }
         let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
@@ -2067,6 +2068,7 @@ impl egui::Widget for MultiSelect<'_> {
             None => data.remove::<usize>(active_id),
         });
         if response.has_focus() {
+            keys::keep_page_keys(ui, response.id);
             focus_outline(ui, rect, foundations::RADIUS_BASE, p.focus);
         }
         if list.changed {

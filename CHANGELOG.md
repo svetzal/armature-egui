@@ -99,8 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each one; it says whether it has more at each end. Each article is a Tab
   stop before its controls. Page Down and Page Up move between articles and,
   past an end with more, ask for more through `FeedOutput::load` and move
-  on when it arrives; Ctrl+End and Ctrl+Home leave the feed; a text input
-  keeps these keys. The focus or a scroll reaching an end asks once; while
+  on when it arrives; Ctrl+End and Ctrl+Home leave the feed; a text input,
+  select or multiple select keeps these keys. The focus or a scroll reaching an end asks once; while
   `loading` is set, the feed is busy and shows a spinner at that end. The
   articles in view keep their place as articles arrive, a feed at its end
   stays there, and the focus moves to the next article when the focused one

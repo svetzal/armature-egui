@@ -21,9 +21,12 @@ struct Bench {
     loading: Option<FeedEnd>,
     dismissed: Vec<u32>,
     asked: Vec<FeedEnd>,
-    /// The entry that holds a text input, if any.
+    /// The entry that holds a text input, a select and a multiple select,
+    /// if any.
     input: Option<u32>,
     text: String,
+    chosen: usize,
+    kinds: [bool; 3],
     palette: Option<Palette>,
 }
 
@@ -41,6 +44,8 @@ impl Bench {
         }
     }
 }
+
+const KINDS: [&str; 3] = ["Alder", "Birch", "Cedar"];
 
 /// "Before", the feed "Activity" in a scroll area `height` tall, then
 /// "After".
@@ -70,6 +75,8 @@ fn bench(first: u32, last: u32, latest: u32, height: f32) -> Harness<'static, Be
                     .loading(bench.loading);
                 let input = bench.input;
                 let text = &mut bench.text;
+                let chosen = &mut bench.chosen;
+                let kinds = &mut bench.kinds;
                 let shown = egui::ScrollArea::vertical()
                     .max_height(height)
                     .show(ui, |ui| {
@@ -78,6 +85,15 @@ fn bench(first: u32, last: u32, latest: u32, height: f32) -> Harness<'static, Be
                             if input == Some(entries[at]) {
                                 let reply = ui.label("Reply");
                                 ui.text_edit_singleline(text).labelled_by(reply.id);
+                                let picked = atoms::Select::new("sort", &KINDS, *chosen)
+                                    .accessible_name("Sort")
+                                    .show(ui)
+                                    .inner;
+                                *chosen = picked.unwrap_or(*chosen);
+                                ui.add(
+                                    atoms::MultiSelect::new("kinds", &KINDS, kinds)
+                                        .accessible_name("Kinds"),
+                                );
                             }
                             if atoms::button(ui, "Dismiss", ButtonVariant::Secondary).clicked() {
                                 dismissed = Some(entries[at]);
@@ -103,6 +119,8 @@ fn bench(first: u32, last: u32, latest: u32, height: f32) -> Harness<'static, Be
                 asked: Vec::new(),
                 input: None,
                 text: String::new(),
+                chosen: 0,
+                kinds: [false; 3],
                 palette: None,
             },
         );
@@ -268,17 +286,40 @@ fn ctrl_end_and_ctrl_home_leave_the_feed() {
     assert!(harness.get_by_label("Before").is_focused(), "from a control in an article too");
 }
 
+/// Whether the control named `name` with `role` holds the focus. A list
+/// box reports it on its active option.
+fn holds_focus(harness: &Harness<'_, Bench>, role: Role, name: &str) -> bool {
+    if role == Role::ListBox {
+        harness.query_all_by_role(Role::ListBoxOption).any(|option| option.is_focused())
+    } else {
+        harness.get_by_role_and_label(role, name).is_focused()
+    }
+}
+
 #[test]
-fn a_text_input_in_an_article_keeps_the_feed_keys() {
+fn a_text_input_a_select_and_a_multiple_select_in_an_article_keep_the_feed_keys() {
     let mut harness = bench(1, 3, 3, 600.0);
     harness.state_mut().input = Some(2);
     harness.run();
-    harness.get_by_role(Role::TextInput).focus();
+    harness.get_by_role_and_label(Role::TextInput, "Reply").focus();
     harness.run();
-    press(&mut harness, &[Key::PageDown]);
-    harness.key_press_modifiers(Modifiers::CTRL, Key::End);
-    harness.run();
-    assert!(harness.get_by_role(Role::TextInput).is_focused());
+    // Each control in turn, by Tab from the one before.
+    for (role, name) in [
+        (Role::TextInput, "Reply"),
+        (Role::ComboBox, "Sort"),
+        (Role::ListBox, "Kinds"),
+    ] {
+        if role != Role::TextInput {
+            press(&mut harness, &[Key::Tab]);
+        }
+        assert!(holds_focus(&harness, role, name), "{name} has the focus");
+        press(&mut harness, &[Key::PageDown, Key::PageUp]);
+        for key in [Key::End, Key::Home] {
+            harness.key_press_modifiers(Modifiers::CTRL, key);
+            harness.run();
+        }
+        assert!(holds_focus(&harness, role, name), "{name} keeps the focus");
+    }
 }
 
 #[test]

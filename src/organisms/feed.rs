@@ -50,7 +50,8 @@ pub struct FeedOutput {
 /// or previous article; past the last or the first, when there is more,
 /// they ask for more and move the focus on when it arrives. Ctrl+End and
 /// Ctrl+Home move the focus to the first control after the feed and the
-/// last one before it. A text input in an article keeps these keys.
+/// last one before it. A text input, an [`atoms::Select`] or an
+/// [`atoms::MultiSelect`] in an article keeps these keys.
 ///
 /// The focus reaching the first or last article asks for more at that end,
 /// and so does a scroll that brings it into view; a scroll while it is
@@ -412,7 +413,7 @@ fn focused_article(ui: &Ui, ids: &[Id], previous: &[Id], (start, end): (Id, Id))
 /// `at` or in it. Returns the end to ask for more at, when a Page key goes
 /// past the last or the first article.
 fn keyed(ui: &Ui, ids: &[Id], at: usize, markers: (Id, Id)) -> Option<FeedEnd> {
-    if ui.ctx().text_edit_focused() {
+    if keys::focus_keeps_page_keys(ui) {
         return None;
     }
     let mut past = None;
