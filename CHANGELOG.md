@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A data table's caption is a line of Armature's 1.5 line height with
+  space-3 around it, its words space-3 in from the table's edge, as in a
+  browser. Its words were half a focus inset nearer the edge and 2 points
+  higher, with 2 more points above the headings.
+
 - A link's wrapped lines are Armature's 1.5 line height apart, and the
   space a line wraps at is not underlined, as in a browser.
 - `organisms::Dialog` and `Sheet` read Escape after their contents, so a
