@@ -130,24 +130,63 @@ impl<'a> Message<'a> {
             .corner_radius(foundations::RADIUS_PANEL)
             .inner_margin(foundations::margin(foundations::SPACE_3));
         let inside = width - 2.0 * (foundations::SPACE_3 + foundations::BORDER_WIDTH);
+        // An end message's surface is as wide as its contents and ends at
+        // the inline end. egui places a surface from its start, so it is
+        // placed by the width it took the pass before, and a change of
+        // width draws the pass again.
+        let fitted = ui.next_auto_id().with("message width");
+        let surface = match self.side {
+            Side::Start => width,
+            Side::End => ui.data(|data| data.get_temp(fitted)).unwrap_or(width),
+        };
+        let side = self.side;
         ui.with_layout(Layout::top_down(align), |ui| {
-            let article = UiBuilder::new().accessibility_role(Role::Article);
-            ui.scope_with_bounds(article, |ui| {
-                frame.show(ui, |ui| {
-                    ui.set_max_width(inside);
-                    // The words start at the surface's inline start on
-                    // either side.
-                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                        // Rows as tall as their words, not as a control.
-                        ui.spacing_mut().interact_size.y = 0.0;
-                        ui.spacing_mut().item_spacing = egui::vec2(foundations::SPACE_2, 0.0);
-                        self.contents(ui, p, add);
-                    });
-                });
+            let placed = Layout::top_down(Align::Min);
+            ui.allocate_ui_with_layout(egui::vec2(surface, 0.0), placed, |ui| {
+                let article = UiBuilder::new().accessibility_role(Role::Article);
+                let response = ui
+                    .scope_with_bounds(article, |ui| {
+                        frame.show(ui, |ui| {
+                            ui.set_max_width(inside);
+                            // As in a browser, a surface whose contents
+                            // wrap is as wide as it may be.
+                            if self.natural_width(ui) > inside {
+                                ui.set_min_width(inside);
+                            }
+                            // Rows as tall as their words, not as a control.
+                            ui.spacing_mut().interact_size.y = 0.0;
+                            ui.spacing_mut().item_spacing = egui::vec2(foundations::SPACE_2, 0.0);
+                            self.contents(ui, p, add);
+                        });
+                    })
+                    .response;
+                let took = response.rect.width();
+                if side == Side::End && (took - surface).abs() > 0.5 {
+                    ui.data_mut(|data| data.insert_temp(fitted, took));
+                    ui.ctx().request_discard("an end message's width changed");
+                }
+                response
             })
-            .response
+            .inner
         })
         .inner
+    }
+
+    /// The width of the byline, the words and the status, each unwrapped.
+    fn natural_width(&self, ui: &Ui) -> f32 {
+        let small = FontId::proportional(foundations::TEXT_SMALL);
+        let width = |text: &str, font: FontId| {
+            ui.ctx().fonts_mut(|fonts| {
+                fonts.layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER).size().x
+            })
+        };
+        let mut byline = width(self.speaker, foundations::emphasis(ui, foundations::TEXT_SMALL));
+        if let Some(time) = self.time {
+            byline += foundations::SPACE_2 + width(time, small.clone());
+        }
+        let words = width(self.words, FontId::proportional(foundations::TEXT_BASE));
+        let status = self.status.map_or(0.0, |(status, _)| width(status, small));
+        byline.max(words).max(status)
     }
 
     /// The speaker and time, the words, the status and the note.
