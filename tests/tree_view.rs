@@ -550,6 +550,31 @@ fn collapsing_a_parent_that_holds_the_focus_moves_the_focus_to_it() {
     assert_eq!(selected(&harness), [4], "the hidden node stays selected");
 }
 
+#[test]
+fn a_chevron_click_above_the_focused_node_keeps_the_focus() {
+    let mut harness = bench(&[], &[8], false);
+    tab_in(&mut harness);
+    assert_eq!(focused(&harness).as_deref(), Some("Nut"));
+    let at = chevron(&harness, "Fruit", 0.0);
+    click_at(&mut harness, at);
+    assert_eq!(item(&harness, "Fruit").accesskit_node().data().is_expanded(), Some(true));
+    assert_eq!(focused(&harness).as_deref(), Some("Nut"), "expanding");
+    let at = chevron(&harness, "Fruit", 0.0);
+    click_at(&mut harness, at);
+    assert_eq!(focused(&harness).as_deref(), Some("Nut"), "collapsing");
+}
+
+#[test]
+fn a_chevron_click_does_not_take_the_focus_from_outside() {
+    let mut harness = bench(&[], &[], false);
+    harness.get_by_label("Before").focus();
+    harness.run();
+    let at = chevron(&harness, "Fruit", 0.0);
+    click_at(&mut harness, at);
+    assert_eq!(item(&harness, "Fruit").accesskit_node().data().is_expanded(), Some(true));
+    assert_eq!(focused(&harness), None);
+}
+
 /// The text the last frame drew, with its colour, size and top left.
 fn texts(harness: &Harness<'_, Bench>) -> Vec<(String, egui::Color32, f32, egui::Pos2)> {
     harness

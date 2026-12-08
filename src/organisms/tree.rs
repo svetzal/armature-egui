@@ -803,19 +803,25 @@ fn apply_click<K: Clone + Eq + Hash>(
             select(state, &key, multi);
             ui.memory_mut(|memory| memory.request_focus(node_id(&key)));
         }
+        // The click surrendered the focus; give it back to the node that
+        // held it, or to the parent when collapsing hides that node.
         Click::Chevron(key) if state.expanded.contains(&key) => {
-            let hides_focus = focused.is_some_and(|focused| {
+            let hides_focus = focused.as_ref().is_some_and(|focused| {
                 let rows = rows(roots, &state.expanded);
-                is_inside(&rows, &focused, &key)
+                is_inside(&rows, focused, &key)
             });
             state.expanded.remove(&key);
-            if hides_focus {
-                ui.memory_mut(|memory| memory.request_focus(node_id(&key)));
+            let to = if hides_focus { Some(key) } else { focused };
+            if let Some(to) = to {
+                ui.memory_mut(|memory| memory.request_focus(node_id(&to)));
             }
         }
         Click::Chevron(key) => {
             if let Some(row) = rows(roots, &state.expanded).iter().find(|row| *row.key() == key) {
                 expand(state, row.node, &mut load);
+            }
+            if let Some(focused) = focused {
+                ui.memory_mut(|memory| memory.request_focus(node_id(&focused)));
             }
         }
     }
