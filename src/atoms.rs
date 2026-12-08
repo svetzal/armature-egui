@@ -316,7 +316,7 @@ impl egui::Widget for Button<'_> {
         ));
         let ink = self.paint_surface(&painter, rect, p, enabled, acts && response.hovered());
         if self.busy && enabled {
-            paint_ring(ui, &painter, rect.center(), ink);
+            paint_ring(ui, &painter, rect.center(), foundations::TEXT_LARGE, ink);
             focus_ring(ui, &response, p);
             return response;
         }
@@ -350,14 +350,20 @@ impl egui::Widget for Button<'_> {
     }
 }
 
-/// Armature's spinner ring: a circle the icon size across, in `colour`, with
+/// Armature's spinner ring: a circle `diameter` across, in `colour`, with
 /// its upper inline-start quarter cut away, turning once every
 /// [`foundations::DURATION_LOOP`] seconds, or standing still when
 /// [`foundations::reduced_motion`].
-fn paint_ring(ui: &Ui, painter: &egui::Painter, centre: egui::Pos2, colour: egui::Color32) {
+pub(crate) fn paint_ring(
+    ui: &Ui,
+    painter: &egui::Painter,
+    centre: egui::Pos2,
+    diameter: f32,
+    colour: egui::Color32,
+) {
     const STEPS: u16 = 24;
     let width = foundations::BORDER_WIDTH * 2.0;
-    let radius = (foundations::TEXT_LARGE - width) / 2.0;
+    let radius = (diameter - width) / 2.0;
     let turn = if foundations::reduced_motion(ui) {
         0.0
     } else {
@@ -450,7 +456,7 @@ impl egui::Widget for Spinner<'_> {
         let height = words.as_ref().map_or(ring, |words| words.size().y.max(ring));
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
         let centre = egui::pos2(rect.left() + ring / 2.0, rect.center().y);
-        paint_ring(ui, ui.painter(), centre, colour);
+        paint_ring(ui, ui.painter(), centre, foundations::TEXT_LARGE, colour);
         if let Some(words) = words {
             let at = egui::pos2(
                 rect.left() + ring + foundations::SPACE_CONTROL,

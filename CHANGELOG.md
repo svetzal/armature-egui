@@ -77,6 +77,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::TreeView`, Armature's tree view, as the contract's "Tree
+  view" sets it: nested `TreeNode`s the application owns, expanded and
+  selected as its `TreeState` says, single-select or `multi_select`, with
+  one Tab stop and the APG Tree View's keys. A parent's children can be
+  `Children::NotLoaded`: expanding it asks for them in `TreeOutput::load`,
+  and it is busy until they arrive. "Loading", "Empty" and "No items" are
+  parameters.
 - `organisms::ComboboxField` and `ComboboxOption`: Armature's combobox
   organism, as its contract section sets it. The application gives the
   options for the typed words through a closure, and the field's value is
