@@ -610,6 +610,111 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** "Loading" and "No items", each a parameter. The label is
   required. The article words come from the application.
 
+### Message
+
+- **Pattern:** none in the APG. A message is one turn in a conversation and
+  an item in its log. It is not interactive. A control in its note is an
+  ordinary button or link.
+- **Variants:** the side says whose the message is.
+  - **start:** a message from someone other than the reader.
+  - **end:** a message from the reader.
+  - **center:** a marker: a quiet line about something that happened, such
+    as a day ("Today") or photos arriving. A marker has no speaker.
+- **Behaviour:** the words keep their own line breaks. A long word or link
+  wraps anywhere, so it never makes the conversation wider.
+- **Semantics:**
+  - A start or end message is an article. It reads in this order: the
+    speaker, the time, the words, the status, the note.
+  - The speaker is always in words. The side never says who spoke on its
+    own, so a start or end message without a speaker is an error.
+  - The time is a machine-readable time, shown in the application's words.
+  - A marker is a paragraph, not an article.
+  - A message is never a live region of its own. The conversation's log
+    announces it.
+- **Appearance:**
+  - A start or end message is a surface with a `--armature-border-width`
+    border in `--armature-line`, `--armature-radius-panel` corners and
+    `--armature-space-3` padding. It is at most 85% of the conversation's
+    width. A start message is `--armature-paper`, at the inline start. An
+    end message is `--armature-recessed`, at the inline end.
+  - The speaker is `--armature-text-small` at weight 600 in
+    `--armature-ink`. The time follows it on the same line,
+    `--armature-space-2` after it, in `--armature-text-small` and
+    `--armature-muted`.
+  - The words are `--armature-text-base` in `--armature-ink`,
+    `--armature-space-1` below the speaker.
+  - The status and the note are `--armature-text-small` in
+    `--armature-muted`, `--armature-space-1` below the words. An error
+    status is `--armature-error-emphasis`, and its words say what went
+    wrong, so colour is never the only cue.
+  - A marker has no surface. It is centred, in `--armature-text-small` and
+    `--armature-muted`.
+- **Words:** the speaker, the time, the words, the status and the note all
+  come from the application. None has a default.
+
+### Conversation
+
+- **Pattern:** none in the APG. The ARIA `log` role on a scroll region that
+  holds messages, oldest first and newest last. It is a message scroller.
+- **Log, not feed:** a conversation must announce a new message when it
+  arrives. A log is a polite live region that does this, and a feed must
+  not announce new articles. A feed also makes each article a Tab stop,
+  which in a long conversation puts every message between the reader and
+  the controls after it. So a conversation keeps the feed's article for each
+  message (see Message) but not the feed's keys. The log is one Tab stop and
+  scrolls with the keys of a scroll region. A conversation does not load
+  earlier messages. An application that pages its history shows the earlier
+  messages in a separate place.
+- **Keys:**
+  - **Tab, Shift+Tab:** the log is one Tab stop. After it come the controls
+    inside messages, in page order, and then the jump control when it shows.
+  - With focus on the log, **Up** and **Down** scroll by a line, **Page Up**,
+    **Page Down**, **Space** and **Shift+Space** by a page, and **Home** and
+    **End** to the oldest and the newest message. These are the keys of a
+    scroll region.
+  - **Enter, Space on the jump control:** go to the newest message and move
+    focus to the log.
+- **Behaviour:**
+  - The conversation opens at the newest message.
+  - The reader is at the newest when the end of the log is within
+    `--armature-target-size` of the bottom of the view. While the reader is
+    at the newest, a new message, a message that grows, or a change of the
+    log's size keeps the newest in view. When the reader has scrolled back,
+    the view stays where it is.
+  - The application can send the log to the newest, such as after the
+    reader sends a message. The log then follows again, wherever the reader
+    was.
+  - While the reader is away from the newest, a jump control shows at the
+    bottom of the log. It counts the messages that arrived after the reader
+    left the newest. Activating it goes to the newest, hides the control and
+    moves focus to the log. Scrolling back to the newest also hides it and
+    resets the count.
+  - Every move is instant, never animated. Nothing moves or loads on a
+    timer.
+  - Until the first message arrives, the log shows "Nothing has been said
+    yet." It never shows as a blank box.
+- **Semantics:**
+  - A log named by the application's label, and focusable. It is a polite
+    live region, so a new message is announced. The messages it opens with
+    are not.
+  - The jump control is a button outside the log, named by its words. Its
+    appearance and its count are not announced, because the log announces
+    each new message.
+- **Appearance:**
+  - The log stacks messages in one column with `--armature-space-3` between
+    them and `--armature-space-3` around them. It scrolls inside the height
+    its container gives it, and is at most 60% of the viewport height. The
+    focus ring is drawn inside the log.
+  - The empty words are `--armature-muted`.
+  - The jump control is a secondary button with the down-arrow icon, centred
+    at the bottom of the log, `--armature-space-3` above its bottom edge. It
+    casts the overlay shadow: no offset across, `--armature-space-1` down, a
+    `--armature-space-3` blur, in `--armature-shadow`.
+- **Words:** the label is required. "Nothing has been said yet." for the
+  empty log. The jump control says "Jump to newest" when no new message has
+  arrived, "1 new message" for one, and "N new messages" for more, with
+  digits grouped. Each is a parameter.
+
 ### Tree view
 
 - **Pattern:** the APG Tree View, vertical, single-select or multi-select.
