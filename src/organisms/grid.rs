@@ -415,15 +415,24 @@ impl GridFocus {
     }
 }
 
-/// A table's or treegrid's caption, above it in emphasis base text.
+/// A table's or treegrid's caption, above it in emphasis base text: a line
+/// of Armature's line height with `SPACE_3` around it, measured from the
+/// table's edges inside the focus inset that follows.
 pub(super) fn caption(ui: &mut Ui, words: &str) {
-    egui::Frame::new()
-        .inner_margin(foundations::margin(foundations::SPACE_3))
-        .show(ui, |ui| {
-            ui.label(
-                egui::RichText::new(words).font(foundations::emphasis(ui, foundations::TEXT_BASE)),
-            );
-        });
+    let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
+    let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
+    ui.add_space(foundations::SPACE_3);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), line), Sense::hover());
+    let text = rect.with_min_x(rect.left() + inset + foundations::SPACE_3);
+    let builder = egui::UiBuilder::new()
+        .max_rect(text)
+        .layout(egui::Layout::left_to_right(egui::Align::Center));
+    ui.scope_builder(builder, |ui| {
+        ui.label(
+            egui::RichText::new(words).font(foundations::emphasis(ui, foundations::TEXT_BASE)),
+        );
+    });
+    ui.add_space(foundations::SPACE_3 - inset);
 }
 
 /// Paint row `row`'s surface, selection cue and bottom border: the header

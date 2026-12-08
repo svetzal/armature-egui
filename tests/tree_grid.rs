@@ -656,8 +656,16 @@ fn the_caption_is_drawn_above_the_headings_unless_hidden() {
         .find(|(text, ..)| text == "Files")
         .expect("the caption");
     assert_eq!((colour, size), (p.ink, foundations::TEXT_BASE));
-    let name = shown.get_by_role_and_label(Role::ColumnHeader, "Name").rect();
-    assert!(at.y < name.top());
+    // Armature's caption is a line of 1.5 line height with space-3 around
+    // it, aligned with the table: its words start space-3 in from the
+    // table's edge, and the headings start space-3 below the line.
+    let grid = shown.get_by_role(Role::TreeGrid).rect();
+    let words = shown.get_by_role_and_label(Role::Label, "Files").rect();
+    assert!((words.left() - grid.left() - foundations::SPACE_3).abs() < 0.5);
+    let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
+    let below = grid.top() - (words.center().y + line / 2.0);
+    assert!((below - foundations::SPACE_3).abs() < 0.5, "{below}");
+    assert!(at.y < grid.top());
     let hidden = harness().build_ui(|ui| {
         let roots = vec![TreeNode::end(1, "Oat")];
         let mut state = TreeState::default();
