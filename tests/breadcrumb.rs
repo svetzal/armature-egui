@@ -1,0 +1,185 @@
+//! Armature's breadcrumb, as its contract section "Breadcrumb" sets it.
+
+mod support;
+
+use armature_egui::foundations::{self, Theme};
+use armature_egui::molecules::Breadcrumb;
+use egui::epaint::Shape;
+use egui::{Key, Role};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use support::harness;
+
+const TRAIL: [&str; 3] = ["Orders", "Order 1042", "Delivery"];
+
+/// The trail, how many times each page was followed, and a button after it.
+type Bench = [usize; 3];
+
+fn breadcrumb_with(trail: &'static [&'static str], width: f32) -> Harness<'static, Bench> {
+    let mut harness = harness().with_size(egui::vec2(width, 300.0)).build_ui_state(
+        move |ui, followed: &mut Bench| {
+            if let Some(page) = Breadcrumb::new("trail", trail).show(ui) {
+                followed[page] += 1;
+            }
+            let _ = ui.button("After");
+        },
+        [0; 3],
+    );
+    harness.run();
+    harness
+}
+
+fn breadcrumb() -> Harness<'static, Bench> {
+    breadcrumb_with(&TRAIL, 600.0)
+}
+
+fn focused_link(harness: &Harness<'_, Bench>) -> Option<String> {
+    harness
+        .query_all_by_role(Role::Link)
+        .find(egui_kittest::Node::is_focused)
+        .and_then(|link| link.accesskit_node().label())
+}
+
+fn press(harness: &mut Harness<'_, Bench>, key: Key) {
+    harness.key_press(key);
+    harness.run();
+}
+
+/// The colours of the chevrons the last frame drew: every stroked line that
+/// is not text.
+fn chevrons(harness: &Harness<'_, Bench>) -> Vec<egui::Color32> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Path(path) if !path.closed => Some(path.stroke.color.clone()),
+            _ => None,
+        })
+        .map(|colour| match colour {
+            egui::epaint::ColorMode::Solid(colour) => colour,
+            egui::epaint::ColorMode::UV(_) => egui::Color32::TRANSPARENT,
+        })
+        .collect()
+}
+
+// Semantics.
+
+#[test]
+fn a_navigation_landmark_named_breadcrumb_holding_a_list_of_the_pages() {
+    let harness = breadcrumb();
+    let nav = harness.get_by_role_and_label(Role::Navigation, "Breadcrumb");
+    let list = harness.get_by_role(Role::List);
+    assert!(
+        nav.accesskit_node()
+            .children()
+            .any(|child| child.id() == list.accesskit_node().id())
+    );
+    assert_eq!(harness.query_all_by_role(Role::ListItem).count(), 3);
+}
+
+#[test]
+fn the_landmarks_name_is_a_parameter() {
+    let mut harness = harness().build_ui(|ui| {
+        let _ = Breadcrumb::new("trail", &TRAIL).label("Fil d'Ariane").show(ui);
+    });
+    harness.run();
+    harness.get_by_role_and_label(Role::Navigation, "Fil d'Ariane");
+}
+
+#[test]
+fn each_ancestor_is_a_link_named_by_its_words_and_the_current_page_is_plain_words() {
+    let harness = breadcrumb();
+    let links: Vec<_> = harness
+        .query_all_by_role(Role::Link)
+        .filter_map(|link| link.accesskit_node().label())
+        .collect();
+    assert_eq!(links, ["Orders", "Order 1042"]);
+    let current = harness.get_by_role_and_label(Role::Label, "Delivery");
+    let data = current.accesskit_node();
+    assert_eq!(data.data().aria_current(), Some(egui::accesskit::AriaCurrent::Page));
+}
+
+#[test]
+fn a_trail_of_one_shows_only_the_current_page() {
+    let harness = breadcrumb_with(&["Orders"], 600.0);
+    assert_eq!(harness.query_all_by_role(Role::Link).count(), 0);
+    harness.get_by_role_and_label(Role::Label, "Orders");
+    assert!(chevrons(&harness).is_empty(), "no separator");
+}
+
+// Keys.
+
+#[test]
+fn the_ancestors_are_tab_stops_in_order_and_the_current_page_is_not() {
+    let mut harness = breadcrumb();
+    press(&mut harness, Key::Tab);
+    assert_eq!(focused_link(&harness).as_deref(), Some("Orders"));
+    press(&mut harness, Key::Tab);
+    assert_eq!(focused_link(&harness).as_deref(), Some("Order 1042"));
+    press(&mut harness, Key::Tab);
+    assert!(harness.get_by_label("After").is_focused());
+}
+
+#[test]
+fn enter_follows_a_link_and_space_does_not() {
+    let mut harness = breadcrumb();
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::Space);
+    assert_eq!(harness.state(), &[0, 0, 0]);
+    press(&mut harness, Key::Enter);
+    assert_eq!(harness.state(), &[0, 1, 0]);
+}
+
+#[test]
+fn a_click_follows_a_link() {
+    let mut harness = breadcrumb();
+    harness.get_by_role_and_label(Role::Link, "Orders").click();
+    harness.run();
+    assert_eq!(harness.state(), &[1, 0, 0]);
+    harness.get_by_role_and_label(Role::Label, "Delivery").click();
+    harness.run();
+    assert_eq!(harness.state(), &[1, 0, 0], "the current page is not a link");
+}
+
+// Appearance.
+
+#[test]
+fn muted_chevrons_go_between_the_items_and_nowhere_else() {
+    let harness = breadcrumb();
+    let p = Theme::default().palette(harness.ctx.theme());
+    assert_eq!(chevrons(&harness), [p.muted, p.muted]);
+    let first = harness.get_by_role_and_label(Role::Link, "Orders").rect();
+    let item = harness.query_all_by_role(Role::ListItem).next().unwrap().rect();
+    assert!((first.left() - item.left()).abs() < 0.5, "nothing before the first item");
+}
+
+#[test]
+fn links_are_at_least_the_target_size_tall_and_the_current_page_is_ink() {
+    let harness = breadcrumb();
+    let p = Theme::default().palette(harness.ctx.theme());
+    let link = harness.get_by_role_and_label(Role::Link, "Orders").rect();
+    assert!(link.height() >= foundations::TARGET_SIZE - 0.01, "{link:?}");
+    let current = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
+        Shape::Text(text) if text.galley.text() == "Delivery" => Some(text.fallback_color),
+        _ => None,
+    });
+    assert_eq!(current, Some(p.ink));
+}
+
+#[test]
+fn on_a_narrow_screen_the_trail_wraps_and_nothing_leaves_the_width() {
+    let long: &'static [&'static str] = &[
+        "Orders",
+        "Order 1042 for the north field planting",
+        "Delivery and planting instructions for the crew",
+    ];
+    let harness = breadcrumb_with(long, 200.0);
+    let width = harness.ctx.content_rect().width();
+    let items: Vec<_> = harness.query_all_by_role(Role::ListItem).map(|item| item.rect()).collect();
+    assert!(items.iter().all(|item| item.right() <= width + 0.5), "{items:?} within {width}");
+    assert!(items[2].top() > items[0].top(), "the trail wraps onto more lines");
+    let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
+    assert!(items[2].height() > line * 1.5, "a long item's words wrap within it");
+}

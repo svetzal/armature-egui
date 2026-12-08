@@ -151,6 +151,8 @@ struct Order {
     delivery: String,
     /// A date and time, as `datetime-local`.
     pickup: String,
+    /// The breadcrumb page last followed.
+    followed: Option<&'static str>,
     email: String,
     /// The date picker's value.
     due: String,
@@ -245,6 +247,7 @@ impl Default for Gallery {
                 planted: "2026-04-15".to_owned(),
                 delivery: "09:30".to_owned(),
                 pickup: "2026-04-15T16:00".to_owned(),
+                followed: None,
                 email: String::new(),
                 due: String::new(),
                 kinds: [false, true, false, false, false, false],
@@ -333,6 +336,15 @@ impl Gallery {
     /// errors, and a multiple select.
     fn order(&mut self, ui: &mut egui::Ui) {
         let order = &mut self.order;
+        let trail = ["Orders", "Order 1042", "Trees"];
+        if let Some(page) =
+            armature_egui::molecules::Breadcrumb::new("order-trail", &trail).show(ui)
+        {
+            order.followed = Some(trail[page]);
+        }
+        if let Some(page) = order.followed {
+            ui.label(format!("Followed the breadcrumb to {page}."));
+        }
         ui.columns(2, |columns| {
             let [left, right] = columns else { return };
             left.set_max_width(320.0);

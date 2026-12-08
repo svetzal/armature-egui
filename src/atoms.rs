@@ -2323,6 +2323,13 @@ pub(crate) const DASH: f32 = 3.0;
 /// Check [`Response::clicked`] and navigate, or open a URL with
 /// [`egui::Context::open_url`].
 pub fn link(ui: &mut Ui, label: &str) -> Response {
+    let galley = link_galley(ui, label, f32::INFINITY);
+    let (rect, response) = ui.allocate_exact_size(link_size(ui, &galley), egui::Sense::click());
+    finish_link(ui, rect, response, galley, label)
+}
+
+/// A link's words laid out, wrapping at `wrap` wide.
+pub(crate) fn link_galley(ui: &Ui, label: &str, wrap: f32) -> std::sync::Arc<egui::Galley> {
     let p = foundations::palette(ui);
     let format = egui::TextFormat {
         font_id: egui::FontId::proportional(foundations::TEXT_BASE),
@@ -2330,12 +2337,29 @@ pub fn link(ui: &mut Ui, label: &str) -> Response {
         underline: Stroke::new(foundations::BORDER_WIDTH, p.accent),
         ..Default::default()
     };
-    let job = egui::text::LayoutJob::single_section(label.to_owned(), format);
-    let galley = ui.painter().layout_job(job);
+    let mut job = egui::text::LayoutJob::single_section(label.to_owned(), format);
+    job.wrap.max_width = wrap;
+    ui.painter().layout_job(job)
+}
+
+/// The size a link with these words takes: its words, at least a line and
+/// the target size.
+pub(crate) fn link_size(ui: &Ui, galley: &egui::Galley) -> egui::Vec2 {
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    let size =
-        egui::vec2(galley.size().x, line).max(egui::Vec2::splat(foundations::target_size(ui)));
-    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    egui::vec2(galley.size().x, galley.size().y.max(line))
+        .max(egui::Vec2::splat(foundations::target_size(ui)))
+}
+
+/// Make `response`, a click in `rect`, the link `label`: its role, Enter
+/// and not Space, the pointing hand, its words and the focus ring.
+pub(crate) fn finish_link(
+    ui: &Ui,
+    rect: Rect,
+    mut response: Response,
+    galley: std::sync::Arc<egui::Galley>,
+    label: &str,
+) -> Response {
+    let p = foundations::palette(ui);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, ui.is_enabled(), label));
     activate_as_link(ui, &mut response);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
