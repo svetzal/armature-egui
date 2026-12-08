@@ -314,6 +314,46 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** none by default. The label is required. The switch shows no
   "On" or "Off" words; the label names the setting.
 
+### Slider field
+
+- **Pattern:** APG Slider, single thumb and horizontal, on a native range
+  input. A range with two thumbs is left out for now: a native input has
+  one thumb, and a range of two values can be two sliders until a product
+  needs one control.
+- **Keys:**
+  - **Tab:** the slider is one Tab stop. A disabled slider is not.
+  - **Right, Up:** increase the value by one step. **Left, Down:** decrease
+    it by one step. In a right-to-left page, Left and Right move the thumb
+    in their direction, so Left increases the value.
+  - **Page Up, Page Down:** increase or decrease the value by a tenth of
+    the range, and by at least one step.
+  - **Home, End:** set the minimum or the maximum.
+  - Every key stops at the minimum and the maximum.
+- **Pointer:** a press on the track moves the thumb there, and a drag moves
+  it with the pointer, on the steps.
+- **Behaviour:** the value changes as the thumb moves, and the application
+  receives each change, as for any field. The minimum, maximum and step are
+  the application's; the step is 1 unless it sets one.
+- **Semantics:** a slider named by its visible label, with its value,
+  minimum and maximum, described by its hint and errors, and invalid while
+  it has errors. Its value text is the value with the application's unit,
+  such as "40%".
+- **Appearance:**
+  - The label row has the label at the inline start and the current value,
+    with its unit, in tabular figures at the inline end. The value follows
+    the thumb as it moves.
+  - Below it, a track `--armature-space-1` tall with round ends spans the
+    field: `--armature-line` from the thumb to the maximum and
+    `--armature-accent` from the minimum to the thumb. The thumb is a
+    circle `--armature-space-4` across in `--armature-accent` with a
+    `--armature-paper` ring `--armature-border-width` wide. The control is
+    at least `--armature-target-size` tall. The focus ring is drawn around
+    the thumb.
+  - A disabled slider has a muted track and thumb, and its label and value
+    are muted. The hint and errors sit below, as in every field.
+- **Words:** none by default. The label is required. The unit, such as "%"
+  or " km", is the application's.
+
 ### Radio group
 
 - **Pattern:** APG Radio Group, on native radios in a fieldset.
