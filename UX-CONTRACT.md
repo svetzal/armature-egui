@@ -349,6 +349,9 @@ words. Behaviour not listed here follows the APG pattern.
     `--armature-paper` ring `--armature-border-width` wide. The control is
     at least `--armature-target-size` tall. The focus ring is drawn around
     the thumb.
+  - An invalid slider draws the error border around the control, like
+    other invalid inputs: `--armature-error-emphasis` at twice
+    `--armature-border-width`.
   - A disabled slider has a muted track and thumb, and its label and value
     are muted. The hint and errors sit below, as in every field.
 - **Words:** none by default. The label is required. The unit, such as "%"
