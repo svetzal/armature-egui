@@ -79,7 +79,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `organisms::TreeGrid` and `TreeGridOutput`, Armature's treegrid, as the
   contract's "Treegrid" sets it: the tree view's `TreeNode`s and
-  `TreeState` in rows, with the application's cells in columns. Rows and
+  `TreeState` in rows, with the application's cells in columns, under its
+  caption unless `caption_hidden`, unstriped, at the data table's default
+  density, as Armature's treegrid is. Rows and
   cells both take the focus, with one Tab stop: on a row the tree keys
   apply, in a cell the grid keys apply. It is single-select, with Enter or
   Space; the application sorts rows within each parent when a heading

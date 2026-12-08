@@ -1757,15 +1757,7 @@ impl<'a> DataTable<'a> {
         ui.push_id(self.id_salt, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if !self.caption_hidden && !rows.is_empty() {
-                egui::Frame::new().inner_margin(foundations::margin(foundations::SPACE_3)).show(
-                    ui,
-                    |ui| {
-                        ui.label(
-                            RichText::new(self.caption)
-                                .font(foundations::emphasis(ui, foundations::TEXT_BASE)),
-                        );
-                    },
-                );
+                grid::caption(ui, self.caption);
             }
             let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
             let width = ui.available_width();

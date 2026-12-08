@@ -415,6 +415,17 @@ impl GridFocus {
     }
 }
 
+/// A table's or treegrid's caption, above it in emphasis base text.
+pub(super) fn caption(ui: &mut Ui, words: &str) {
+    egui::Frame::new()
+        .inner_margin(foundations::margin(foundations::SPACE_3))
+        .show(ui, |ui| {
+            ui.label(
+                egui::RichText::new(words).font(foundations::emphasis(ui, foundations::TEXT_BASE)),
+            );
+        });
+}
+
 /// Paint row `row`'s surface, selection cue and bottom border: the header
 /// row's canvas; a `selected` row's surface and accent cue; the hover
 /// surface on an `active` row, under the pointer or holding the focus; else,

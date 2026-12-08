@@ -68,10 +68,9 @@ pub struct TreeGridOutput<K> {
 #[must_use = "draw the treegrid with `show`"]
 pub struct TreeGrid<'a> {
     id_salt: IdSalt,
-    label: &'a str,
+    caption: &'a str,
+    caption_hidden: bool,
     columns: &'a [Column<'a>],
-    density: Density,
-    striped: bool,
     sort: Option<(&'a str, SortDirection)>,
     sort_label: SortLabel<'a>,
     loading: &'a str,
@@ -86,15 +85,14 @@ struct Shown<'n, 'c, K> {
 }
 
 impl<'a> TreeGrid<'a> {
-    /// A treegrid named `label`, with these columns. The first column names
-    /// each row.
-    pub fn new(id_salt: impl AsIdSalt, label: &'a str, columns: &'a [Column<'a>]) -> Self {
+    /// A treegrid named by `caption`, with these columns. The first column
+    /// names each row.
+    pub fn new(id_salt: impl AsIdSalt, caption: &'a str, columns: &'a [Column<'a>]) -> Self {
         Self {
             id_salt: IdSalt::new(id_salt),
-            label,
+            caption,
+            caption_hidden: false,
             columns,
-            density: Density::Default,
-            striped: true,
             sort: None,
             sort_label: Box::new(|label| format!("Sort by {label}")),
             loading: "Loading",
@@ -103,15 +101,9 @@ impl<'a> TreeGrid<'a> {
         }
     }
 
-    /// The room the cells take. Default [`Density::Default`].
-    pub fn density(mut self, density: Density) -> Self {
-        self.density = density;
-        self
-    }
-
-    /// Whether every second row takes the `stripe` surface. Default `true`.
-    pub fn striped(mut self, striped: bool) -> Self {
-        self.striped = striped;
+    /// Name the treegrid with its caption without drawing it.
+    pub fn caption_hidden(mut self) -> Self {
+        self.caption_hidden = true;
         self
     }
 
@@ -166,6 +158,9 @@ impl<'a> TreeGrid<'a> {
         };
         ui.push_id(self.id_salt, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            if !self.caption_hidden && !roots.is_empty() {
+                grid::caption(ui, self.caption);
+            }
             let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
             let width = ui.available_width();
             egui::Frame::new().inner_margin(foundations::margin(inset)).show(ui, |ui| {
@@ -244,7 +239,7 @@ impl<'a> TreeGrid<'a> {
             || ui.memory(|memory| shown.ids.controls.iter().any(|(.., id)| memory.has_focus(*id)));
         let table = egui::UiBuilder::new()
             .accessibility_role(Role::TreeGrid)
-            .accessibility_label(self.label);
+            .accessibility_label(self.caption);
         let clicked = ui
             .scope_with_bounds(table, |ui| {
                 let node = ui.unique_id();
@@ -321,7 +316,7 @@ impl<'a> TreeGrid<'a> {
             shown.rows.len(),
             columns,
             ui.available_width(),
-            self.density,
+            Density::Default,
         );
         let (rect, _) = ui.allocate_exact_size(geometry.size(), Sense::hover());
         let mut measured = vec![Vec2::ZERO; count];
@@ -349,7 +344,7 @@ impl<'a> TreeGrid<'a> {
             let painter = ui.painter().with_clip_rect(body_clip);
             let selected = state.selected.contains(row.key());
             let active = ui.rect_contains_pointer(row_rect) || focus.involves(number);
-            paint_row(&painter, row_rect, number, (selected, active, self.striped), p);
+            paint_row(&painter, row_rect, number, (selected, active, false), p);
             let drawn = self.body_row(
                 ui,
                 shown,
@@ -551,7 +546,7 @@ impl<'a> TreeGrid<'a> {
         let words_at = words_start(row.level);
         let measured =
             egui::vec2(words_at + galley.size().x, if empty { line + small } else { line });
-        let strip = place(rect, self.padding(), size);
+        let strip = place(rect, Self::padding(), size);
         let painter = ui.painter().clone();
         let glyph = Rect::from_center_size(
             egui::pos2(
@@ -638,7 +633,7 @@ impl<'a> TreeGrid<'a> {
         // and their focus, when rows above them open or close.
         let builder = egui::UiBuilder::new()
             .scope_id(cell_id.with("content"))
-            .max_rect(place(rect, self.padding(), size))
+            .max_rect(place(rect, Self::padding(), size))
             .layout(layout)
             .accessibility_parent(cell_id);
         let mut content = ui.new_child(builder);
@@ -676,14 +671,9 @@ impl<'a> TreeGrid<'a> {
     }
 
     /// The padding inside a body cell, by density.
-    fn padding(&self) -> Vec2 {
-        egui::vec2(
-            foundations::SPACE_4,
-            match self.density {
-                Density::Default => foundations::SPACE_3,
-                Density::Compact => foundations::SPACE_CONTROL,
-            },
-        )
+    /// The cells' padding: the data table's at its default density.
+    fn padding() -> Vec2 {
+        egui::vec2(foundations::SPACE_4, foundations::SPACE_3)
     }
 }
 

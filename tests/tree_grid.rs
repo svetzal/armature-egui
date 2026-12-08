@@ -646,3 +646,43 @@ fn a_focused_row_has_its_ring_inside_the_row_and_a_focused_cell_inside_the_cell(
     assert!(header.contains_rect(cell_ring.rect), "{cell_ring:?} inside {header:?}");
     assert_eq!(cell_ring.stroke_kind, egui::StrokeKind::Inside);
 }
+
+#[test]
+fn the_caption_is_drawn_above_the_headings_unless_hidden() {
+    let shown = bench(&[], &[]);
+    let p = Theme::default().palette(shown.ctx.theme());
+    let (_, colour, size, at) = texts(&shown)
+        .into_iter()
+        .find(|(text, ..)| text == "Files")
+        .expect("the caption");
+    assert_eq!((colour, size), (p.ink, foundations::TEXT_BASE));
+    let name = shown.get_by_role_and_label(Role::ColumnHeader, "Name").rect();
+    assert!(at.y < name.top());
+    let hidden = harness().build_ui(|ui| {
+        let roots = vec![TreeNode::end(1, "Oat")];
+        let mut state = TreeState::default();
+        let columns = [Column::new("Name")];
+        let _ = TreeGrid::new("pantry", "Pantry", &columns).caption_hidden().show(
+            ui,
+            &roots,
+            &mut state,
+            |_, _, _| None,
+        );
+    });
+    assert!(
+        hidden
+            .query_by_label("Pantry")
+            .is_none_or(|node| node.accesskit_node().role() == Role::TreeGrid)
+    );
+    assert_eq!(
+        hidden.get_by_role(Role::TreeGrid).accesskit_node().label().as_deref(),
+        Some("Pantry")
+    );
+}
+
+#[test]
+fn the_rows_are_not_striped() {
+    let harness = bench(&["docs", "guides"], &[]);
+    let p = Theme::default().palette(harness.ctx.theme());
+    assert!(rects(&harness).iter().all(|rect| rect.fill != p.stripe));
+}

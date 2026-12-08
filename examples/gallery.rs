@@ -725,7 +725,7 @@ impl Gallery {
                     Column::new("Kind").sort_key("kind"),
                     Column::new("Size").numeric().sort_key("size"),
                 ];
-                let mut grid = TreeGrid::new("files", "Files", &columns).density(Density::Compact);
+                let mut grid = TreeGrid::new("files", "Files", &columns);
                 if !files.sort.is_empty() {
                     grid = grid.sort(files.sort, files.direction);
                 }
