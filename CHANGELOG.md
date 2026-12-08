@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A link's wrapped lines are Armature's 1.5 line height apart.
+- `organisms::Dialog` and `Sheet` read Escape after their contents, so a
+  control inside that takes Escape, such as an open combobox or date
+  picker, keeps it from closing the dialog.
 - `InputType::out_of_range` compares a time without seconds as zero
   seconds, so 10:30 and 10:30:00 are the same time. 10:30:00 was after
   10:30.
@@ -80,8 +83,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input is one Tab stop; the option in visual focus is its active
   descendant; leaving restores the chosen words or clears an empty field;
   Escape closes, then clears; a clear button takes clicks but no focus.
-  The popup shows up to eight options, each with an optional muted detail,
-  then scrolls, and a polite status counts them.
+  The popup sits space-1 below the input as wide as the field's row, with
+  no padding and the overlay shadow. Rows are a line of base text and,
+  when the options have details, a muted line of small text; eight show,
+  then the list scrolls, and a polite status counts them. Escape is taken
+  only when it closes the popup or clears, and otherwise passes on.
 - `molecules::Breadcrumb`: Armature's breadcrumb, as its contract section
   sets it. A navigation landmark named "Breadcrumb" with a list of the
   pages: links to the pages above the current one, in Tab order, and the
