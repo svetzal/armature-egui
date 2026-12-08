@@ -146,13 +146,16 @@ fn a_click_follows_a_link() {
 // Appearance.
 
 #[test]
-fn muted_chevrons_go_between_the_items_and_nowhere_else() {
+fn a_muted_chevron_follows_each_page_but_the_current_one() {
     let harness = breadcrumb();
     let p = Theme::default().palette(harness.ctx.theme());
     assert_eq!(chevrons(&harness), [p.muted, p.muted]);
     let first = harness.get_by_role_and_label(Role::Link, "Orders").rect();
     let item = harness.query_all_by_role(Role::ListItem).next().unwrap().rect();
     assert!((first.left() - item.left()).abs() < 0.5, "nothing before the first item");
+    let current = harness.get_by_role_and_label(Role::Label, "Delivery").rect();
+    let last = harness.query_all_by_role(Role::ListItem).last().unwrap().rect();
+    assert!((current.right() - last.right()).abs() < 0.5, "nothing after the current page");
 }
 
 #[test]
@@ -161,6 +164,11 @@ fn links_are_at_least_the_target_size_tall_and_the_current_page_is_ink() {
     let p = Theme::default().palette(harness.ctx.theme());
     let link = harness.get_by_role_and_label(Role::Link, "Orders").rect();
     assert!(link.height() >= foundations::TARGET_SIZE - 0.01, "{link:?}");
+    let nav = harness.get_by_role(Role::Navigation).rect();
+    assert!(
+        (nav.height() - link.height()).abs() < 0.5,
+        "a line is as tall as its items: {nav:?}"
+    );
     let current = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
         Shape::Text(text) if text.galley.text() == "Delivery" => Some(text.fallback_color),
         _ => None,
@@ -180,6 +188,49 @@ fn on_a_narrow_screen_the_trail_wraps_and_nothing_leaves_the_width() {
     let items: Vec<_> = harness.query_all_by_role(Role::ListItem).map(|item| item.rect()).collect();
     assert!(items.iter().all(|item| item.right() <= width + 0.5), "{items:?} within {width}");
     assert!(items[2].top() > items[0].top(), "the trail wraps onto more lines");
+    let trail = harness.get_by_role(Role::Navigation).rect();
+    assert!(
+        (items[1].right() - trail.right()).abs() < 1.0,
+        "a wrapped item ends the line: {items:?} in {trail:?}"
+    );
+    assert!(
+        (items[2].height() - foundations::TEXT_BASE * foundations::LINE_HEIGHT * 2.0).abs() < 0.5,
+        "the current page's lines too: {items:?}"
+    );
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    assert!(items[2].height() > line * 1.5, "a long item's words wrap within it");
+    let tops: Vec<f32> = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == long[1] => {
+                Some(text.galley.rows.iter().map(egui::epaint::text::PlacedRow::min_y).collect())
+            }
+            _ => None,
+        })
+        .expect("the long link's words");
+    assert!(tops.len() >= 2, "a long item's words wrap within it");
+    assert!(
+        (tops[1] - tops[0] - line).abs() < 0.5,
+        "its lines are a line height apart: {tops:?}"
+    );
+}
+
+#[test]
+fn links_keep_the_target_height_and_only_their_words_width_on_every_pointer() {
+    let trail: &'static [&'static str] = &["A", "Order 1042"];
+    let fine = breadcrumb_with(trail, 800.0);
+    let link = fine.get_by_role_and_label(Role::Link, "A").rect();
+    assert!(link.height() >= foundations::TARGET_SIZE - 0.01, "fine: {link:?}");
+    assert!(link.width() < foundations::TARGET_SIZE, "fine, no minimum width: {link:?}");
+    let narrow = breadcrumb_with(trail, foundations::NARROW_VIEWPORT);
+    let link = narrow.get_by_role_and_label(Role::Link, "A").rect();
+    assert!(link.height() >= foundations::TARGET_COARSE - 0.01, "{link:?}");
+    assert!(link.width() < foundations::TARGET_SIZE, "no minimum width: {link:?}");
+    let item = narrow.query_all_by_role(Role::ListItem).next().unwrap().rect();
+    let chevron = foundations::TEXT_SMALL + foundations::SPACE_1 * 2.0;
+    assert!(
+        (item.right() - link.right() - chevron).abs() < 0.5,
+        "only the chevron after: {item:?}"
+    );
 }
