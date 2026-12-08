@@ -93,6 +93,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `atoms::Meter`, Armature's `meter` atom, as the contract's "Meter" sets
+  it: a value in a known range under its label, with the value words, the
+  rounded percentage unless given, in muted tabular figures. The bar is
+  space-2 tall with round ends and no border, its fill the full height, in
+  ink, or in the good, fair or poor tone HTML's meter element gives the
+  value's region. A Meter node with its value, bounds and value text; no
+  focus and no live region.
+
 - `molecules::SliderField`, Armature's `field` of type `range`, as the
   contract's "Slider field" sets it: the APG Slider with one thumb. The
   label row has the label and the value with its unit in tabular figures;

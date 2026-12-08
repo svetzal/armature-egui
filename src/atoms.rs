@@ -13,6 +13,9 @@ use egui::{
     WidgetInfo, accesskit,
 };
 
+mod meter;
+pub use meter::Meter;
+
 /// The emphasis of a [`button`], as Armature's `button` atom `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonVariant {

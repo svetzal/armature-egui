@@ -98,6 +98,7 @@ egui counterpart.
 | Layouts | `split` with a separator | `layouts::ResizableSplit` | A split whose separator resizes the panes by drag or keys; the application keeps the primary pane's share, a whole percentage. |
 | Layouts | the `armature-nav-layout` container | `layouts::nav_layout` | A region whose width decides between a grouped navigation's links and its picker; the app shell's content area is one. |
 | Atoms | `spinner` | `atoms::Spinner` | A turning ring, a polite status named "Loading" unless given other words, which it can show. |
+| Atoms | `meter` | `atoms::Meter` | A value in a known range, such as disk use: the label and value words above a round-ended bar, filled in ink, or in the success, warning or error tone that HTML's meter regions give the value. |
 | Atoms | `progress` | `atoms::Progress` | A labelled bar: determinate with its value words, the percentage by default, or indeterminate with a moving segment. |
 | Atoms | `disclosure` | `atoms::disclosure` | A full-width button with a chevron that shows or hides the content it controls. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
