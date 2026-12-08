@@ -10,7 +10,8 @@
 //! The modules follow Armature's levels:
 //!
 //! - [`foundations`]: colour palettes, measurements and their installation.
-//! - [`atoms`]: single controls, the eyebrow label and body text.
+//! - [`atoms`]: single controls, the eyebrow label, body text, progress and
+//!   meters.
 //! - [`icons`]: Armature's base icon set, drawn as vectors.
 //! - [`layouts`]: stack, cluster, grid and split, which arrange children, a
 //!   split with a separator that resizes its panes, and

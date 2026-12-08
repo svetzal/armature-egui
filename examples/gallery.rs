@@ -5,8 +5,8 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, InputType, MenuItem, Paragraph, Progress, Spinner, Tone, link,
-    status,
+    self, Button, ButtonVariant, InputType, MenuItem, Meter, Paragraph, Progress, Spinner, Tone,
+    link, status,
 };
 use armature_egui::dates::{self, Date, Month};
 use armature_egui::foundations::{self, Theme};
@@ -187,6 +187,7 @@ struct Progressing {
     brightness: f64,
     distance: f64,
     volume: f64,
+    storage_free: f64,
 }
 
 const DELIVERY: [RadioOption<'static>; 4] = [
@@ -373,6 +374,7 @@ impl Default for Gallery {
                 brightness: 40.0,
                 distance: 10.0,
                 volume: 70.0,
+                storage_free: 40.0,
             },
             order: Order {
                 quantity: "3".to_owned(),
@@ -612,6 +614,7 @@ impl Gallery {
             });
             right.add(Progress::new("Storage").value(3.2, 8.0).value_label("3.2 of 8 GB"));
             right.add(Progress::new("Preparing export"));
+            Self::meters(right, &mut state.storage_free);
             right.add(Spinner::new());
             right.add(Spinner::new().label("Loading records").show_label());
             right.horizontal(|ui| {
@@ -647,6 +650,41 @@ impl Gallery {
                 });
             });
         });
+    }
+
+    /// The catalogue's meters: free storage with buttons that use and free
+    /// 8 GB, a neutral one, and one whose optimum is low.
+    fn meters(ui: &mut egui::Ui, free: &mut f64) {
+        let words = match *free {
+            f if f < 10.0 => format!("{f} GB free, low"),
+            f if f <= 30.0 => format!("{f} GB free, getting low"),
+            f => format!("{f} GB free, plenty"),
+        };
+        ui.add(
+            Meter::new("Storage free", *free)
+                .range(0.0, 64.0)
+                .low(10.0)
+                .high(30.0)
+                .optimum(64.0)
+                .value_label(&words),
+        );
+        ui.horizontal(|ui| {
+            if atoms::button(ui, "Use 8 GB", ButtonVariant::Secondary).clicked() {
+                *free = (*free - 8.0).max(0.0);
+            }
+            if atoms::button(ui, "Free 8 GB", ButtonVariant::Secondary).clicked() {
+                *free = (*free + 8.0).min(64.0);
+            }
+        });
+        ui.add(Meter::new("Profile complete", 72.0));
+        ui.add(
+            Meter::new("Response time", 180.0)
+                .range(0.0, 1000.0)
+                .low(200.0)
+                .high(500.0)
+                .optimum(0.0)
+                .value_label("180 ms, fast"),
+        );
     }
 
     /// The catalogue's sliders: a stepped one with a hint, one that is
