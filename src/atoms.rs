@@ -958,9 +958,8 @@ struct Bounds<'a> {
 /// What an [`Input`] holds, as the `type` of Armature's native input: it sets
 /// the role assistive technology reports and, for some types, the keys.
 ///
-/// egui draws every type as a text field. A browser adds its own pickers for
-/// a date or a time; here the person types the value, and the application
-/// validates it.
+/// egui draws a date or a time in parts, as a browser does, and every other
+/// type as a text field. There is no calendar or clock picker.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum InputType {
     /// Plain text, the default.
@@ -979,9 +978,15 @@ pub enum InputType {
     /// A number. Up and Down step it by [`Input::step`], one unless set,
     /// within [`Input::min`] and [`Input::max`], when the value is a number.
     Number,
-    /// A date, typed as `2026-12-04`.
+    /// A date, as `2026-12-04`, edited in its parts: year, month and day,
+    /// in that order. Each part is a Tab stop. Up and Down change the focused
+    /// part and wrap, the year within the years of [`Input::min`] and
+    /// [`Input::max`]; digits type into it and move on when it is complete;
+    /// Backspace and Delete empty it. While a part is empty, or the parts
+    /// make no real date, the value is empty.
     Date,
-    /// A time of day, typed as `14:30` or `14:30:05`.
+    /// A time of day on a 24-hour clock, as `14:30`, or `14:30:05` when the
+    /// value has seconds, edited in its parts as [`InputType::Date`] is.
     Time,
 }
 
@@ -1157,7 +1162,15 @@ impl egui::Widget for Input<'_> {
             && ui.is_enabled()
             && ui.memory(|memory| memory.has_focus(id))
             && step_number(ui, self.value, &NumberRange::of(self.bounds));
-        let response = if ui.is_enabled() {
+        let parts = match (input_type, self.rows) {
+            (InputType::Date, None) => Some(crate::dates::Format::Date),
+            (InputType::Time, None) => Some(crate::dates::Format::Time),
+            _ => None,
+        };
+        let response = if let Some(format) = parts.filter(|_| ui.is_enabled()) {
+            let years = crate::dates::Years::of(self.bounds.min, self.bounds.max);
+            crate::segmented::show(ui, id, self.value, format, years, p)
+        } else if ui.is_enabled() {
             let edit = match self.rows {
                 Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),
                 // A browser centres a single line in an input taller than

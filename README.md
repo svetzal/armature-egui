@@ -82,7 +82,7 @@ egui counterpart.
 | Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
-| Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time); `min`, `max` and `step` as HTML's. |
+| Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time), a date or time edited in parts; `min`, `max` and `step` as HTML's. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |
 | Atoms | `select` (multiple) | `atoms::MultiSelect` | A multi-selectable list box of options the application flags as chosen; `rows` sets how many show, four unless set; `invalid` draws the error border. |
@@ -492,13 +492,16 @@ contract:
   drawn in Armature's tokens and takes the WAI-ARIA list box's recommended
   keys, in which no key needs a modifier: Space chooses, and a click
   chooses or unchooses without Ctrl or Command.
-- Input types: egui has one text field, so every `InputType` is typed as
-  text. The type sets the role assistive technology reports, a password is
-  hidden, and Up and Down step a number by its `step` within its `min` and
-  `max`. A value out of range is reported invalid to assistive technology,
-  as a browser reports it, with no error border, as in Armature. A browser
-  also offers date and time pickers, and steps and tabs between a date's or
-  time's parts; here the person types the whole value.
+- Input types: the type sets the role assistive technology reports, a
+  password is hidden, and Up and Down step a number by its `step` within
+  its `min` and `max`. A date or time is edited in parts, as a browser's:
+  Tab moves between them, Up and Down change the focused part and wrap,
+  and digits type into it. The parts are always in the en-CA order (year,
+  month, day) on a 24-hour clock; a browser follows the person's locale.
+  An empty year steps to the year of `min` or `max`, and stays empty
+  without one; a browser takes the current year. A value out of range is
+  reported invalid to assistive technology, as a browser reports it, with
+  no error border, as in Armature. A browser also offers a time picker.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
   drawn the way the base set is drawn: stroked outlines from `path`,
   `circle`, `line` and `rect` in a 24 by 24 space. Armature's inline SVG is

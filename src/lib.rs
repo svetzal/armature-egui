@@ -38,6 +38,7 @@
 
 mod a11y;
 pub mod atoms;
+mod dates;
 pub mod foundations;
 pub mod icons;
 mod keys;
@@ -45,6 +46,7 @@ pub mod layouts;
 mod modal;
 pub mod molecules;
 pub mod organisms;
+mod segmented;
 pub mod templates;
 
 /// Compiles and runs the README's examples as doctests.
