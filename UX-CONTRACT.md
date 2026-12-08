@@ -595,6 +595,79 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** "Loading", "Empty" and "No items", each a parameter. The tree's
   label is required. The node words come from the application.
 
+### Treegrid
+
+- **Pattern:** the APG Treegrid: a grid whose rows form a tree. Rows and
+  cells both take focus, as APG's main model has it: on a row, the keys of
+  "Tree view" move and expand; in a cell, the keys of the grid in
+  "data_table and table_inspector" move. It is single-select, on rows.
+- **Keys:**
+  - **Tab, Shift+Tab:** the treegrid is one Tab stop. Tab lands on the row
+    or cell focused last; else on the selected row; else, or when that row
+    is inside a collapsed parent, on the first row. Tab and Shift+Tab then
+    leave the treegrid.
+  - **On a row. Down, Up:** move focus to the next or previous visible row.
+    They do not wrap.
+  - **On a row. Right:** on a collapsed parent row, expands it and keeps
+    focus. On an expanded parent row or an end row, moves focus to the row's
+    first cell.
+  - **On a row. Left:** on an expanded parent row, collapses it and keeps
+    focus. On a child row, collapsed or an end row, moves focus to its
+    parent row. On a top-level row that is collapsed or an end row, does
+    nothing.
+  - **On a row. Home, End, Ctrl+Home, Ctrl+End:** move focus to the first
+    row or the last visible row.
+  - **In a cell:** the grid's keys. Left, Right, Up and Down move one cell
+    and do not wrap; Up and Down pass over the rows a collapsed parent hides.
+    Home and End move to the first or last cell in the row. Ctrl+Home moves
+    to the first header cell, and Ctrl+End to the last cell of the last
+    visible row. None of them changes the selection.
+  - **In the first cell. Left:** moves focus to the cell's row.
+  - **Enter, Space:** on a row or in a cell, select the row. On a sort
+    header, sort, and focus stays on the header.
+  - **Page Up, Page Down:** not used, as in the grid.
+- **Behaviour:** as "Tree view" for expansion: the application owns which
+  rows are expanded and which row is selected, so a redraw keeps both and
+  keeps focus where it was; collapsing a parent with focus inside its
+  descendants moves focus to the parent row; children can load from the
+  server with the parent row busy; Right on a busy row does nothing until its
+  children arrive. Selection does not follow focus, as in "Tree view" and
+  unlike the selectable grid, so moving through the rows selects none of
+  them. A click on a parent row's chevron column expands or collapses it
+  and does not move focus, except that collapsing the parent that holds
+  focus moves focus to the parent row. A click anywhere else in a row
+  focuses the cell clicked and selects the row. A cell whose only content is
+  one control gives focus to the control. Sorting orders the rows within
+  each parent; children stay under their parent row.
+- **Semantics:**
+  - A treegrid named by the application's label, with row, rowheader,
+    gridcell and columnheader. The first cell of each row is its row header
+    and names the row.
+  - Each row has its level, its position and its set size, as children can
+    load later. A parent row is expanded or collapsed; an end row has no
+    expanded state.
+  - Every body row has a selected state, true or false, as in the grid. The
+    sort direction is on the sorted header.
+  - A busy row is busy and described by "Loading". An empty expanded row is
+    described by "Empty".
+- **Appearance:**
+  - The grid's rows, cells, header and selected row, as in "data_table and
+    table_inspector". The row's surface, its selected bar and a focused
+    row's ring span the whole row, as a table row's do.
+  - The indent sits in the first cell's contents. After the cell's padding,
+    each level indents the contents by `--armature-space-4` more than its
+    parent's. Then comes the chevron column of "Tree view",
+    `--armature-text-small` square in `--armature-muted`, with the words
+    `--armature-space-2` after it. A busy parent row shows the spinner,
+    `--armature-text-small` across, in the chevron's place; an end row keeps
+    the column empty, so words at one level line up.
+  - "Empty" shows below the first cell's words, as `--armature-muted` words
+    at `--armature-text-small` that line up with a child's words.
+  - A focused row has the focus ring drawn inside the row; a focused cell,
+    inside the cell.
+- **Words:** "Loading", "Empty" and the grid's empty words, "No records to
+  display.", each a parameter. The label is required.
+
 ### data_table and table_inspector
 
 - **Pattern:** a grid when the table sorts or selects. Otherwise a plain
