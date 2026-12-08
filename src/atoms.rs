@@ -278,9 +278,9 @@ impl egui::Widget for Button<'_> {
         });
         if self.busy {
             ui.ctx().accesskit_node_builder(response.id, accesskit::Node::set_busy);
-            if response.hovered() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
-            }
+        }
+        if (self.busy || self.held) && response.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
         }
         if self.icon_only {
             response = response.on_hover_text(self.label);

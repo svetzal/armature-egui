@@ -64,6 +64,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::Calendar` and `CalendarWords`: Armature's calendar, as its
+  contract section sets it. The application owns the month shown and the
+  chosen day; the month buttons and the grid are three Tab stops; the
+  arrows, Home, End, Page Up and Page Down (with Shift, a year) move the
+  focus, keeping to the months of `min` and `max`; Enter, Space or a click
+  chooses an enabled day. Today has a ring, the selected day the accent
+  fill, a disabled day a line through it. A month button is disabled, still
+  a Tab stop, in the month of its bound.
+- A held-disabled button, as pagination's and the calendar's boundary
+  buttons, shows the not-allowed cursor.
 - `dates`: `Date`, `Month` and `Weekday`, with the calendar arithmetic a
   calendar needs, written here with no date dependency. `dates::today` is
   the date components mark as today: the date `dates::set_today` gave, or

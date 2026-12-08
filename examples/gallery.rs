@@ -7,6 +7,7 @@
 use armature_egui::atoms::{
     self, Button, ButtonVariant, InputType, MenuItem, Progress, Spinner, Tone, link, status,
 };
+use armature_egui::dates::{self, Date, Month};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use armature_egui::molecules::Pagination;
@@ -16,7 +17,7 @@ use armature_egui::molecules::{
     collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
-    ActionMenu, Column, Density, SortDirection, cell_detail, cell_text, panel,
+    ActionMenu, Calendar, Column, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -150,6 +151,9 @@ struct Order {
     delivery: String,
     email: String,
     kinds: [bool; 6],
+    /// The month the delivery calendar shows, and the day chosen.
+    month: Month,
+    delivery_day: Option<Date>,
 }
 
 const KINDS: [&str; 6] = ["Alder", "Birch", "Cedar", "Douglas fir", "Elm", "Fir"];
@@ -238,6 +242,8 @@ impl Default for Gallery {
                 delivery: "09:30".to_owned(),
                 email: String::new(),
                 kinds: [false, true, false, false, false, false],
+                month: Month::of(dates::today(&egui::Context::default())),
+                delivery_day: None,
             },
         }
     }
@@ -364,6 +370,18 @@ impl Gallery {
                     .hint("Space or a click chooses; Shift with an arrow chooses as it moves.")
                     .error(error),
             );
+            atoms::label(right, "Delivery day");
+            let today = dates::today(right.ctx());
+            let last = today.add_days(60).unwrap_or(today);
+            right.add(
+                Calendar::new("delivery-day", &mut order.month, &mut order.delivery_day)
+                    .min(today)
+                    .max(last),
+            );
+            let chosen = order
+                .delivery_day
+                .map_or_else(|| "No day chosen yet.".to_owned(), |day| format!("Chosen: {day}."));
+            right.label(chosen);
         });
     }
 

@@ -125,6 +125,7 @@ egui counterpart.
 | Organisms | `action_menu` | `organisms::ActionMenu` | An ellipsis icon trigger or a text trigger with a chevron, opening a menu of items in optional named groups; returns the item activated. |
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
 | Organisms | `sheet` | `organisms::Sheet` | A dialog the full height of the window at its trailing edge, for the details of one thing; modal, or non-modal beside a usable page. |
+| Organisms | `calendar` | `organisms::Calendar` | A month of days to choose one from, between month buttons, with `min`, `max`, the week's first day and the words as parameters; marks today and keeps to the months of its bounds. |
 | Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
