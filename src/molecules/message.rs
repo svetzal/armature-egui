@@ -31,8 +31,8 @@ enum Side {
 /// A message is an article and is not interactive. A control in its note,
 /// such as "Retry", is an ordinary button or link: draw it with
 /// [`Message::show_with_note`]. A message is never a live region of its
-/// own; the conversation's log announces it. For a quiet line
-/// between turns, such as a day, use [`message_marker`].
+/// own; the log of a [`crate::organisms::Conversation`] announces it. For a
+/// quiet line between turns, such as a day, use [`message_marker`].
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {

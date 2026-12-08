@@ -93,6 +93,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::Conversation`, Armature's `conversation` organism, as the
+  contract's "Conversation" sets it: a log of messages, oldest first, that
+  is a polite live region and one Tab stop. With the focus on it, Up and
+  Down scroll a line, Page Up, Page Down, Space and Shift+Space a page, and
+  Home and End go to the oldest and newest. It opens at the newest and,
+  while the reader is within the target size of it, follows new messages,
+  growth and changes of size; `to_newest` sends it there. Scrolled back, a
+  jump control below the log's bottom edge says "Jump to newest" or how
+  many messages arrived, such as "3 new messages", and goes to the newest
+  and focuses the log. Every move is instant. "Nothing has been said yet."
+  when it is empty. It is at most 60% of the window's height. The gallery
+  has a support chat.
+
 - `molecules::Message` and `molecules::message_marker`, Armature's
   `message`, as the contract's "Message" sets it. `Message::start` is
   someone else's turn, on paper at the inline start, and `Message::end` the

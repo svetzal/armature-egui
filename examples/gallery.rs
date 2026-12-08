@@ -16,16 +16,16 @@ use armature_egui::icons::Icon;
 use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, MultiSelectField, PageHeading,
-    RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, SwitchField,
+    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Message, MultiSelectField,
+    PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, SwitchField,
     ThemeSwitchLabels, collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::organisms::{
-    Children, ComboboxField, ComboboxOption, Feed, FeedArticle, FeedEnd, TreeGrid, TreeNode,
-    TreeState, TreeView,
+    Children, ComboboxField, ComboboxOption, Conversation, Feed, FeedArticle, FeedEnd, TreeGrid,
+    TreeNode, TreeState, TreeView,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -155,6 +155,15 @@ struct Gallery {
     progress: Progressing,
     order: Order,
     activity: Activity,
+    support: Support,
+}
+
+/// A support chat: who said what, oldest first, the reply being written,
+/// and whether the log goes to the newest this frame.
+struct Support {
+    said: Vec<(&'static str, String)>,
+    reply: String,
+    to_newest: bool,
 }
 
 /// The catalogue's activity stream: entries `first` to `last` of the
@@ -467,6 +476,15 @@ impl Default for Gallery {
                 loading: None,
                 dismissed: Vec::new(),
                 mentions: vec![1, 2],
+            },
+            support: Support {
+                said: vec![
+                    ("Ada Lovelace", "Is the March invoice ready?".to_owned()),
+                    ("You", "Sending it now.".to_owned()),
+                    ("Ada Lovelace", "Thank you. Could it go to accounts as well?".to_owned()),
+                ],
+                reply: String::new(),
+                to_newest: false,
             },
         }
     }
@@ -897,6 +915,44 @@ impl Gallery {
         );
     }
 
+    /// A support chat that follows its newest message, with a reply that
+    /// sends it there and a button that brings a message in.
+    fn conversation(&mut self, ui: &mut egui::Ui) {
+        let support = &mut self.support;
+        panel(
+            ui,
+            "Conversation",
+            |_| (),
+            |ui| {
+                let keys: Vec<usize> = (0..support.said.len()).collect();
+                let said = &support.said;
+                let _ = Conversation::new("support", "Support chat")
+                    .to_newest(std::mem::take(&mut support.to_newest))
+                    .show(ui, &keys, |ui, at| {
+                        let (who, words) = &said[at];
+                        if *who == "You" {
+                            ui.add(Message::end(who, words));
+                        } else {
+                            ui.add(Message::start(who, words));
+                        }
+                    });
+                ui.add(Field::new("reply", "Reply", &mut support.reply));
+                ui.horizontal(|ui| {
+                    if atoms::button(ui, "Send", ButtonVariant::Primary).clicked()
+                        && !support.reply.trim().is_empty()
+                    {
+                        support.said.push(("You", std::mem::take(&mut support.reply)));
+                        support.to_newest = true;
+                    }
+                    if atoms::button(ui, "Receive a message", ButtonVariant::Secondary).clicked() {
+                        let n = support.said.len() + 1;
+                        support.said.push(("Ada Lovelace", format!("Message {n}.")));
+                    }
+                });
+            },
+        );
+    }
+
     /// A tree of folders; the archive's load from a pretend server.
     fn folders(&mut self, ui: &mut egui::Ui) {
         let folders = &mut self.folders;
@@ -1147,6 +1203,8 @@ impl Gallery {
                 self.trees(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.activity(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.conversation(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
