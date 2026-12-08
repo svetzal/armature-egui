@@ -19,6 +19,8 @@ use std::sync::Arc;
 
 mod breadcrumb;
 pub use breadcrumb::Breadcrumb;
+mod message;
+pub use message::{Message, message_marker};
 mod slider;
 pub use slider::SliderField;
 
