@@ -17,6 +17,9 @@ use egui::{
 };
 use std::sync::Arc;
 
+mod breadcrumb;
+pub use breadcrumb::Breadcrumb;
+
 /// A square, icon-only action with a required name: Armature's
 /// `icon_button` molecule.
 ///

@@ -112,6 +112,7 @@ egui counterpart.
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
+| Molecules | `breadcrumb` | `molecules::Breadcrumb` | The trail from the top page to the current one in a navigation landmark: links to the pages above, the current page as plain words, muted chevrons between; wraps on a narrow screen; returns the page followed. |
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words, with a base-set or the application's own glyph; a toggle when `pressed`. |

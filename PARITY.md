@@ -60,6 +60,7 @@ They set the build order of the missing components.
 | `icon_button` | `molecules::IconButton` | Built | Takes a base-set `Icon` or the consumer's `Glyph::Svg`. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
+| `breadcrumb` | `molecules::Breadcrumb` | Built, gaps | Contract: "Breadcrumb". `show` returns the index of the page followed. The current page is a `Label` node with `aria-current` page; AccessKit keeps a label's words in its value. The chevrons are painted with no node. Gap: egui has no right-to-left page direction, so the chevron never flips. No side-by-side yet: Armature main has the contract but no `breadcrumb` component or catalogue entry. |
 | `record_header` | `molecules::record_header` | Built | |
 
 ## Organisms
@@ -110,7 +111,7 @@ registry lists it.
 | State | Count |
 | --- | --- |
 | Built | 50 |
-| Built, gaps | 2 |
+| Built, gaps | 3 |
 | Missing | 0 |
 | Web only | 0 |
 
