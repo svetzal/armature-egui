@@ -35,6 +35,8 @@ struct Bench {
     chosen: Option<ComboboxOption<usize>>,
     changes: usize,
     apple: bool,
+    /// How many times Enter asked to submit.
+    submits: usize,
 }
 
 /// The options whose words start with `words`, ignoring case; with
@@ -63,8 +65,12 @@ fn combobox() -> Harness<'static, Bench> {
                     trees(words, apple)
                 })
                 .hint("Start with the first letter.");
-            if ui.add(field).changed() {
+            let shown = field.show_output(ui);
+            if shown.response.changed() {
                 bench.changes += 1;
+            }
+            if shown.submitted {
+                bench.submits += 1;
             }
             let _ = ui.button("After");
         },
@@ -330,12 +336,26 @@ fn enter_with_the_popup_open_and_no_option_in_visual_focus_closes_it() {
 }
 
 #[test]
-fn enter_with_the_popup_closed_is_the_inputs_own_and_opens_nothing() {
-    let mut harness = combobox();
-    focus(&mut harness);
+fn enter_with_the_popup_closed_submits_and_keeps_the_focus() {
+    let mut harness = typed("b");
+    press(&mut harness, &[Key::ArrowDown, Key::Enter]);
+    assert_eq!(harness.state().submits, 0, "choosing is not submitting");
     press(&mut harness, &[Key::Enter]);
-    assert!(!expanded(&harness));
-    assert_eq!(harness.state().changes, 0);
+    assert_eq!(harness.state().submits, 1);
+    assert!(!expanded(&harness), "it opens nothing");
+    assert!(in_input(&harness), "the focus stays, as in a browser");
+    assert_eq!(words(&harness), "Basswood");
+    assert_eq!(chosen(&harness), Some("Basswood"));
+    assert_eq!(harness.state().changes, 1, "submitting is no change");
+}
+
+#[test]
+fn enter_never_submits_while_the_popup_is_open() {
+    let mut harness = typed("b");
+    press(&mut harness, &[Key::Enter]);
+    assert_eq!(harness.state().submits, 0, "it closes the popup");
+    press(&mut harness, &[Key::ArrowDown, Key::Enter]);
+    assert_eq!(harness.state().submits, 0, "it chooses");
 }
 
 #[test]
