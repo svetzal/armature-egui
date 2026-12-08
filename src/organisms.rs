@@ -17,6 +17,7 @@ use grid::{
 mod calendar;
 mod combobox;
 mod date_picker;
+mod feed;
 mod grid;
 mod navigation;
 mod top_bar;
@@ -26,6 +27,7 @@ mod tree_grid;
 pub use calendar::{Calendar, CalendarWords};
 pub use combobox::{ComboboxField, ComboboxOption, ComboboxOutput};
 pub use date_picker::DatePicker;
+pub use feed::{Feed, FeedArticle, FeedEnd, FeedOutput};
 pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
 pub use top_bar::top_bar;
