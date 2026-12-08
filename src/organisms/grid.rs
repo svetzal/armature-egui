@@ -1,10 +1,12 @@
 //! The keyboard grid behind `DataTable`: where each cell is, where the keys
 //! move the focus, and which cell is the grid's one Tab stop.
 
-use super::Column;
+use super::{Column, Density, SortDirection};
+use crate::atoms;
 use crate::foundations::{self, Palette};
+use crate::icons::{self, Icon};
 use crate::keys;
-use egui::{Id, Key, Modifiers, Rect, Response, Sense, Stroke, Ui, Vec2};
+use egui::{Id, Key, Modifiers, Rect, Response, Role, Sense, Stroke, Ui, Vec2, accesskit};
 
 /// The strip a cell's content takes: inside the padding, as tall as the
 /// content and centred vertically, as Armature's cells centre theirs.
@@ -67,6 +69,49 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
+    /// The widths and heights of a grid of `rows` body rows and `columns`
+    /// columns whose cells' contents measured `sizes`, row by row, stretched
+    /// to fill `available`.
+    pub(super) fn measure(
+        sizes: &[Vec2],
+        rows: usize,
+        columns: usize,
+        available: f32,
+        density: Density,
+    ) -> Self {
+        let pad_x = foundations::SPACE_4 * 2.0;
+        let mut widths: Vec<f32> = (0..columns)
+            .map(|col| {
+                (0..=rows).map(|row| sizes[row * columns + col].x).fold(0.0, f32::max) + pad_x
+            })
+            .collect();
+        let total: f32 = widths.iter().sum();
+        if total < available && total > 0.0 {
+            let scale = available / total;
+            for width in &mut widths {
+                *width *= scale;
+            }
+        }
+        let (pad_y, min_height) = match density {
+            Density::Default => (foundations::SPACE_3, foundations::ROW_HEIGHT),
+            Density::Compact => (foundations::SPACE_CONTROL, foundations::ROW_HEIGHT_COMPACT),
+        };
+        let heights = (0..=rows)
+            .map(|row| {
+                let content =
+                    (0..columns).map(|col| sizes[row * columns + col].y).fold(0.0, f32::max);
+                if row == 0 {
+                    content.max(foundations::TEXT_MICRO * foundations::LINE_HEIGHT)
+                        + foundations::SPACE_DETAIL * 2.0
+                        + foundations::BORDER_WIDTH
+                } else {
+                    (content + pad_y * 2.0 + foundations::BORDER_WIDTH).max(min_height)
+                }
+            })
+            .collect();
+        Self { widths, heights }
+    }
+
     pub(super) fn size(&self) -> Vec2 {
         egui::vec2(self.widths.iter().sum(), self.heights.iter().sum())
     }
@@ -210,7 +255,15 @@ pub(super) struct GridFocus {
 }
 
 impl GridFocus {
-    pub(super) fn read(ui: &Ui, ids: &GridIds<'_>, last: Pos, entry: Pos) -> Self {
+    /// The grid's focus at the start of the frame, after this frame's keys,
+    /// which `step` turns into moves from a cell.
+    pub(super) fn read(
+        ui: &Ui,
+        ids: &GridIds<'_>,
+        last: Pos,
+        entry: Pos,
+        step: &mut dyn FnMut(Pos, Key, Modifiers) -> Option<Pos>,
+    ) -> Self {
         let remembered: Option<(Option<Id>, usize)> =
             ui.data(|data| data.get_temp(ids.base.with("focus")));
         let all = (0..=last.row).flat_map(|row| (0..=last.col).map(move |col| Pos { row, col }));
@@ -251,7 +304,7 @@ impl GridFocus {
                 }
                 continue;
             }
-            if let Some(to) = navigate(at, key, modifiers, last) {
+            if let Some(to) = step(at, key, modifiers) {
                 // The grid moves the focus itself, even when an edge stops
                 // it; egui must not move it to a widget outside.
                 keys::hold_focus(ui);
@@ -336,6 +389,188 @@ impl GridFocus {
         });
         if self.leaving == Some(egui::FocusDirection::Next) {
             ui.memory_mut(|memory| memory.move_focus(egui::FocusDirection::Next));
+        }
+    }
+}
+
+/// Paint row `row`'s surface, selection cue and bottom border: the header
+/// row's canvas; a `selected` row's surface and accent cue; the hover
+/// surface on an `active` row, under the pointer or holding the focus; else,
+/// when `striped`, the stripe on every second row.
+pub(super) fn paint_row(
+    painter: &egui::Painter,
+    rect: Rect,
+    row: usize,
+    (selected, active, striped): (bool, bool, bool),
+    p: Palette,
+) {
+    let fill = if row == 0 {
+        Some(p.canvas)
+    } else if selected {
+        Some(p.selected)
+    } else if active {
+        Some(p.hover)
+    } else if striped && row.is_multiple_of(2) {
+        Some(p.stripe)
+    } else {
+        None
+    };
+    if let Some(fill) = fill {
+        painter.rect_filled(rect, 0.0, fill);
+    }
+    if row > 0 && selected {
+        let cue = Rect::from_min_size(
+            rect.min,
+            egui::vec2(foundations::CUE_WIDTH, rect.height() - foundations::BORDER_WIDTH),
+        );
+        painter.rect_filled(cue, 0.0, p.accent);
+    }
+    painter.line_segment(
+        [
+            rect.left_bottom() - egui::vec2(0.0, foundations::BORDER_WIDTH / 2.0),
+            rect.right_bottom() - egui::vec2(0.0, foundations::BORDER_WIDTH / 2.0),
+        ],
+        Stroke::new(foundations::BORDER_WIDTH, p.line),
+    );
+}
+
+/// Column `column`'s heading at `pos`: its words, or a sort button named
+/// by `sort_label` when the column sorts, showing `sorted`.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn heading<'a>(
+    ui: &mut Ui,
+    ids: &GridIds<'_>,
+    (column, sorted): (Column<'a>, Option<SortDirection>),
+    sort_label: &dyn Fn(&str) -> String,
+    pos: Pos,
+    rect: Rect,
+    size: Vec2,
+    focus: &mut GridFocus,
+    p: Palette,
+) -> Drawn<'a> {
+    let cell_id = ids.cell(pos);
+    // The cell is a widget of its row before its node is written, so the
+    // node is the row's child; a node written first would hang from the
+    // root of the tree. egui gives only a focusable widget its bounds, so
+    // the node takes the cell's rectangle here.
+    let focusable = focus.grid && column.sort_key.is_none();
+    let sense = if focusable {
+        focus.sense(pos)
+    } else {
+        Sense::hover()
+    };
+    let cell_response = ui.interact(rect, cell_id, sense);
+    ui.ctx().accesskit_node_builder(cell_id, |node| {
+        node.set_bounds(crate::a11y::bounds(rect));
+        node.set_role(Role::ColumnHeader);
+        node.set_label(column.label);
+        node.set_column_index(pos.col);
+        node.set_row_index(0);
+        if let Some(direction) = sorted {
+            node.set_sort_direction(match direction {
+                SortDirection::Ascending => accesskit::SortDirection::Ascending,
+                SortDirection::Descending => accesskit::SortDirection::Descending,
+            });
+        }
+    });
+    let font = foundations::emphasis(ui, foundations::TEXT_MICRO);
+    let pad = egui::vec2(foundations::SPACE_4, foundations::SPACE_DETAIL);
+    let strip = place(rect, pad, size);
+    let Some(key) = column.sort_key else {
+        if focusable {
+            focus.track(&cell_response, pos);
+            ring_inside(ui, &cell_response, rect, p);
+        }
+        let words = ui.painter().layout_no_wrap(column.label.to_owned(), font, p.muted);
+        let line = foundations::TEXT_MICRO * foundations::LINE_HEIGHT;
+        let size = egui::vec2(words.size().x, line);
+        let at = egui::pos2(
+            start(strip, size.x, column.numeric),
+            strip.center().y - words.size().y / 2.0,
+        );
+        ui.painter().galley(at, words, p.muted);
+        return Drawn::sized(size);
+    };
+    // The sort button belongs to its column heading in the
+    // accessibility tree.
+    let inside = egui::UiBuilder::new()
+        .id_salt(("heading", pos.col))
+        .max_rect(rect)
+        .accessibility_parent(cell_id);
+    let mut ui = ui.new_child(inside);
+    let ui = &mut ui;
+    let icon = foundations::TEXT_SMALL;
+    let colour = if sorted.is_some() { p.ink } else { p.muted };
+    let words = ui.painter().layout_no_wrap(column.label.to_owned(), font, colour);
+    let button_size = egui::vec2(
+        words.size().x + foundations::SPACE_CONTROL + icon + foundations::SPACE_1 * 2.0,
+        foundations::target_size(ui),
+    );
+    let button_rect = Rect::from_min_size(
+        egui::pos2(
+            start(strip, button_size.x, column.numeric),
+            strip.center().y - button_size.y / 2.0,
+        ),
+        button_size,
+    );
+    let response = ui.interact(button_rect, ids.sort(pos.col), focus.sense(pos));
+    let name = sort_label(column.label);
+    response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &name));
+    focus.track(&response, pos);
+    if response.hovered() {
+        ui.painter().rect_filled(button_rect, foundations::RADIUS_BASE, p.hover);
+    }
+    let text_at = button_rect.left_center() + egui::vec2(foundations::SPACE_1, 0.0);
+    let text_height = words.size().y;
+    ui.painter().galley(text_at - egui::vec2(0.0, text_height / 2.0), words, colour);
+    let icon_rect = Rect::from_center_size(
+        button_rect.right_center() - egui::vec2(foundations::SPACE_1 + icon / 2.0, 0.0),
+        Vec2::splat(icon),
+    );
+    let faint = sorted.is_none() && !response.hovered();
+    let icon_colour = if faint {
+        colour.gamma_multiply(foundations::SORT_OPACITY)
+    } else {
+        colour
+    };
+    let glyph = match sorted {
+        Some(SortDirection::Ascending) => Icon::ArrowUp,
+        Some(SortDirection::Descending) => Icon::ArrowDown,
+        None => Icon::ArrowUpDown,
+    };
+    icons::paint(ui.painter(), icon_rect, glyph, icon_colour);
+    atoms::focus_ring(ui, &response, p);
+    let mut drawn = Drawn::sized(button_size);
+    if response.clicked() {
+        response.request_focus();
+        drawn.clicked = Some(Clicked::Sort(key));
+    }
+    if focus.moved == Some(pos) {
+        response.scroll_to_me(None);
+    }
+    drawn
+}
+
+/// What a click on the table asked for.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Clicked<'a> {
+    Sort(&'a str),
+    Row(usize),
+}
+
+/// What drawing one cell produced.
+pub(super) struct Drawn<'a> {
+    pub(super) size: Vec2,
+    pub(super) control: Option<Id>,
+    pub(super) clicked: Option<Clicked<'a>>,
+}
+
+impl Drawn<'_> {
+    pub(super) fn sized(size: Vec2) -> Self {
+        Self {
+            size,
+            control: None,
+            clicked: None,
         }
     }
 }
