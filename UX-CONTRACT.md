@@ -83,6 +83,11 @@ has it or this file says why it is platform-only.
 Each entry gives the APG pattern, the keys, the semantics and the default
 words. Behaviour not listed here follows the APG pattern.
 
+### Text field and textarea
+
+- **Pattern:** the native text input and textarea. No APG pattern applies.
+- **Appearance:** placeholder text is muted.
+
 ### Number, date and time fields
 
 - **Pattern:** the native number, date and time inputs, which follow the
