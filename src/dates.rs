@@ -1,5 +1,275 @@
-//! Dates and times of day as the parts a person edits, and the calendar
-//! arithmetic those parts need. Pure: no clock, no egui.
+//! Calendar dates, and today's date for the components that show it.
+//!
+//! [`Date`], [`Month`] and [`Weekday`] carry the calendar arithmetic.
+//! [`today`] is the date a date input steps an empty year to; an application, or a test, can set it with
+//! [`set_today`].
+
+/// The least and greatest year a date takes: four digits.
+const YEAR_RANGE: (u32, u32) = (1, 9999);
+
+/// A day in the Gregorian calendar, from the year 1 to 9999. Dates order as
+/// time does.
+///
+/// ```
+/// use armature_egui::dates::{Date, Weekday};
+///
+/// let date = Date::parse("2028-02-29").expect("a leap day");
+/// assert_eq!(date.weekday(), Weekday::Tuesday);
+/// assert_eq!(date.to_string(), "2028-02-29");
+/// assert_eq!(Date::new(2026, 2, 29), None, "2026 has no leap day");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Date {
+    year: u32,
+    month: u32,
+    day: u32,
+}
+
+impl Date {
+    /// The date of `day` in `month` (1 to 12) of `year`, if there is one.
+    #[must_use]
+    pub fn new(year: u32, month: u32, day: u32) -> Option<Self> {
+        let real = (YEAR_RANGE.0..=YEAR_RANGE.1).contains(&year)
+            && (1..=12).contains(&month)
+            && (1..=days_in_month(Some(year), Some(month))).contains(&day);
+        real.then_some(Self { year, month, day })
+    }
+
+    /// The date written as `YYYY-MM-DD`, as a date input's value is, if it
+    /// is one.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let parts = Parts::parse(Format::Date, text);
+        Self::new(parts.get(0)?, parts.get(1)?, parts.get(2)?)
+    }
+
+    /// The year.
+    #[must_use]
+    pub fn year(self) -> u32 {
+        self.year
+    }
+
+    /// The month, 1 to 12.
+    #[must_use]
+    pub fn month(self) -> u32 {
+        self.month
+    }
+
+    /// The day of the month, from 1.
+    #[must_use]
+    pub fn day(self) -> u32 {
+        self.day
+    }
+
+    /// The day of the week.
+    #[must_use]
+    pub fn weekday(self) -> Weekday {
+        // 1 January 1970 was a Thursday.
+        Weekday::from_sunday(self.days_since_1970() + 4)
+    }
+
+    /// The date `days` later, or earlier when negative, if it is within the
+    /// years a date takes.
+    #[must_use]
+    pub fn add_days(self, days: i64) -> Option<Self> {
+        Self::from_days_since_1970(self.days_since_1970().checked_add(days)?)
+    }
+
+    /// The same day `months` later, or earlier when negative, or the last
+    /// day of that month when it is shorter.
+    #[must_use]
+    pub fn add_months(self, months: i64) -> Option<Self> {
+        let month = Month::of(self).add_months(months)?;
+        Self::new(month.year, month.month, self.day.min(month.days()))
+    }
+
+    /// Days from 1 January 1970, by the civil-from-days arithmetic of
+    /// Howard Hinnant's "chrono-Compatible Low-Level Date Algorithms".
+    fn days_since_1970(self) -> i64 {
+        let (month, day) = (i64::from(self.month), i64::from(self.day));
+        let year = i64::from(self.year) - i64::from(month <= 2);
+        let era = year.div_euclid(400);
+        let year_of_era = year - era * 400;
+        let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+        let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+        era * 146_097 + day_of_era - 719_468
+    }
+
+    /// The date `days` from 1 January 1970, the inverse of
+    /// [`Date::days_since_1970`].
+    fn from_days_since_1970(days: i64) -> Option<Self> {
+        let days = days.checked_add(719_468)?;
+        let era = days.div_euclid(146_097);
+        let day_of_era = days - era * 146_097;
+        let year_of_era =
+            (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+        let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+        let shifted = (5 * day_of_year + 2) / 153;
+        let day = day_of_year - (153 * shifted + 2) / 5 + 1;
+        let month = if shifted < 10 {
+            shifted + 3
+        } else {
+            shifted - 9
+        };
+        let year = year_of_era + era * 400 + i64::from(month <= 2);
+        Self::new(u32::try_from(year).ok()?, u32::try_from(month).ok()?, u32::try_from(day).ok()?)
+    }
+}
+
+impl std::fmt::Display for Date {
+    /// The date as `YYYY-MM-DD`, a date input's value.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
+/// A month of a year: the month a calendar shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Month {
+    year: u32,
+    month: u32,
+}
+
+impl Month {
+    /// `month` (1 to 12) of `year`, if there is one.
+    #[must_use]
+    pub fn new(year: u32, month: u32) -> Option<Self> {
+        Date::new(year, month, 1).map(Self::of)
+    }
+
+    /// The month `date` is in.
+    #[must_use]
+    pub fn of(date: Date) -> Self {
+        Self {
+            year: date.year,
+            month: date.month,
+        }
+    }
+
+    /// The year.
+    #[must_use]
+    pub fn year(self) -> u32 {
+        self.year
+    }
+
+    /// The month, 1 to 12.
+    #[must_use]
+    pub fn month(self) -> u32 {
+        self.month
+    }
+
+    /// How many days the month has.
+    #[must_use]
+    pub fn days(self) -> u32 {
+        days_in_month(Some(self.year), Some(self.month))
+    }
+
+    /// Its first day.
+    #[must_use]
+    pub fn first(self) -> Date {
+        Date {
+            year: self.year,
+            month: self.month,
+            day: 1,
+        }
+    }
+
+    /// The month `months` later, or earlier when negative, if it is within
+    /// the years a date takes.
+    #[must_use]
+    pub fn add_months(self, months: i64) -> Option<Self> {
+        let index = i64::from(self.year) * 12 + i64::from(self.month) - 1 + months;
+        Self::new(
+            u32::try_from(index.div_euclid(12)).ok()?,
+            u32::try_from(index.rem_euclid(12) + 1).ok()?,
+        )
+    }
+}
+
+/// A day of the week.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Weekday {
+    /// The first day of a week by default.
+    Sunday,
+    #[allow(missing_docs)]
+    Monday,
+    #[allow(missing_docs)]
+    Tuesday,
+    #[allow(missing_docs)]
+    Wednesday,
+    #[allow(missing_docs)]
+    Thursday,
+    #[allow(missing_docs)]
+    Friday,
+    #[allow(missing_docs)]
+    Saturday,
+}
+
+impl Weekday {
+    /// The seven days from Sunday.
+    pub const ALL: [Self; 7] = [
+        Self::Sunday,
+        Self::Monday,
+        Self::Tuesday,
+        Self::Wednesday,
+        Self::Thursday,
+        Self::Friday,
+        Self::Saturday,
+    ];
+
+    /// How many days the weekday comes after Sunday, 0 to 6.
+    #[must_use]
+    pub fn days_from_sunday(self) -> usize {
+        self as usize
+    }
+
+    /// The weekday `days` after a Sunday.
+    fn from_sunday(days: i64) -> Self {
+        let index = usize::try_from(days.rem_euclid(7)).unwrap_or_default();
+        Self::ALL[index]
+    }
+}
+
+/// Today's date as `ctx`'s components see it: the date [`set_today`] gave,
+/// or else the system clock's date in UTC.
+///
+/// The standard library has no time zone, so from the evening in the
+/// Americas, and until the morning east of Greenwich, the system clock's
+/// date in UTC is not the local date. An application that knows the local
+/// date sets it with [`set_today`].
+#[must_use]
+pub fn today(ctx: &egui::Context) -> Date {
+    ctx.data(|data| data.get_temp::<Date>(today_id())).unwrap_or_else(system_today)
+}
+
+/// Make `today` the date [`today`] gives for `ctx`, or with `None`, go back
+/// to the system clock.
+pub fn set_today(ctx: &egui::Context, today: Option<Date>) {
+    ctx.data_mut(|data| {
+        if let Some(today) = today {
+            data.insert_temp(today_id(), today);
+        } else {
+            data.remove::<Date>(today_id());
+        }
+    });
+}
+
+fn today_id() -> egui::Id {
+    egui::Id::unique("armature_egui::dates::today")
+}
+
+/// The system clock's date in UTC.
+fn system_today() -> Date {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    let days = i64::try_from(seconds / 86_400).unwrap_or_default();
+    Date::from_days_since_1970(days).unwrap_or(Date {
+        year: 1970,
+        month: 1,
+        day: 1,
+    })
+}
 
 /// Whether `year` has a 29 February, in the Gregorian calendar.
 pub(crate) fn is_leap_year(year: u32) -> bool {
@@ -40,29 +310,29 @@ pub(crate) struct Segment {
     pub(crate) max: u32,
 }
 
-/// The years a year part wraps within: those of `min` and `max`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The years a year part wraps within, those of `min` and `max`, and the
+/// current year, which an empty year goes to without them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Years {
     pub(crate) min: Option<u32>,
     pub(crate) max: Option<u32>,
+    pub(crate) current: u32,
 }
 
 impl Years {
     /// The years of the dates `min` and `max`, where each is a date as
-    /// `YYYY-MM-DD`.
-    pub(crate) fn of(min: Option<&str>, max: Option<&str>) -> Self {
+    /// `YYYY-MM-DD`, and the `current` year.
+    pub(crate) fn of(min: Option<&str>, max: Option<&str>, current: u32) -> Self {
         let year = |bound: Option<&str>| {
             bound.and_then(|bound| Parts::parse(Format::Date, bound).values[0])
         };
         Self {
             min: year(min),
             max: year(max),
+            current,
         }
     }
 }
-
-/// The least and greatest year a year part takes, four digits.
-const YEAR_RANGE: (u32, u32) = (1, 9999);
 
 /// A date or time as its parts, each of which may be empty while the person
 /// fills it in.
@@ -173,7 +443,8 @@ impl Parts {
     /// empty part goes to its least value on Up and its greatest on Down.
     /// The year wraps within `years`, and from a year outside them Up goes
     /// to the least and Down to the greatest; an empty year goes to the year
-    /// of `min` on Up and of `max` on Down, and stays empty without it.
+    /// of `min` on Up and of `max` on Down, or to the current year without
+    /// it, as a browser's.
     pub(crate) fn step(&mut self, index: usize, up: bool, years: Years) {
         let segment = self.segment(index);
         let year = self.format == Format::Date && index == 0;
@@ -183,13 +454,7 @@ impl Parts {
             (segment.min, segment.max)
         };
         let next = match self.get(index) {
-            None if year => {
-                if up {
-                    years.min
-                } else {
-                    years.max
-                }
-            }
+            None if year => Some(if up { years.min } else { years.max }.unwrap_or(years.current)),
             None => Some(if up { least } else { most }),
             Some(value) if value < least || value > most => Some(if up { least } else { most }),
             Some(value) if up => Some(if value >= most { least } else { value + 1 }),
@@ -253,11 +518,23 @@ mod tests {
         Parts::parse(Format::Time, text)
     }
 
+    /// No bounds, in 2026.
+    const UNBOUNDED: Years = Years {
+        min: None,
+        max: None,
+        current: 2026,
+    };
+
     fn years(min: u32, max: u32) -> Years {
         Years {
             min: Some(min),
             max: Some(max),
+            ..UNBOUNDED
         }
+    }
+
+    fn day(year: u32, month: u32, day: u32) -> Date {
+        Date::new(year, month, day).expect("a real date")
     }
 
     #[test]
@@ -310,35 +587,35 @@ mod tests {
     #[test]
     fn up_and_down_change_a_part_by_one_and_wrap() {
         let mut parts = date("2028-12-31");
-        parts.step(1, true, Years::default());
+        parts.step(1, true, UNBOUNDED);
         assert_eq!(parts.value(), "2028-01-31", "the month wraps, the year stays");
-        parts.step(2, true, Years::default());
+        parts.step(2, true, UNBOUNDED);
         assert_eq!(parts.value(), "2028-01-01");
-        parts.step(2, false, Years::default());
+        parts.step(2, false, UNBOUNDED);
         assert_eq!(parts.value(), "2028-01-31");
 
         let mut clock = time("23:59");
-        clock.step(0, true, Years::default());
-        clock.step(1, true, Years::default());
+        clock.step(0, true, UNBOUNDED);
+        clock.step(1, true, UNBOUNDED);
         assert_eq!(clock.value(), "00:00");
-        clock.step(1, false, Years::default());
+        clock.step(1, false, UNBOUNDED);
         assert_eq!(clock.value(), "00:59", "the hour is not carried");
     }
 
     #[test]
     fn a_day_wraps_within_the_days_of_its_month() {
         let mut parts = date("2026-02-28");
-        parts.step(2, true, Years::default());
+        parts.step(2, true, UNBOUNDED);
         assert_eq!(parts.value(), "2026-02-01");
         let mut leap = date("2028-02-01");
-        leap.step(2, false, Years::default());
+        leap.step(2, false, UNBOUNDED);
         assert_eq!(leap.value(), "2028-02-29");
     }
 
     #[test]
     fn a_month_that_cannot_hold_the_day_leaves_no_value() {
         let mut parts = date("2028-01-31");
-        parts.step(1, true, Years::default());
+        parts.step(1, true, UNBOUNDED);
         assert_eq!(parts.words(1), "02");
         assert_eq!(parts.words(2), "31", "the day is not changed");
         assert_eq!(parts.value(), "", "31 February is no date");
@@ -373,33 +650,34 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_year_goes_to_a_bound_year_and_stays_empty_without_one() {
-        let mut parts = date("");
-        parts.step(0, true, years(2027, 2029));
-        assert_eq!(parts.get(0), Some(2027));
-        let mut parts = date("");
-        parts.step(0, false, years(2027, 2029));
-        assert_eq!(parts.get(0), Some(2029));
-        let mut parts = date("");
-        parts.step(0, true, Years::default());
-        assert_eq!(parts.get(0), None);
+    fn an_empty_year_goes_to_a_bound_year_or_else_the_current_year() {
+        for (up, bounds, to) in [
+            (true, years(2027, 2029), 2027),
+            (false, years(2027, 2029), 2029),
+            (true, UNBOUNDED, 2026),
+            (false, UNBOUNDED, 2026),
+        ] {
+            let mut parts = date("");
+            parts.step(0, up, bounds);
+            assert_eq!(parts.get(0), Some(to), "up {up} {bounds:?}");
+        }
     }
 
     #[test]
     fn an_empty_part_goes_to_its_least_on_up_and_its_greatest_on_down() {
         let mut parts = date("");
-        parts.step(1, true, Years::default());
-        parts.step(2, false, Years::default());
+        parts.step(1, true, UNBOUNDED);
+        parts.step(2, false, UNBOUNDED);
         assert_eq!((parts.get(1), parts.get(2)), (Some(1), Some(31)));
         let mut clock = time("");
-        clock.step(0, false, Years::default());
+        clock.step(0, false, UNBOUNDED);
         assert_eq!(clock.get(0), Some(23));
     }
 
     #[test]
     fn the_years_are_those_of_well_formed_bounds() {
-        assert_eq!(Years::of(Some("2027-01-01"), Some("2029-12-31")), years(2027, 2029));
-        assert_eq!(Years::of(Some("2027"), None), Years::default());
+        assert_eq!(Years::of(Some("2027-01-01"), Some("2029-12-31"), 2026), years(2027, 2029));
+        assert_eq!(Years::of(Some("2027"), None, 2026), UNBOUNDED);
     }
 
     #[test]
@@ -448,5 +726,72 @@ mod tests {
         parts.clear(1);
         assert_eq!(parts.words(1), "--");
         assert_eq!(parts.value(), "");
+    }
+
+    #[test]
+    fn a_date_is_real_or_none() {
+        assert_eq!(Date::new(2028, 2, 29).map(Date::day), Some(29));
+        for (year, month, day) in [
+            (2026, 2, 29),
+            (2026, 13, 1),
+            (2026, 4, 31),
+            (0, 1, 1),
+            (10_000, 1, 1),
+            (2026, 1, 0),
+        ] {
+            assert_eq!(Date::new(year, month, day), None, "{year}-{month}-{day}");
+        }
+        assert_eq!(Date::parse("2026-12-08"), Some(day(2026, 12, 8)));
+        assert_eq!(Date::parse("2026-02-30"), None);
+        assert_eq!(Date::parse("8 December"), None);
+        assert_eq!(day(987, 3, 5).to_string(), "0987-03-05");
+        assert!(day(2026, 12, 31) < day(2027, 1, 1));
+    }
+
+    #[test]
+    fn a_date_knows_its_weekday() {
+        assert_eq!(day(1970, 1, 1).weekday(), Weekday::Thursday);
+        assert_eq!(day(2026, 12, 8).weekday(), Weekday::Tuesday);
+        assert_eq!(day(2000, 2, 29).weekday(), Weekday::Tuesday);
+        assert_eq!(day(1, 1, 1).weekday(), Weekday::Monday);
+        assert_eq!(day(9999, 12, 31).weekday(), Weekday::Friday);
+        assert_eq!(Weekday::Saturday.days_from_sunday(), 6);
+    }
+
+    #[test]
+    fn days_add_across_months_years_and_leap_days() {
+        assert_eq!(day(2026, 12, 31).add_days(1), Some(day(2027, 1, 1)));
+        assert_eq!(day(2028, 3, 1).add_days(-1), Some(day(2028, 2, 29)));
+        assert_eq!(day(1969, 12, 31).add_days(366), Some(day(1971, 1, 1)));
+        assert_eq!(day(1, 1, 1).add_days(-1), None, "before the year 1");
+        assert_eq!(day(9999, 12, 31).add_days(1), None, "after 9999");
+    }
+
+    #[test]
+    fn months_add_to_the_same_day_or_the_last_of_a_shorter_month() {
+        assert_eq!(day(2028, 1, 31).add_months(1), Some(day(2028, 2, 29)));
+        assert_eq!(day(2028, 3, 15).add_months(-3), Some(day(2027, 12, 15)));
+        assert_eq!(day(2028, 2, 29).add_months(12), Some(day(2029, 2, 28)));
+        assert_eq!(day(9999, 12, 1).add_months(1), None);
+    }
+
+    #[test]
+    fn a_month_knows_its_days_and_first_day() {
+        let month = Month::of(day(2028, 2, 14));
+        assert_eq!((month.year(), month.month()), (2028, 2));
+        assert_eq!(month.days(), 29);
+        assert_eq!(month.first(), day(2028, 2, 1));
+        assert_eq!(month.add_months(-2), Month::new(2027, 12));
+        assert_eq!(Month::new(2028, 0), None);
+    }
+
+    #[test]
+    fn today_is_the_date_set_or_else_the_system_clock_date() {
+        let ctx = egui::Context::default();
+        set_today(&ctx, Some(day(2028, 3, 15)));
+        assert_eq!(today(&ctx), day(2028, 3, 15));
+        set_today(&ctx, None);
+        let clock = today(&ctx);
+        assert!(clock >= day(2026, 1, 1), "{clock}");
     }
 }

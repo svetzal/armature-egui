@@ -38,7 +38,7 @@
 
 mod a11y;
 pub mod atoms;
-mod dates;
+pub mod dates;
 pub mod foundations;
 pub mod icons;
 mod keys;

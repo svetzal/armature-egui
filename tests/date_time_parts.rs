@@ -315,3 +315,14 @@ fn the_input_is_one_control_tall_and_what_follows_sits_below_it() {
     let day = harness.get_by_role_and_label(Role::SpinButton, "Day").rect();
     assert!(input.contains_rect(day));
 }
+
+#[test]
+fn an_empty_year_with_no_bounds_steps_to_the_current_year() {
+    let mut harness = input(InputType::Date, "", None, None);
+    let today = armature_egui::dates::Date::new(2031, 6, 1);
+    armature_egui::dates::set_today(&harness.ctx, today);
+    focus(&mut harness, "Year");
+    press(&mut harness, &[Key::ArrowUp]);
+    let year = harness.get_by_role_and_label(Role::SpinButton, "Year");
+    assert_eq!(year.accesskit_node().value().as_deref(), Some("2031"));
+}

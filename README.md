@@ -498,8 +498,9 @@ contract:
   Tab moves between them, Up and Down change the focused part and wrap,
   and digits type into it. The parts are always in the en-CA order (year,
   month, day) on a 24-hour clock; a browser follows the person's locale.
-  An empty year steps to the year of `min` or `max`, and stays empty
-  without one; a browser takes the current year. A value out of range is
+  Today's date, which an empty year steps to and a calendar marks, comes
+  from `dates::set_today`, or else the system clock in UTC: the standard
+  library has no time zone, and a browser uses the local date. A value out of range is
   reported invalid to assistive technology, as a browser reports it, with
   no error border, as in Armature. A browser also offers a time picker.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
