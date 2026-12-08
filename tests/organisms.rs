@@ -1,5 +1,7 @@
 //! Organisms other than the data table, and the confirm dialog they open, observed through the accessibility tree.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MenuItem, Tone};
@@ -1471,4 +1473,39 @@ fn an_inspector_is_no_tab_stop_until_asked_to_take_the_focus() {
     harness.key_press(Key::Tab);
     harness.run();
     assert!(harness.get_by_label("Edit").is_focused(), "Tab goes on into the details");
+}
+
+/// Assert that every node in `harness` has a place on screen.
+fn assert_placed<State>(harness: &Harness<'_, State>, what: &str) {
+    let found = placeless::placeless(harness);
+    assert!(
+        found.is_empty(),
+        "{what}: nodes without a place on screen:\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn every_node_of_an_open_menu_dialog_sheet_tab_set_and_toast_has_a_place_on_screen() {
+    let mut menu = menu_harness();
+    open_with(&mut menu, Key::Enter);
+    assert_placed(&menu, "open menu");
+    let mut confirm = trees_harness();
+    ask_to_remove_birch(&mut confirm);
+    assert_placed(&confirm, "confirm dialog");
+    let mut dialog = rename_harness(true);
+    open_rename(&mut dialog);
+    assert_placed(&dialog, "dialog");
+    let mut sheets = sheet_harness();
+    activate(&mut sheets, "Birch");
+    assert_placed(&sheets, "non-modal sheet");
+    activate(&mut sheets, "Filters");
+    assert_placed(&sheets, "modal sheet");
+    assert_placed(&tabs_harness(), "tabs");
+    let toasts = arriving(Flash {
+        error: Some("Not saved.".to_owned()),
+        disconnected: true,
+        ..saved()
+    });
+    assert_placed(&toasts, "toasts");
 }

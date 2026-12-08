@@ -1,5 +1,7 @@
 //! The application shell, observed through the accessibility tree.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -265,4 +267,14 @@ fn without_focus_heading_the_heading_is_left_alone() {
     harness.get_by_role_and_label(Role::Link, "Guidance").click();
     harness.run();
     assert!(!harness.get_by_role(Role::Heading).is_focused());
+}
+
+#[test]
+fn every_node_of_the_shell_has_a_place_on_screen_wide_and_narrow() {
+    for width in [1024.0, 600.0] {
+        let mut harness = shell(width);
+        harness.run();
+        let found = placeless::placeless(&harness);
+        assert!(found.is_empty(), "{width} wide: nodes without a place:\n{}", found.join("\n"));
+    }
 }

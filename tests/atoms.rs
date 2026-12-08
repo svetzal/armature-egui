@@ -1,5 +1,7 @@
 //! Atoms that take input, observed through the accessibility tree.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::atoms::{
@@ -563,4 +565,15 @@ fn eyebrow_is_upper_case_text_one_line_of_armature_line_height_tall() {
     let eyebrow = harness.get_by_label("LIBRARY");
     assert_eq!(eyebrow.accesskit_node().role(), Role::Label);
     assert!((eyebrow.rect().height() - 15.0).abs() < 0.01, "10 point text at 1.5");
+}
+
+#[test]
+fn every_node_of_an_open_select_has_a_place_on_screen() {
+    let mut harness = harness().build_ui_state(group_select, 0);
+    harness.get_by_role_and_label(Role::ComboBox, "Group").focus();
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    let found = placeless::placeless(&harness);
+    assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }

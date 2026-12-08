@@ -25,6 +25,11 @@ egui_kittest = "0.38.0"
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 winit = { version = "0.30.13", default-features = false }
 
+# The gallery's test walks its whole accessibility tree.
+[[example]]
+name = "gallery"
+test = true
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

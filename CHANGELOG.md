@@ -503,6 +503,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A dialog, sheet or confirm dialog is the only dialog assistive
+  technology meets. egui gave the modal layer around it a dialog node of its
+  own, with no name and no place on screen; that layer is now a plain
+  container.
+- The list and table inspectors' hidden selection status has a one-point
+  place on screen, as the web's visually hidden text has, where it had none.
+- A test walks the whole gallery's accessibility tree, and others the open
+  menu, dialogs, sheets, tabs, toasts, select, combobox, date picker,
+  toolbar and app shell, and fail on any node without finite bounds with a
+  size.
+
 - The toast stack's alert and status regions are named by the words their
   toasts show, so macOS announces a toast when it arrives. They had no name,
   and AccessKit's macOS adapter announces nothing for a live region without

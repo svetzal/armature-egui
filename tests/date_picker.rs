@@ -3,6 +3,8 @@
 //! a "Due date" field whose changes the application counts, today 18 March
 //! 2027, and the days from 5 March to 20 June 2027 enabled.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::dates::{self, Date};
@@ -449,4 +451,12 @@ fn the_dialog_sits_space_1_below_the_input_and_casts_the_overlay_shadow() {
     let panel_top = input.bottom() + foundations::SPACE_1;
     assert!((shadow.rect.top() - panel_top - foundations::SPACE_1).abs() < 0.5, "{shadow:?}");
     assert!((shadow.rect.left() - input.left()).abs() < 0.5, "none across: {shadow:?}");
+}
+
+#[test]
+fn every_node_of_an_open_date_picker_has_a_place_on_screen() {
+    let mut harness = picker();
+    open(&mut harness, Key::Enter);
+    let found = placeless::placeless(&harness);
+    assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }

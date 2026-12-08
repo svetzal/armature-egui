@@ -1,5 +1,7 @@
 //! Atoms and molecules, observed through the accessibility tree.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Tone, status};
@@ -1360,4 +1362,12 @@ fn a_record_header_stands_20_points_in_except_in_an_inspectors_details() {
     let heading = inspected.get_by_role_and_label(Role::Heading, "Record details").rect();
     let title = inspected.get_by_role_and_label(Role::Heading, "Birch details").rect();
     assert!((title.left() - heading.left()).abs() < 0.5, "lines up with the details");
+}
+
+#[test]
+fn every_node_of_a_toolbar_has_a_place_on_screen() {
+    let mut harness = toolbar_harness();
+    harness.run();
+    let found = placeless::placeless(&harness);
+    assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }

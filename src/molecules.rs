@@ -1825,6 +1825,7 @@ impl<'a> ConfirmDialog<'a> {
             .frame(modal::surface(p))
             .show(ui.ctx(), |ui| {
                 ui.set_width(modal::width(ui));
+                crate::a11y::plain_layer(ui);
                 let dialog = egui::UiBuilder::new()
                     .accessibility_role(Role::AlertDialog)
                     .accessibility_label(self.title);
