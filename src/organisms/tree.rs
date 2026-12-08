@@ -68,8 +68,19 @@ impl<K> TreeNode<K> {
         }
     }
 
-    fn is_parent(&self) -> bool {
+    pub(super) fn is_parent(&self) -> bool {
         !matches!(self.children, Children::None)
+    }
+
+    /// Whether the node, `expanded` or not, is a parent waiting for its
+    /// children.
+    pub(super) fn is_busy(&self, expanded: bool) -> bool {
+        expanded && matches!(self.children, Children::NotLoaded)
+    }
+
+    /// Whether the node, `expanded` or not, shows that it has no children.
+    pub(super) fn shows_empty(&self, expanded: bool) -> bool {
+        expanded && matches!(&self.children, Children::Loaded(children) if children.is_empty())
     }
 }
 
@@ -212,11 +223,7 @@ impl<'a, K: Clone + Eq + Hash> TreeView<'a, K> {
                 load: Vec::new(),
             };
         }
-        let node_id = |key: &K| {
-            let mut hasher = DefaultHasher::new();
-            key.hash(&mut hasher);
-            id.with(("node", hasher.finish()))
-        };
+        let node_id = |key: &K| node_id(id, key);
         let before = self.state.selected.clone();
         let mut load = Vec::new();
         let mut focused = focused_key(ui, self.roots, &self.state.expanded, &node_id);
@@ -284,44 +291,63 @@ impl<K: Clone + Eq + Hash> Widget for TreeView<'_, K> {
     }
 }
 
-/// One visible node, in the order the tree shows them.
-struct Row<'n, K> {
-    node: &'n TreeNode<K>,
+/// One visible node, in the order a tree or treegrid shows them.
+pub(super) struct Row<'n, K> {
+    pub(super) node: &'n TreeNode<K>,
     /// The index of the parent's row.
-    parent: Option<usize>,
-    expanded: bool,
+    pub(super) parent: Option<usize>,
+    pub(super) expanded: bool,
+    /// Zero for a top-level node.
+    pub(super) level: usize,
+    /// Zero-based, among the node's siblings.
+    pub(super) position: usize,
+    /// How many siblings, the node with them.
+    pub(super) set_size: usize,
 }
 
 impl<K> Row<'_, K> {
-    fn key(&self) -> &K {
+    pub(super) fn key(&self) -> &K {
         &self.node.key
     }
 }
 
+/// The id of the node `key` in the tree or treegrid whose id is `base`.
+pub(super) fn node_id<K: Hash>(base: Id, key: &K) -> Id {
+    let mut hasher = DefaultHasher::new();
+    key.hash(&mut hasher);
+    base.with(("node", hasher.finish()))
+}
+
 /// The visible nodes of `roots`: every top-level node, and the children of
 /// each expanded parent whose children are loaded.
-fn rows<'n, K: Eq + Hash>(roots: &'n [TreeNode<K>], expanded: &HashSet<K>) -> Vec<Row<'n, K>> {
+pub(super) fn rows<'n, K: Eq + Hash>(
+    roots: &'n [TreeNode<K>],
+    expanded: &HashSet<K>,
+) -> Vec<Row<'n, K>> {
     fn push<'n, K: Eq + Hash>(
         rows: &mut Vec<Row<'n, K>>,
         nodes: &'n [TreeNode<K>],
-        parent: Option<usize>,
+        (parent, level): (Option<usize>, usize),
         expanded: &HashSet<K>,
     ) {
-        for node in nodes {
+        for (position, node) in nodes.iter().enumerate() {
             let index = rows.len();
             let open = node.is_parent() && expanded.contains(&node.key);
             rows.push(Row {
                 node,
                 parent,
                 expanded: open,
+                level,
+                position,
+                set_size: nodes.len(),
             });
             if let (true, Children::Loaded(children)) = (open, &node.children) {
-                push(rows, children, Some(index), expanded);
+                push(rows, children, (Some(index), level + 1), expanded);
             }
         }
     }
     let mut rows = Vec::new();
-    push(&mut rows, roots, None, expanded);
+    push(&mut rows, roots, (None, 0), expanded);
     rows
 }
 
@@ -444,7 +470,11 @@ fn press<K: Clone + Eq + Hash>(
 }
 
 /// Expand `parent`, and ask for its children when they are not loaded.
-fn expand<K: Clone + Eq + Hash>(state: &mut TreeState<K>, parent: &TreeNode<K>, load: &mut Vec<K>) {
+pub(super) fn expand<K: Clone + Eq + Hash>(
+    state: &mut TreeState<K>,
+    parent: &TreeNode<K>,
+    load: &mut Vec<K>,
+) {
     state.expanded.insert(parent.key.clone());
     if parent.children == Children::NotLoaded {
         load.push(parent.key.clone());
@@ -670,9 +700,8 @@ fn draw_row<K: Clone + Eq + Hash>(
     };
     let response = ui.interact(rect, (drawing.node_id)(&node.key), sense);
     let selected = drawing.state.selected.contains(&node.key);
-    let busy = expanded && node.children == Children::NotLoaded;
-    let empty =
-        expanded && matches!(&node.children, Children::Loaded(children) if children.is_empty());
+    let busy = node.is_busy(expanded);
+    let empty = node.shows_empty(expanded);
     response.widget_info(|| WidgetInfo::labeled(Role::TreeItem, true, &node.words));
     ui.ctx().accesskit_node_builder(response.id, |item| {
         item.set_level(level);
@@ -794,7 +823,7 @@ fn apply_click<K: Clone + Eq + Hash>(
 }
 
 /// Whether the visible node `key` is inside `parent`.
-fn is_inside<K: Eq>(rows: &[Row<'_, K>], key: &K, parent: &K) -> bool {
+pub(super) fn is_inside<K: Eq>(rows: &[Row<'_, K>], key: &K, parent: &K) -> bool {
     let mut at = rows.iter().position(|row| row.key() == key);
     while let Some(index) = at {
         at = rows[index].parent;
@@ -868,12 +897,14 @@ mod tests {
     }
 
     #[test]
-    fn a_row_knows_its_parent() {
+    fn a_row_knows_its_parent_level_position_and_set_size() {
         let roots = tree();
         let expanded = state(&[1, 3], &[]).expanded;
         let rows = rows(&roots, &expanded);
         let rasp = &rows[4];
         assert_eq!(rasp.node.key, 5);
+        assert_eq!((rasp.level, rasp.position, rasp.set_size), (2, 1, 2));
+        assert_eq!((rows[5].level, rows[5].position, rows[5].set_size), (0, 1, 4));
         assert_eq!(rasp.parent.map(|at| rows[at].node.key), Some(3));
         assert!(rows[0].expanded && !rows[5].expanded);
         assert!(is_inside(&rows, &5, &1));

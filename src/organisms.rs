@@ -21,6 +21,7 @@ mod grid;
 mod navigation;
 mod top_bar;
 mod tree;
+mod tree_grid;
 
 pub use calendar::{Calendar, CalendarWords};
 pub use combobox::{ComboboxField, ComboboxOption, ComboboxOutput};
@@ -30,6 +31,7 @@ pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse
 pub use top_bar::top_bar;
 pub(crate) use top_bar::top_bar_inset;
 pub use tree::{Children, TreeNode, TreeOutput, TreeState, TreeView};
+pub use tree_grid::{TreeGrid, TreeGridOutput};
 
 /// An action menu: Armature's `action_menu` organism, the WAI-ARIA Menu
 /// Button pattern.
@@ -1881,6 +1883,7 @@ impl<'a> DataTable<'a> {
             rows: row_ids,
             controls: ui.data(|data| data.get_temp(base.with("controls"))).unwrap_or_default(),
             columns: self.columns,
+            row_focus: false,
         };
         let grid = self.is_grid();
         let last = Pos {

@@ -77,6 +77,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::TreeGrid` and `TreeGridOutput`, Armature's treegrid, as the
+  contract's "Treegrid" sets it: the tree view's `TreeNode`s and
+  `TreeState` in rows, with the application's cells in columns. Rows and
+  cells both take the focus, with one Tab stop: on a row the tree keys
+  apply, in a cell the grid keys apply. It is single-select, with Enter or
+  Space; the application sorts rows within each parent when a heading
+  reports `TreeGridOutput::sort`. A parent not loaded is busy until its
+  children arrive. "Loading", "Empty" and "No records to display." are
+  parameters. A click on a chevron keeps the focus where it was, as does a
+  row opening or closing above a control in a cell.
 - `organisms::TreeView`, Armature's tree view, as the contract's "Tree
   view" sets it: nested `TreeNode`s the application owns, expanded and
   selected as its `TreeState` says, single-select or `multi_select`, with

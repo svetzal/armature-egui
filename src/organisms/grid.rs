@@ -188,6 +188,9 @@ pub(super) struct GridIds<'a> {
     /// and column, from the previous frame.
     pub(super) controls: Vec<(Option<Id>, usize, Id)>,
     pub(super) columns: &'a [Column<'a>],
+    /// Whether grid column 0 is the row itself, as in a treegrid, so the
+    /// columns start at grid column 1.
+    pub(super) row_focus: bool,
 }
 
 impl GridIds<'_> {
@@ -211,9 +214,27 @@ impl GridIds<'_> {
             .map(|(.., control)| *control)
     }
 
-    /// The widget that takes the focus for the cell at `pos`.
+    /// The column at grid column `col`.
+    fn column(&self, col: usize) -> Option<&Column<'_>> {
+        let index = if self.row_focus {
+            col.checked_sub(1)?
+        } else {
+            col
+        };
+        self.columns.get(index)
+    }
+
+    /// The widget that takes the focus for row `row` itself in a treegrid.
+    pub(super) fn row(&self, row: usize) -> Id {
+        self.base.with(("row", self.row_key(row)))
+    }
+
+    /// The widget that takes the focus for the cell, or the treegrid row, at
+    /// `pos`.
     pub(super) fn target(&self, pos: Pos) -> Id {
-        if pos.row == 0 && self.columns[pos.col].sort_key.is_some() {
+        if self.row_focus && pos.col == 0 {
+            self.row(pos.row)
+        } else if pos.row == 0 && self.column(pos.col).is_some_and(|c| c.sort_key.is_some()) {
             self.sort(pos.col)
         } else {
             self.control(pos).unwrap_or_else(|| self.cell(pos))
@@ -227,7 +248,8 @@ impl GridIds<'_> {
             None => 0,
             Some(id) => self.rows.iter().position(|row| *row == id)? + 1,
         };
-        (col < self.columns.len()).then_some(Pos { row, col })
+        let shown = self.column(col).is_some() || (self.row_focus && col == 0 && row > 0);
+        shown.then_some(Pos { row, col })
     }
 }
 
