@@ -960,6 +960,9 @@ pub struct Input<'a> {
     bounds: Bounds<'a>,
     invalid: bool,
     rows: Option<usize>,
+    /// Whether Enter leaves a single line with the focus, as in a browser,
+    /// where egui's single line gives the focus up.
+    enter_keeps_focus: bool,
 }
 
 /// An input's `min`, `max` and `step`, as HTML's.
@@ -1116,6 +1119,7 @@ impl<'a> Input<'a> {
             bounds: Bounds::default(),
             invalid: false,
             rows: None,
+            enter_keeps_focus: false,
         }
     }
 
@@ -1186,6 +1190,13 @@ impl<'a> Input<'a> {
         self
     }
 
+    /// Keep the focus on Enter, where egui's single line gives it up as its
+    /// submit, for a control that reports Enter itself.
+    pub(crate) fn enter_keeps_focus(mut self) -> Self {
+        self.enter_keeps_focus = true;
+        self
+    }
+
     /// Mark the value invalid. Say why in words beside the input.
     pub fn invalid(mut self, invalid: bool) -> Self {
         self.invalid = invalid;
@@ -1239,6 +1250,9 @@ impl egui::Widget for Input<'_> {
                 ));
             if let Some(placeholder) = self.placeholder {
                 edit = edit.hint_text(placeholder);
+            }
+            if self.enter_keeps_focus {
+                edit = edit.return_key(None);
             }
             // egui paints the hint in the weak text colour, which Armature
             // has as muted.

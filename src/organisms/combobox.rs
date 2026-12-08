@@ -66,7 +66,7 @@ type Options<'a, K> = Box<dyn FnMut(&str) -> Vec<ComboboxOption<K>> + 'a>;
 /// only shown, and is the input's active descendant. Only Enter on an option,
 /// or a click on it, chooses it; Tab never does. Enter with the popup open
 /// and no option in visual focus closes it; with the popup closed, Enter is
-/// left to the input, which gives up the focus as a submit. Escape closes the
+/// reported as [`ComboboxOutput::submitted`] and the focus stays. Escape closes the
 /// popup, and on a closed popup empties the input and clears the choice.
 ///
 /// Leaving the field closes the popup; an empty input clears the choice, and
@@ -256,9 +256,11 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
     }
 
     /// Act on this frame's keys while the input has the focus, before the
-    /// input sees them. Returns whether the choice changed.
-    fn keys(&mut self, ui: &Ui, state: &mut State, options: &[ComboboxOption<K>]) -> bool {
+    /// input sees them. Returns whether the choice changed and whether
+    /// Enter on the closed popup asked to submit.
+    fn keys(&mut self, ui: &Ui, state: &mut State, options: &[ComboboxOption<K>]) -> (bool, bool) {
         let mut changed = false;
+        let mut submitted = false;
         for (key, modifiers) in keys::pressed(ui) {
             let alone = modifiers.is_none();
             let alt = modifiers == Modifiers::ALT;
@@ -279,6 +281,7 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
                         None => state.close(),
                     }
                 }
+                Key::Enter if alone => submitted = true,
                 Key::Escape if alone && state.open => state.close(),
                 Key::Escape if alone && self.clearable(state) => {
                     changed |= self.clear_choice(state);
@@ -293,7 +296,7 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
                 ui.input_mut(|input| input.consume_key(modifiers, key));
             }
         }
-        changed
+        (changed, submitted)
     }
 
     /// Leave the field: close the popup, and clear the choice if the input
@@ -362,7 +365,8 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
                 let height = foundations::control_height(ui);
                 let field = atoms::Input::new(self.id_salt, &mut state.words)
                     .labelled_by(label.id)
-                    .invalid(self.error.is_some());
+                    .invalid(self.error.is_some())
+                    .enter_keeps_focus();
                 let input = ui.allocate_ui(egui::vec2(width, height), |ui| ui.add(field)).inner;
                 let clear =
                     clearable.then(|| ui.add(IconButton::new(self.clear, Icon::X).tab_stop(false)));
@@ -375,13 +379,33 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
     }
 }
 
+/// What a [`ComboboxField`] reported in a frame, from
+/// [`ComboboxField::show_output`].
+#[derive(Debug)]
+pub struct ComboboxOutput {
+    /// The input's response, changed when the choice changes.
+    pub response: Response,
+    /// Whether the person pressed Enter on the closed popup, which submits
+    /// the form the field is in, as Enter in a text input does.
+    pub submitted: bool,
+}
+
 impl<K: Clone + PartialEq> Widget for ComboboxField<'_, K> {
     /// Returns the input's response, changed when the choice changes.
-    fn ui(mut self, ui: &mut Ui) -> Response {
+    fn ui(self, ui: &mut Ui) -> Response {
+        self.show_output(ui).response
+    }
+}
+
+impl<K: Clone + PartialEq> ComboboxField<'_, K> {
+    /// Draw the field. Returns its response and whether Enter asked to
+    /// submit.
+    pub fn show_output(mut self, ui: &mut Ui) -> ComboboxOutput {
         let id = ui.make_persistent_id(self.id_salt);
         let popup_id = id.with("popup");
         let mut state = ui.data(|data| data.get_temp::<State>(id)).unwrap_or_default();
         let mut changed = false;
+        let mut submitted = false;
         let typed_before = state.words.clone();
         // The application can set the choice, and the input then shows it.
         let chosen_words = self.chosen.as_ref().map(|option| option.words.clone());
@@ -406,7 +430,9 @@ impl<K: Clone + PartialEq> Widget for ComboboxField<'_, K> {
         if focused {
             options = (self.options)(&state.words);
             state.show(&options);
-            changed |= self.keys(ui, &mut state, &options);
+            let (chose, submits) = self.keys(ui, &mut state, &options);
+            changed |= chose;
+            submitted = submits;
         }
         let set_by_code = state.words != typed_before;
         let (mut input, clear) = self.field(ui, &mut state);
@@ -461,7 +487,10 @@ impl<K: Clone + PartialEq> Widget for ComboboxField<'_, K> {
         if changed {
             input.mark_changed();
         }
-        input
+        ComboboxOutput {
+            response: input,
+            submitted,
+        }
     }
 }
 

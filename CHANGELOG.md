@@ -88,7 +88,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no padding and the overlay shadow. Rows are a line of base text and,
   when the options have details, a muted line of small text; eight show,
   then the list scrolls, and a polite status counts them. Escape is taken
-  only when it closes the popup or clears, and otherwise passes on.
+  only when it closes the popup or clears, and otherwise passes on. Enter
+  on a closed popup keeps the focus, and `show_output` reports it as
+  `ComboboxOutput::submitted`.
 - `molecules::Breadcrumb`: Armature's breadcrumb, as its contract section
   sets it. A navigation landmark named "Breadcrumb" with a list of the
   pages: links to the pages above the current one, in Tab order, and the
