@@ -69,6 +69,16 @@ impl<'a> IconButton<'a> {
         self.button = self.button.pressed(pressed);
         self
     }
+
+    /// While `held`, draw the disabled treatment and report the button
+    /// disabled, but keep it a Tab stop that does nothing: for a control the
+    /// contract keeps focusable when it is disabled.
+    pub(crate) fn held_disabled(mut self, held: bool) -> Self {
+        if held {
+            self.button = self.button.held_disabled();
+        }
+        self
+    }
 }
 
 impl Widget for IconButton<'_> {

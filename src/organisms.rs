@@ -11,9 +11,11 @@ use egui::{
     Role, Sense, Stroke, Ui, Vec2, accesskit,
 };
 
+mod calendar;
 mod navigation;
 mod top_bar;
 
+pub use calendar::{Calendar, CalendarWords};
 pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
 pub use top_bar::top_bar;

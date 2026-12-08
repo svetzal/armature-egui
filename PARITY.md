@@ -33,6 +33,7 @@ They set the build order of the missing components.
 | `tab` | `atoms::Tab` | Built | |
 | `label` | `atoms::label` | Built | `visually_hidden` is `accessible_name` on the control. |
 | `status` | `atoms::status` | Built | |
+| `calendar_day` | inside `organisms::Calendar` | Built | Contract: "Calendar". A day is drawn by the calendar, not offered on its own: egui has no use for a lone day cell. |
 
 ## Layouts
 
@@ -71,6 +72,8 @@ They set the build order of the missing components.
 | `panel` | `organisms::panel` | Built | |
 | `action_menu` | `organisms::ActionMenu` | Built | |
 | `data_table` | `organisms::DataTable` | Built | Headings stay in view while the rows scroll, and scroll with them while the focus is in the table, as Armature's `:focus-within` rule does. |
+| `calendar` | `organisms::Calendar` | Built | Contract: "Calendar". The application owns the month (`dates::Month`) and the selected day (`dates::Date`); today comes from `dates::today`, the local date unless `dates::set_today` gives one, where Phoenix takes `today` as an attribute. The words are `CalendarWords`, Monday first as Armature's. A day out of the Tab order still takes the focus from assistive technology, as a browser's `tabindex="-1"` does. Headless side-by-side, light and dark: the same 224 by 218 size, cells, today ring, selected fill, disabled line, adjacent-month days, focus ring and disabled month button. The heading differs: Phoenix's catalogue draws it at 20 points because the panel's `h2` rule outranks `.armature-calendar-heading`; egui draws the 14 points that rule names. |
+| `date_picker` | | Missing | Contract: "Date picker". Next. |
 | `inspector` | `organisms::Inspector` | Built | Link-to-its-id becomes `Inspector::focus`, which the templates' skip link uses. |
 
 ## Templates
@@ -106,9 +109,9 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 47 |
+| Built | 49 |
 | Built, gaps | 2 |
-| Missing | 0 |
+| Missing | 1 |
 | Web only | 0 |
 
 ## Accessibility on macOS
