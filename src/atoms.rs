@@ -985,8 +985,10 @@ pub enum InputType {
     /// Backspace and Delete empty it. While a part is empty, or the parts
     /// make no real date, the value is empty.
     Date,
-    /// A time of day on a 24-hour clock, as `14:30`, or `14:30:05` when the
-    /// value has seconds, edited in its parts as [`InputType::Date`] is.
+    /// A time of day on a 24-hour clock, as `14:30` or `14:30:05`, edited in
+    /// its parts as [`InputType::Date`] is. It shows seconds when the
+    /// value's seconds are not zero, or when [`Input::step`] is not a whole
+    /// number of minutes.
     Time,
 }
 
@@ -1136,6 +1138,9 @@ impl<'a> Input<'a> {
     /// How far Up and Down step a number input, as HTML's `step`, counted
     /// from [`Input::min`] or else from zero. Default one; a step that is not
     /// above zero is one.
+    ///
+    /// For a time, as HTML's, the step is in seconds, and a step that is not
+    /// a whole number of minutes shows a seconds part.
     pub fn step(mut self, step: f64) -> Self {
         self.bounds.step = Some(step);
         self
@@ -1170,7 +1175,9 @@ impl egui::Widget for Input<'_> {
         let response = if let Some(format) = parts.filter(|_| ui.is_enabled()) {
             let current = crate::dates::today(ui.ctx()).year();
             let years = crate::dates::Years::of(self.bounds.min, self.bounds.max, current);
-            crate::segmented::show(ui, id, self.value, format, years, p)
+            // A time's step is in seconds, as HTML's.
+            let seconds = self.bounds.step.is_some_and(|step| step % 60.0 > 0.0);
+            crate::segmented::show(ui, id, self.value, format, seconds, years, p)
         } else if ui.is_enabled() {
             let edit = match self.rows {
                 Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),

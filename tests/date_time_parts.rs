@@ -173,7 +173,10 @@ fn tab_leaves_after_the_last_part_and_shift_tab_before_the_first() {
 fn typing_fills_each_part_and_moves_to_the_next() {
     let mut harness = input(InputType::Date, "", None, None);
     focus(&mut harness, "Year");
-    type_digits(&mut harness, "20280315");
+    type_digits(&mut harness, "2028");
+    assert_eq!(focused_part(&harness).as_deref(), Some("Year"), "a year takes six digits");
+    press(&mut harness, &[Key::Tab]);
+    type_digits(&mut harness, "0315");
     assert_eq!(harness.state(), "2028-03-15");
     assert_eq!(focused_part(&harness).as_deref(), Some("Day"));
 }
@@ -212,7 +215,7 @@ fn typing_starts_again_after_an_arrow_a_backspace_or_leaving_the_part() {
 }
 
 #[test]
-fn backspace_empties_the_part_and_the_value() {
+fn backspace_empties_a_time_part_and_the_value() {
     let mut harness = input(InputType::Time, "10:30", None, None);
     focus(&mut harness, "Minutes");
     press(&mut harness, &[Key::Backspace]);
@@ -252,7 +255,7 @@ fn each_part_is_a_spin_button_inside_the_date_input() {
     assert_eq!(
         parts,
         [
-            ("Year".to_owned(), Some(2028.0), Some(9999.0)),
+            ("Year".to_owned(), Some(2028.0), Some(275_760.0)),
             ("Month".to_owned(), Some(3.0), Some(12.0)),
             ("Day".to_owned(), Some(15.0), Some(31.0)),
         ]
@@ -325,4 +328,190 @@ fn an_empty_year_with_no_bounds_steps_to_the_current_year() {
     press(&mut harness, &[Key::ArrowUp]);
     let year = harness.get_by_role_and_label(Role::SpinButton, "Year");
     assert_eq!(year.accesskit_node().value().as_deref(), Some("2031"));
+}
+
+// Armature's date-time-parts.spec.js, case by case.
+
+/// The words part `name` shows.
+fn part(harness: &Harness<'_, String>, name: &str) -> String {
+    harness
+        .get_by_role_and_label(Role::SpinButton, name)
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+}
+
+fn part_names(harness: &Harness<'_, String>) -> Vec<String> {
+    harness
+        .query_all_by_role(Role::SpinButton)
+        .filter_map(|part| part.accesskit_node().label())
+        .collect()
+}
+
+#[test]
+fn a_digit_that_completes_a_month_moves_on_to_the_next_part() {
+    let mut harness = input(InputType::Date, "", None, None);
+    focus(&mut harness, "Month");
+    type_digits(&mut harness, "27");
+    assert_eq!((part(&harness, "Month"), part(&harness, "Day")), ("02".into(), "07".into()));
+}
+
+#[test]
+fn a_1_waits_for_a_second_digit_which_completes_the_month() {
+    let mut harness = input(InputType::Date, "", None, None);
+    focus(&mut harness, "Month");
+    type_digits(&mut harness, "1");
+    assert_eq!(part(&harness, "Month"), "01");
+    type_digits(&mut harness, "1");
+    assert_eq!(part(&harness, "Month"), "11");
+}
+
+#[test]
+fn the_year_takes_up_to_six_digits_so_four_digits_stay_in_the_year() {
+    let mut harness = input(InputType::Date, "", None, None);
+    focus(&mut harness, "Year");
+    type_digits(&mut harness, "2028");
+    assert_eq!(part(&harness, "Year"), "2028");
+    type_digits(&mut harness, "1");
+    assert_eq!(part(&harness, "Year"), "20281");
+    type_digits(&mut harness, "0");
+    assert_eq!(part(&harness, "Year"), "202810");
+    type_digits(&mut harness, "5");
+    assert_eq!(
+        (part(&harness, "Year"), part(&harness, "Month")),
+        ("202810".into(), "05".into())
+    );
+}
+
+#[test]
+fn a_digit_that_completes_an_hour_moves_on_to_the_minute() {
+    let mut harness = input(InputType::Time, "", None, None);
+    focus(&mut harness, "Hours");
+    type_digits(&mut harness, "945");
+    assert_eq!((part(&harness, "Hours"), part(&harness, "Minutes")), ("09".into(), "45".into()));
+}
+
+#[test]
+fn backspace_and_delete_empty_the_whole_focused_part_and_the_value() {
+    for key in [Key::Backspace, Key::Delete] {
+        let mut harness = date("2028-03-15");
+        focus(&mut harness, "Year");
+        press(&mut harness, &[key]);
+        assert_eq!(part(&harness, "Year"), "yyyy", "{key:?}");
+        assert_eq!(part(&harness, "Month"), "03", "{key:?}");
+        assert_eq!(harness.state(), "", "{key:?}");
+    }
+}
+
+#[test]
+fn an_empty_month_day_or_hour_goes_to_its_least_on_up_and_greatest_on_down() {
+    for (kind, name, least, greatest) in [
+        (InputType::Date, "Month", "01", "12"),
+        (InputType::Date, "Day", "01", "31"),
+        (InputType::Time, "Hours", "00", "23"),
+    ] {
+        let mut harness = input(kind, "", None, None);
+        focus(&mut harness, name);
+        press(&mut harness, &[Key::ArrowUp]);
+        assert_eq!(part(&harness, name), least, "{name}");
+        press(&mut harness, &[Key::Backspace, Key::ArrowDown]);
+        assert_eq!(part(&harness, name), greatest, "{name}");
+    }
+}
+
+#[test]
+fn an_empty_minute_goes_to_00_on_up_and_59_on_down() {
+    let mut harness = input(InputType::Time, "09:15", None, None);
+    focus(&mut harness, "Minutes");
+    press(&mut harness, &[Key::Backspace, Key::ArrowUp]);
+    assert_eq!(harness.state(), "09:00");
+    press(&mut harness, &[Key::Backspace, Key::ArrowDown]);
+    assert_eq!(harness.state(), "09:59");
+}
+
+#[test]
+fn an_empty_year_goes_to_a_bound_year_or_the_current_year() {
+    for (case, min, max, up, down) in [
+        ("no bounds", None, None, "2031", "2031"),
+        ("both bounds", Some("2027-03-05"), Some("2029-06-20"), "2027", "2029"),
+        ("only a min, before now", Some("2027-03-05"), None, "2027", "2031"),
+        ("only a min, after now", Some("2035-01-01"), None, "2035", "275760"),
+        ("only a max, after now", None, Some("2035-01-01"), "2031", "2035"),
+        ("only a max, before now", None, Some("2029-06-20"), "0001", "2029"),
+    ] {
+        let mut harness = input(InputType::Date, "", min, max);
+        armature_egui::dates::set_today(&harness.ctx, armature_egui::dates::Date::new(2031, 6, 1));
+        focus(&mut harness, "Year");
+        press(&mut harness, &[Key::ArrowUp]);
+        assert_eq!(part(&harness, "Year"), up, "{case}");
+        press(&mut harness, &[Key::Backspace, Key::ArrowDown]);
+        assert_eq!(part(&harness, "Year"), down, "{case}");
+    }
+}
+
+#[test]
+fn the_day_wraps_from_31_to_1_whatever_the_month() {
+    let mut harness = input(InputType::Date, "2028-02-28", None, None);
+    focus(&mut harness, "Day");
+    let mut seen = vec![];
+    for key in [
+        Key::ArrowUp,
+        Key::ArrowUp,
+        Key::ArrowUp,
+        Key::ArrowUp,
+        Key::ArrowDown,
+    ] {
+        press(&mut harness, &[key]);
+        seen.push((part(&harness, "Day"), harness.state().clone()));
+    }
+    let expected = [
+        ("29", "2028-02-29"),
+        ("30", ""),
+        ("31", ""),
+        ("01", "2028-02-01"),
+        ("31", ""),
+    ];
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|(day, value)| ((*day).to_owned(), (*value).to_owned()))
+        .collect();
+    assert_eq!(seen, expected);
+}
+
+#[test]
+fn changing_the_month_never_changes_the_day() {
+    let mut harness = input(InputType::Date, "2028-01-31", None, None);
+    focus(&mut harness, "Month");
+    press(&mut harness, &[Key::ArrowUp]);
+    assert_eq!(
+        (part(&harness, "Month"), part(&harness, "Day"), harness.state().clone()),
+        ("02".into(), "31".into(), String::new())
+    );
+    press(&mut harness, &[Key::ArrowUp]);
+    assert_eq!(harness.state(), "2028-03-31");
+}
+
+#[test]
+fn a_time_shows_seconds_for_seconds_that_are_not_zero_or_a_step_that_is_not_whole_minutes() {
+    for (value, step, shown) in [
+        ("10:30:15", None, true),
+        ("10:30", None, false),
+        ("10:30:00", None, false),
+        ("10:30", Some(1.0), true),
+        ("10:30", Some(900.0), false),
+    ] {
+        let harness = harness().build_ui_state(
+            move |ui, value: &mut String| {
+                let mut input =
+                    Input::new("when", value).accessible_name("When").input_type(InputType::Time);
+                if let Some(step) = step {
+                    input = input.step(step);
+                }
+                ui.add(input);
+            },
+            value.to_owned(),
+        );
+        assert_eq!(part_names(&harness).contains(&"Seconds".to_owned()), shown, "{value} {step:?}");
+        assert_eq!(harness.state(), value, "the value stays as given");
+    }
 }
