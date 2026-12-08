@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An input's and a text area's placeholder is painted in Armature's muted
+  colour, as the contract's "Text field and textarea" sets. It was egui's
+  weak text colour.
 - A date or time `Input` is edited in parts, as Armature's contract,
   "Number, date and time fields", sets it: year, month and day, or hours
   and minutes (and seconds when the value has them). Each part is a Tab

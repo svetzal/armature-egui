@@ -1199,7 +1199,13 @@ impl egui::Widget for Input<'_> {
             if let Some(placeholder) = self.placeholder {
                 edit = edit.hint_text(placeholder);
             }
-            ui.add(edit)
+            // egui paints the hint in the weak text colour, which Armature
+            // has as muted.
+            ui.scope(|ui| {
+                ui.visuals_mut().weak_text_color = Some(p.muted);
+                ui.add(edit)
+            })
+            .inner
         } else {
             disabled_input(ui, id, self.value, self.rows.unwrap_or(1), p)
         };
