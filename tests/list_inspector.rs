@@ -620,3 +620,22 @@ fn toolbar_actions_that_do_not_fit_move_under_the_search_at_the_trailing_end() {
     assert!((add.top() - search.bottom() - 12.0).abs() < 0.5, "12 below: {add:?} {search:?}");
     assert!((add.right() - (420.0 - 8.0 - 1.0 - 16.0)).abs() < 0.5, "{add:?}");
 }
+
+#[test]
+fn the_focused_row_keeps_the_focus_when_rows_arrive_above_it() {
+    let mut harness = window(App::new(&RECORDS));
+    harness.get_by_role_and_label(Role::ListBoxOption, "Birch").click();
+    harness.run();
+    assert_eq!(focused_row(&harness).as_deref(), Some("Birch"));
+    harness
+        .state_mut()
+        .records
+        .splice(0..0, [(5, "Ash", "Pinnate"), (6, "Aspen", "Clonal")]);
+    harness.run();
+    harness.run();
+    assert_eq!(focused_row(&harness).as_deref(), Some("Birch"));
+    assert_eq!(harness.state().selected, Some(2));
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert_eq!(focused_row(&harness).as_deref(), Some("Alder"), "the keys go on from Birch");
+}
