@@ -19,7 +19,8 @@
 //! - [`molecules`]: page headings, fields, sliders, notices, the theme switch, list rows
 //!   and empty states.
 //! - [`organisms`]: side and grouped navigation, the top bar, menus, dialogs,
-//!   sheets, tabs, toasts, the data table, the tree view and the treegrid.
+//!   sheets, tabs, toasts, the data table, the tree view, the treegrid and the
+//!   feed.
 //! - [`templates`]: the application shell, and complete workflows, such as a
 //!   searchable list with details.
 //!

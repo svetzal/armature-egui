@@ -22,7 +22,8 @@ use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::organisms::{
-    Children, ComboboxField, ComboboxOption, TreeGrid, TreeNode, TreeState, TreeView,
+    Children, ComboboxField, ComboboxOption, Feed, FeedArticle, FeedEnd, TreeGrid, TreeNode,
+    TreeState, TreeView,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -151,6 +152,74 @@ struct Gallery {
     list_share: u8,
     progress: Progressing,
     order: Order,
+    activity: Activity,
+}
+
+/// The catalogue's activity stream: entries `first` to `last` of the
+/// `latest`, less the dismissed ones, and the mentions.
+struct Activity {
+    first: u32,
+    last: u32,
+    latest: u32,
+    loading: Option<FeedEnd>,
+    dismissed: Vec<u32>,
+    mentions: Vec<u32>,
+}
+
+/// Activity entries arrive four at a time.
+const FEED_PAGE: u32 = 4;
+const FEED_PEOPLE: [&str; 5] = [
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper",
+    "Radia Perlman",
+    "Edsger Dijkstra",
+];
+const FEED_ACTIONS: [&str; 6] = [
+    "updated the March invoice",
+    "commented on the release plan",
+    "closed the billing question",
+    "added a contact to Northwind",
+    "uploaded the signed agreement",
+    "moved the review to Thursday",
+];
+
+/// One activity entry's byline and body words.
+fn entry_words(number: u32) -> (String, String) {
+    let person = FEED_PEOPLE[number as usize % FEED_PEOPLE.len()];
+    let action = FEED_ACTIONS[number as usize % FEED_ACTIONS.len()];
+    (format!("Entry {number}, {person}"), format!("{person} {action}."))
+}
+
+/// A feed of the activity `entries`, each with a Dismiss button. Returns
+/// what the person asked for and the entry they dismissed.
+fn entry_feed(
+    ui: &mut egui::Ui,
+    feed: Feed<'_>,
+    entries: &[u32],
+) -> (Option<FeedEnd>, Option<u32>) {
+    let words: Vec<(String, String)> = entries.iter().map(|n| entry_words(*n)).collect();
+    let articles: Vec<_> = entries
+        .iter()
+        .zip(&words)
+        .map(|(n, (byline, body))| FeedArticle {
+            key: *n,
+            label: byline,
+            description: body,
+        })
+        .collect();
+    let mut dismissed = None;
+    let shown = feed.show(ui, &articles, |ui, at| {
+        let (byline, body) = &words[at];
+        // The space a browser puts around the catalogue's paragraph.
+        ui.spacing_mut().item_spacing.y = foundations::TEXT_BASE;
+        ui.add(Paragraph::new(byline));
+        ui.add(Paragraph::new(body));
+        if atoms::button(ui, "Dismiss", ButtonVariant::Secondary).clicked() {
+            dismissed = Some(entries[at]);
+        }
+    });
+    (shown.load, dismissed)
 }
 
 /// The order form the gallery's typed inputs fill in.
@@ -388,6 +457,14 @@ impl Default for Gallery {
                 kinds: [false, true, false, false, false, false],
                 month: Month::of(dates::today(&egui::Context::default())),
                 delivery_day: None,
+            },
+            activity: Activity {
+                first: 17,
+                last: 24,
+                latest: 30,
+                loading: None,
+                dismissed: Vec::new(),
+                mentions: vec![1, 2],
             },
         }
     }
@@ -769,6 +846,55 @@ impl Gallery {
         );
     }
 
+    /// The catalogue's activity feed, which loads four entries at a time at
+    /// either end, and a feed of mentions that empties to "No items".
+    fn activity(&mut self, ui: &mut egui::Ui) {
+        let activity = &mut self.activity;
+        panel(
+            ui,
+            "Activity",
+            |_| (),
+            |ui| {
+                let entries: Vec<u32> = (activity.first..=activity.last)
+                    .filter(|n| !activity.dismissed.contains(n))
+                    .collect();
+                let feed = Feed::new("activity", "Activity")
+                    .more(activity.first > 1, activity.last < activity.latest)
+                    .loading(activity.loading);
+                let (load, dismissed) = entry_feed(ui, feed, &entries);
+                if load.is_some() {
+                    activity.loading = load;
+                }
+                activity.dismissed.extend(dismissed);
+                ui.horizontal(|ui| {
+                    let arrive = ui.add_enabled_ui(activity.loading.is_some(), |ui| {
+                        atoms::button(ui, "Finish loading", ButtonVariant::Secondary)
+                    });
+                    if arrive.inner.clicked() {
+                        match activity.loading.take() {
+                            Some(FeedEnd::Before) => {
+                                activity.first = activity.first.saturating_sub(FEED_PAGE).max(1);
+                            }
+                            Some(FeedEnd::After) => {
+                                activity.last = (activity.last + FEED_PAGE).min(activity.latest);
+                            }
+                            None => {}
+                        }
+                    }
+                    if atoms::button(ui, "Add an entry", ButtonVariant::Secondary).clicked() {
+                        if activity.last == activity.latest {
+                            activity.last += 1;
+                        }
+                        activity.latest += 1;
+                    }
+                });
+                let (_, dismissed) =
+                    entry_feed(ui, Feed::new("mentions", "Mentions"), &activity.mentions);
+                activity.mentions.retain(|n| Some(*n) != dismissed);
+            },
+        );
+    }
+
     /// A tree of folders; the archive's load from a pretend server.
     fn folders(&mut self, ui: &mut egui::Ui) {
         let folders = &mut self.folders;
@@ -1010,6 +1136,8 @@ impl eframe::App for Gallery {
                 self.table(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.trees(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.activity(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);

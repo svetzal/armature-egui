@@ -93,6 +93,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::Feed`, Armature's `feed` organism, as the contract's "Feed"
+  sets it: the APG Feed. The application owns the articles, as
+  `FeedArticle`s with a key and the label and description words, and draws
+  each one; it says whether it has more at each end. Each article is a Tab
+  stop before its controls. Page Down and Page Up move between articles and,
+  past an end with more, ask for more through `FeedOutput::load` and move
+  on when it arrives; Ctrl+End and Ctrl+Home leave the feed; a text input
+  keeps these keys. The focus or a scroll reaching an end asks once; while
+  `loading` is set, the feed is busy and shows a spinner at that end. The
+  articles in view keep their place as articles arrive, a feed at its end
+  stays there, and the focus moves to the next article when the focused one
+  leaves. "No items" when empty. A Feed node with its label and busy state,
+  and Article nodes with their position, and the size once nothing more can
+  load.
+
 - `atoms::Meter`, Armature's `meter` atom, as the contract's "Meter" sets
   it: a value in a known range under its label, with the value words, the
   rounded percentage unless given, in muted tabular figures. The bar is
