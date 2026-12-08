@@ -16,6 +16,7 @@ use armature_egui::molecules::{
     RadioGroup, RadioOption, RecordHeader, SelectField, SwitchField, ThemeSwitchLabels,
     collapsible, facts, page_heading, record_header,
 };
+use armature_egui::molecules::{ComboboxField, ComboboxOption};
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
@@ -154,6 +155,8 @@ struct Order {
     /// The breadcrumb page last followed.
     followed: Option<&'static str>,
     email: String,
+    /// The customer chosen in the combobox.
+    customer: Option<ComboboxOption<u32>>,
     /// The date picker's value.
     due: String,
     kinds: [bool; 6],
@@ -249,6 +252,7 @@ impl Default for Gallery {
                 pickup: "2026-04-15T16:00".to_owned(),
                 followed: None,
                 email: String::new(),
+                customer: None,
                 due: String::new(),
                 kinds: [false, true, false, false, false, false],
                 month: Month::of(dates::today(&egui::Context::default())),
@@ -256,6 +260,28 @@ impl Default for Gallery {
             },
         }
     }
+}
+
+/// The gallery's customers whose names contain `words`, ignoring case.
+fn customers(words: &str) -> Vec<ComboboxOption<u32>> {
+    const CUSTOMERS: [(u32, &str, &str); 10] = [
+        (1, "Aurora Tree Farm", "Uxbridge"),
+        (2, "Bayview Landscaping", "Whitby"),
+        (3, "Cedar Hollow Nursery", "Port Perry"),
+        (4, "Durham Parks", "Oshawa"),
+        (5, "Elm Street Co-op", "Ajax"),
+        (6, "Forest Glen Gardens", "Pickering"),
+        (7, "Greenbelt Growers", "Clarington"),
+        (8, "Harbour Orchards", "Bowmanville"),
+        (9, "Ironwood Arborists", "Brooklin"),
+        (10, "Juniper Ridge Estates", "Scugog"),
+    ];
+    let words = words.to_lowercase();
+    CUSTOMERS
+        .iter()
+        .filter(|(_, name, _)| name.to_lowercase().contains(&words))
+        .map(|(key, name, town)| ComboboxOption::new(*key, *name).detail(*town))
+        .collect()
 }
 
 impl Gallery {
@@ -386,6 +412,10 @@ impl Gallery {
                 Field::new("email", "Email", &mut order.email)
                     .input_type(InputType::Email)
                     .placeholder("name@example.com"),
+            );
+            left.add(
+                ComboboxField::new("customer", "Customer", &mut order.customer, customers)
+                    .hint("Type part of a name, then choose with Enter or a click."),
             );
             let today = dates::today(left.ctx());
             left.add(

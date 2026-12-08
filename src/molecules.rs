@@ -18,7 +18,9 @@ use egui::{
 use std::sync::Arc;
 
 mod breadcrumb;
+mod combobox;
 pub use breadcrumb::Breadcrumb;
+pub use combobox::{ComboboxField, ComboboxOption};
 
 /// A square, icon-only action with a required name: Armature's
 /// `icon_button` molecule.
@@ -86,6 +88,12 @@ impl<'a> IconButton<'a> {
     /// Give the button a known id, so its owner can move the focus to it.
     pub(crate) fn id(mut self, id: egui::Id) -> Self {
         self.button = self.button.id(id);
+        self
+    }
+
+    /// Whether Tab can reach the button, as [`atoms::Button`]'s.
+    pub(crate) fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.button = self.button.tab_stop(tab_stop);
         self
     }
 }

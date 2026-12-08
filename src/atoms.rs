@@ -63,6 +63,9 @@ pub struct Button<'a> {
     pressed: Option<bool>,
     id: Option<egui::Id>,
     busy: bool,
+    /// [`Sense::click`], or [`Sense::CLICK`] for a button that is not a
+    /// Tab stop.
+    sense: Sense,
 }
 
 impl<'a> Button<'a> {
@@ -79,6 +82,7 @@ impl<'a> Button<'a> {
             pressed: None,
             id: None,
             busy: false,
+            sense: Sense::click(),
         }
     }
 
@@ -138,6 +142,17 @@ impl<'a> Button<'a> {
     /// Give the button a known id, so its owner can move the focus to it.
     pub(crate) fn id(mut self, id: egui::Id) -> Self {
         self.id = Some(id);
+        self
+    }
+
+    /// Whether Tab can reach the button. A helper inside another control,
+    /// as a combobox's Clear button, takes clicks but not the focus.
+    pub(crate) fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.sense = if tab_stop {
+            Sense::click()
+        } else {
+            Sense::CLICK
+        };
         self
     }
 
@@ -266,9 +281,9 @@ impl egui::Widget for Button<'_> {
         let (rect, mut response) = match self.id {
             Some(id) => {
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-                (rect, ui.interact(rect, id, Sense::click()))
+                (rect, ui.interact(rect, id, self.sense))
             }
-            None => ui.allocate_exact_size(size, Sense::click()),
+            None => ui.allocate_exact_size(size, self.sense),
         };
         let acts = enabled && !self.busy;
         response.widget_info(|| {

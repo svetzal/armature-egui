@@ -72,6 +72,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::ComboboxField` and `ComboboxOption`: Armature's combobox
+  field, as its contract section sets it. The application gives the
+  options for the typed words through a closure, and the field's value is
+  the option chosen with Enter or a click, never the typed words. The
+  input is one Tab stop; the option in visual focus is its active
+  descendant; leaving restores the chosen words or clears an empty field;
+  Escape closes, then clears; a clear button takes clicks but no focus.
+  The popup shows up to eight options, each with an optional muted detail,
+  then scrolls, and a polite status counts them.
 - `molecules::Breadcrumb`: Armature's breadcrumb, as its contract section
   sets it. A navigation landmark named "Breadcrumb" with a list of the
   pages: links to the pages above the current one, in Tab order, and the
