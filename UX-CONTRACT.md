@@ -130,14 +130,21 @@ words. Behaviour not listed here follows the APG pattern.
     so a four-digit year stays in the year until Tab.
   - **Backspace, Delete:** empty the whole focused part, and with it the
     value.
-- **Behaviour:** the day wraps from 31 to 1 whatever the month. Changing the
+- **Behaviour:** a date, time or date and time is typed. It has no picker
+  button and no Tab stop beyond its parts; the date picker is how a person
+  gets a calendar. A tap on a touch screen still focuses the input and
+  leaves the platform's own picker to the platform. The day wraps from 31
+  to 1 whatever the month. Changing the
   month never changes the day, so 2028-01-31 with Up on the month shows 02
   and 31, and the value is empty. Any part left empty, or a day the month
   does not have, makes the value empty. A time shows a seconds part when the
   value's seconds are not zero, or when `step` is not a whole number of
   minutes; 10:30:00 shows no seconds. A date and time does the same, and
   its value drops zero seconds: 2028-03-15T10:30:00 reads back as
-  2028-03-15T10:30. A value outside `min` and `max` stays as entered. The
+  2028-03-15T10:30. A time or a date and time with no seconds counts as
+  :00 against `min` and `max`, and so does a bound with no seconds:
+  10:30:00 is not after a `max` of 10:30, and 10:30:01 is. A value outside
+  `min` and `max` stays as entered. The
   application shows its own error if it wants one, with `field`'s
   `errors`.
 - **Semantics:** a number, date, time or date and time outside its bounds
@@ -147,6 +154,10 @@ words. Behaviour not listed here follows the APG pattern.
   error border, because Armature draws the error border only for
   `aria-invalid`, not for `:invalid`. An input with every part empty is
   muted, like a placeholder; once any part has a value, all parts are ink.
+  The separators between the parts follow the browser's locale. On an
+  en-CA system: "-" between the year, month and day; ", " between the date
+  and the time; ":" between the hour, minute and second; and a space before
+  AM/PM. 2028-03-15T10:30 shows as "2028-03-15, 10:30 AM".
 - **Words:** none.
 
 ### Calendar
