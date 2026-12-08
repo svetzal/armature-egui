@@ -352,3 +352,28 @@ fn toolbar_actions_sit_on_the_search_line_and_come_after_it_in_the_tab_order() {
     harness.run();
     assert!(harness.get_by_label("Add tree").is_focused());
 }
+
+#[test]
+fn a_focused_body_cell_keeps_the_focus_when_a_sort_moves_its_row() {
+    let mut harness = bench_harness(Bench {
+        page_size: 10,
+        ..Bench::default()
+    });
+    search(&harness).focus();
+    harness.run();
+    for key in [Key::Tab, Key::ArrowDown, Key::ArrowDown] {
+        harness.key_press(key);
+        harness.run();
+    }
+    assert!(harness.get_by_role_and_label(Role::Button, "Cedar").is_focused());
+    harness.state_mut().sort = SortDirection::Descending;
+    harness.run();
+    harness.run();
+    assert!(
+        harness.get_by_role_and_label(Role::Button, "Cedar").is_focused(),
+        "Cedar, now the last row, keeps the focus"
+    );
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::Button, "Douglas fir").is_focused());
+}
