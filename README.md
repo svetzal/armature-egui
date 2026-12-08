@@ -94,6 +94,7 @@ egui counterpart.
 | Layouts | `cluster` | `layouts::cluster` | Children in a row, centred across it, with the 16 point gap; wraps when space runs out. |
 | Layouts | `grid` | `layouts::grid` | Equal columns at least 192 points wide, as many as fit; one column below 520 points. |
 | Layouts | `split` | `layouts::split` | Two equal regions side by side; stacked when two 192 point regions no longer fit. |
+| Layouts | `split` with a separator | `layouts::ResizableSplit` | A split whose separator resizes the panes by drag or keys; the application keeps the primary pane's share, a whole percentage. |
 | Layouts | the `armature-nav-layout` container | `layouts::nav_layout` | A region whose width decides between a grouped navigation's links and its picker; the app shell's content area is one. |
 | Atoms | `spinner` | `atoms::Spinner` | A turning ring, a polite status named "Loading" unless given other words, which it can show. |
 | Atoms | `progress` | `atoms::Progress` | A labelled bar: determinate with its value words, the percentage by default, or indeterminate with a moving segment. |
@@ -437,6 +438,7 @@ and moves the focus inside itself with the keys below.
 | --- | --- | --- | --- |
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
+| `layouts::ResizableSplit` | Separator (splitter), vertical | One: the separator, between the panes' contents; none when the panes stack | Left and Right move it one step and stop at the bounds; Home and End go to the bounds. No other key moves it. A drag moves it with the pointer and settles on a whole percentage on release, without moving the focus. |
 | `molecules::Toolbar` | Toolbar with its orientation; a named group is a group | One: the control last focused, at first the first | Left and Right (Up and Down when vertical) move between enabled controls and wrap; Home and End go to the ends. A control added with `add_field` keeps its own keys. Tab and Shift+Tab leave the toolbar. |
 | `molecules::Field` | Text input, or the input of its type | One | Typing edits; Tab leaves. A number field steps by one with Up and Down. |
 | `molecules::SelectField` | Select-only combobox | One | As `atoms::Select`. |

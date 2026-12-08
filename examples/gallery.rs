@@ -10,6 +10,7 @@ use armature_egui::atoms::{
 use armature_egui::dates::{self, Date, Month};
 use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
+use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, MultiSelectField, PageHeading,
@@ -145,6 +146,8 @@ struct Gallery {
     trees: Trees,
     folders: Folders,
     files: Files,
+    /// The list's share of the resizable split, kept by the application.
+    list_share: u8,
     progress: Progressing,
     order: Order,
 }
@@ -354,6 +357,7 @@ impl Default for Gallery {
             },
             folders: Folders::default(),
             files: Files::default(),
+            list_share: 40,
             progress: Progressing {
                 updates: false,
                 locked: true,
@@ -755,6 +759,33 @@ impl Gallery {
         );
     }
 
+    /// A list and its details, with a separator to resize them.
+    fn resizable(&mut self, ui: &mut egui::Ui) {
+        let share = self.list_share;
+        panel(
+            ui,
+            "Resize the panes",
+            |_| (),
+            |ui| {
+                let shown = ResizableSplit::new("resizable", "Resize the list", share).show(
+                    ui,
+                    |ui| {
+                        ui.label("List");
+                        atoms::button(ui, "First pane", ButtonVariant::Secondary);
+                    },
+                    |ui| {
+                        ui.label("Details");
+                        atoms::button(ui, "Second pane", ButtonVariant::Secondary);
+                    },
+                );
+                if let Some(settled) = shown.settled {
+                    self.list_share = settled;
+                }
+                ui.label(format!("The list takes {}% of the width.", self.list_share));
+            },
+        );
+    }
+
     fn records(&mut self, ui: &mut egui::Ui) {
         let items = self.matches();
         let selected = RECORDS.iter().find(|record| Some(record.id) == self.selected);
@@ -904,6 +935,8 @@ impl eframe::App for Gallery {
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.files(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.resizable(ui);
                 ui.add_space(foundations::SPACE_6);
                 icon_set(ui);
             });
