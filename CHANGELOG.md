@@ -93,6 +93,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::Message` and `molecules::message_marker`, Armature's
+  `message`, as the contract's "Message" sets it. `Message::start` is
+  someone else's turn, on paper at the inline start, and `Message::end` the
+  reader's, recessed at the inline end: a bordered surface with panel
+  corners and space-3 padding, no wider than its words and at most 85% of
+  the width. It reads speaker, time, words, status and note, as an Article;
+  an error status is in the error emphasis colour. `show_with_note` draws
+  controls, such as Retry, in the note. `message_marker` is a centred
+  muted paragraph, such as a day.
+
 - `organisms::Feed`, Armature's `feed` organism, as the contract's "Feed"
   sets it: the APG Feed. The application owns the articles, as
   `FeedArticle`s with a key and the label and description words, and draws

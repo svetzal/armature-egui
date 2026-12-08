@@ -123,6 +123,7 @@ egui counterpart.
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
 | Molecules | `table_toolbar` | `molecules::TableToolbar` | A named search with a clear button, a polite result count and trailing actions above a list or table; returns a `TableToolbarIntent`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
+| Molecules | `message` | `molecules::Message`, `molecules::message_marker` | One turn in a conversation: the speaker and time, the words, a status (an error status in the error colour) and a note, on a bordered surface at most 85% wide, paper at the inline start for someone else and recessed at the end for the reader; a marker is a centred muted line between turns. |
 | Organisms | `side_nav` | `organisms::SideNav` | A navigation landmark of links on the dark rail, with an optional brand (mark, title as a home link, subtitle), caption and footnote (words, or drawn with `footnote_ui`); marks the current page and returns the link chosen. |
 | Organisms | `top_bar` | `organisms::top_bar` | A banner named by its context, shown in small muted words, with the actions at the trailing end, or under the context when they do not fit. |
 | Organisms | `grouped_nav` | `organisms::GroupedNav` | Captioned groups of links; inside a nav layout narrower than 760 points, a labelled select of the destinations with a Go button. Returns the `Destination` chosen. |
