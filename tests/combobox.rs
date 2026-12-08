@@ -5,7 +5,7 @@
 mod support;
 
 use armature_egui::foundations::{self, Theme};
-use armature_egui::molecules::{ComboboxField, ComboboxOption};
+use armature_egui::organisms::{ComboboxField, ComboboxOption};
 use egui::accesskit::{AutoComplete, HasPopup};
 use egui::epaint::Shape;
 use egui::{Event, Key, Modifiers, Role};

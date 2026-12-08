@@ -77,8 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `molecules::ComboboxField` and `ComboboxOption`: Armature's combobox
-  field, as its contract section sets it. The application gives the
+- `organisms::ComboboxField` and `ComboboxOption`: Armature's combobox
+  organism, as its contract section sets it. The application gives the
   options for the typed words through a closure, and the field's value is
   the option chosen with Enter or a click, never the typed words. The
   input is one Tab stop; the option in visual focus is its active
