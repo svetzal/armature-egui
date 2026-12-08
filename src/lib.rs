@@ -10,7 +10,7 @@
 //! The modules follow Armature's levels:
 //!
 //! - [`foundations`]: colour palettes, measurements and their installation.
-//! - [`atoms`]: single controls and the eyebrow label.
+//! - [`atoms`]: single controls, the eyebrow label and body text.
 //! - [`icons`]: Armature's base icon set, drawn as vectors.
 //! - [`layouts`]: stack, cluster, grid and split, which arrange children, a
 //!   split with a separator that resizes its panes, and
@@ -34,6 +34,11 @@
 //!     molecules::page_heading(ui, &heading, |_| ());
 //! }
 //! ```
+//!
+//! Draw your own words inside panels, dialogs, sheets and notices with
+//! [`atoms::Paragraph`]. It wraps at Armature's 1.5 line height; egui has no
+//! line height for a whole `Ui`, so [`egui::Ui::label`] wraps at the font's
+//! own height.
 //!
 //! [Armature]: https://hex.pm/packages/armature
 

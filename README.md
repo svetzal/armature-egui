@@ -82,6 +82,7 @@ egui counterpart.
 | Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
+| Atoms | base prose | `atoms::Paragraph` | Body text in the base size and ink, or muted, wrapping at Armature's 1.5 line height. Use it for your own words in panels, dialogs, sheets and notices. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time), a date or time edited in parts; `min`, `max` and `step` as HTML's. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |
@@ -384,6 +385,22 @@ Fonts your application set before `install` stay as fallbacks. The Barlow files
 are in `assets/fonts/` under the SIL Open Font License 1.1
 (`assets/fonts/OFL.txt`).
 
+Armature's prose is the base size at a 1.5 line height, so 14-point words
+wrap 21 points apart. egui has no line height for a whole `Ui`: a line
+height belongs to each piece of text, and `ui.label` wraps at the font's own
+height, 17 points at 14. The components set Armature's line height on their
+own words. For yours, inside panels, dialogs, sheets and notices, use
+`atoms::Paragraph`:
+
+```rust
+# egui::__run_test_ui(|ui| {
+use armature_egui::atoms::Paragraph;
+
+ui.add(Paragraph::new("Birch grows well in wet ground and takes hard winters."));
+ui.add(Paragraph::new("Updated an hour ago.").muted());
+# });
+```
+
 Armature sets numeric cells, fact values, counts, ranges and progress values
 with `font-variant-numeric: tabular-nums`, so every digit is one width.
 egui shapes no OpenType features, so `install` also adds "Barlow Tabular", a
@@ -525,6 +542,10 @@ contract:
   The spinner and indeterminate progress stand still when
   `foundations::reduced_motion` is true, which is when the application sets
   `egui::Style::animation_time` to zero.
+- Line height: `ui.label` wraps at the font's height, 17 points at 14,
+  where Armature's prose wraps at 21. egui sets a line height on each piece
+  of text, not on a `Ui`. The components set Armature's on their own words;
+  use `atoms::Paragraph` for yours.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 

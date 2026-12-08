@@ -187,10 +187,7 @@ pub(crate) fn page_heading_title<R>(
                     atoms::focus_outline(ui, title.rect, 0.0, p.focus);
                 }
                 if let Some(description) = heading.description {
-                    let words = RichText::new(description)
-                        .color(p.muted)
-                        .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT));
-                    ui.add(egui::Label::new(words).wrap());
+                    ui.add(atoms::Paragraph::new(description).muted());
                 }
                 title
             })

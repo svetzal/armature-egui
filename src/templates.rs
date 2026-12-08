@@ -16,8 +16,7 @@ use crate::organisms::{
     SideNav, SideNavResponse, SortDirection, SortLabel,
 };
 use egui::{
-    Align, AsIdSalt, FontId, IdSalt, Layout, Rect, RichText, Role, Sense, Stroke, Ui, Vec2,
-    WidgetInfo,
+    Align, AsIdSalt, FontId, IdSalt, Layout, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
 
 /// One record a [`ListInspector`] lists. The application builds these from
@@ -249,11 +248,7 @@ impl<'a> ListInspector<'a> {
             ui.set_width(width - inset * 2.0);
             if items.is_empty() && query.is_empty() {
                 ui.add_space(foundations::SPACE_3);
-                ui.add(egui::Label::new(
-                    RichText::new(self.empty_label)
-                        .size(foundations::TEXT_BASE)
-                        .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT)),
-                ));
+                ui.add(atoms::Paragraph::new(self.empty_label));
                 ui.add_space(foundations::SPACE_3);
             } else if items.is_empty() {
                 if self.workflow.no_results(ui, query, search) {
