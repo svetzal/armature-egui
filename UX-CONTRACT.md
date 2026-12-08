@@ -546,10 +546,12 @@ words. Behaviour not listed here follows the APG pattern.
 - **Behaviour:**
   - The application owns which parents are expanded and which nodes are
     selected, so a redraw keeps both and keeps focus on its node.
-  - A click on a node's chevron expands or collapses it. A click on a node's
-    words focuses it and selects it (single-select) or selects or unselects
-    it (multi-select).
-  - Collapsing a parent that holds focus inside it moves focus to the parent.
+  - A click on a parent's chevron column, from the row's inline start to its
+    words, expands or collapses it and does not move focus, except as the
+    next item says. A click elsewhere on a node's row focuses it and selects
+    it (single-select) or selects or unselects it (multi-select).
+  - Collapsing a parent that holds focus inside it, by key or by click,
+    moves focus to the parent.
     Collapsing keeps the selection of the nodes it hides.
   - **Children from the server:** a parent can have children not yet loaded.
     Expanding it marks it busy, the application loads the children, and they
@@ -572,19 +574,24 @@ words. Behaviour not listed here follows the APG pattern.
     parent is described by "Empty".
 - **Appearance:**
   - Each node is a row at least `--armature-target-size` tall with
-    `--armature-ink` words at `--armature-text-base`. Each level indents its
-    rows by `--armature-space-4` more than its parent's.
-  - A parent has a chevron at its inline start that points to the inline
-    end when collapsed and down when expanded, at `--armature-text-small`
-    square in `--armature-muted`; it points the other way in a right-to-left
-    page. An end node keeps the chevron's space empty, so words at one level
-    line up. A busy parent shows the spinner in the chevron's place.
+    `--armature-space-1` above and below its `--armature-ink` words at
+    `--armature-text-base`. Each level indents its rows by
+    `--armature-space-4` more than its parent's.
+  - A parent has a chevron that points to the inline end when collapsed and
+    down when expanded, at `--armature-text-small` square in
+    `--armature-muted`; it points the other way in a right-to-left page. The
+    chevron's column starts `--armature-space-2` from the row's inline start,
+    and the words start `--armature-space-2` after it. An end node keeps the
+    chevron's space empty, so words at one level line up. A busy parent
+    shows the spinner, `--armature-text-small` across, in the chevron's
+    place.
   - A selected node has the `--armature-selected` surface and an
     `--armature-accent` bar `--armature-cue-width` wide at its inline start,
     as a selected list row does. Hover shows `--armature-hover`. The focus
     ring is drawn inside the row and covers the bar.
-  - "Empty" is `--armature-muted` words at `--armature-text-small`, indented
-    as a child. "No items" is `--armature-muted` words.
+  - "Empty" is `--armature-muted` words at `--armature-text-small`, with
+    `--armature-space-1` above and below, that line up with a child's words.
+    "No items" is `--armature-muted` words.
 - **Words:** "Loading", "Empty" and "No items", each a parameter. The tree's
   label is required. The node words come from the application.
 
