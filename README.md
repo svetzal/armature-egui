@@ -501,13 +501,14 @@ contract:
   Tab moves between them, Up and Down change the focused part and wrap,
   and digits type into it, as the contract writes down Chrome's rules. The
   parts are always in the en-CA order (year, month, day) on a 24-hour
-  clock; a browser follows the person's locale, and many locales have a
-  12-hour clock with an AM/PM part.
+  clock; a browser follows the person's locale, and en-CA, as many others,
+  has a 12-hour clock with an AM/PM part.
   Today's date, which an empty year steps to, is the local date, from the
   system clock and time zone through `jiff`, or the date
   `dates::set_today` gave. A value out of range is
   reported invalid to assistive technology, as a browser reports it, with
-  no error border, as in Armature. A browser also offers a time picker.
+  no error border, as in Armature. Neither has a picker button: Armature
+  hides the browser's.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
   drawn the way the base set is drawn: stroked outlines from `path`,
   `circle`, `line` and `rect` in a 24 by 24 space. Armature's inline SVG is
