@@ -16,10 +16,10 @@ use armature_egui::molecules::{
     RadioGroup, RadioOption, RecordHeader, SelectField, SwitchField, ThemeSwitchLabels,
     collapsible, facts, page_heading, record_header,
 };
-use armature_egui::molecules::{ComboboxField, ComboboxOption};
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
+use armature_egui::organisms::{ComboboxField, ComboboxOption};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };

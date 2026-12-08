@@ -18,9 +18,7 @@ use egui::{
 use std::sync::Arc;
 
 mod breadcrumb;
-mod combobox;
 pub use breadcrumb::Breadcrumb;
-pub use combobox::{ComboboxField, ComboboxOption};
 
 /// A square, icon-only action with a required name: Armature's
 /// `icon_button` molecule.

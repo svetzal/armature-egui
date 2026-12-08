@@ -2,13 +2,13 @@
 //! application gives for the typed words, as the APG Combobox with list
 //! autocomplete and manual selection.
 
-use super::{IconButton, announce, field_messages};
 use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::icons::Icon;
 use crate::keys;
 use crate::modal;
+use crate::molecules::{IconButton, announce, field_messages};
 use egui::{
     AsIdSalt, Color32, FontId, Galley, Id, IdSalt, Key, Modifiers, Rect, Response, Role, Sense, Ui,
     UiBuilder, Widget, WidgetInfo, accesskit,
@@ -55,7 +55,7 @@ impl<K> ComboboxOption<K> {
 type Options<'a, K> = Box<dyn FnMut(&str) -> Vec<ComboboxOption<K>> + 'a>;
 
 /// A field that chooses one option from those the application gives for
-/// the typed words: Armature's `combobox_field` molecule.
+/// the typed words: Armature's `combobox` organism.
 ///
 /// The field's value is `chosen`, never the typed words. Typing opens the
 /// popup with the options that `options` gives for the words, in its order;
@@ -80,7 +80,7 @@ type Options<'a, K> = Box<dyn FnMut(&str) -> Vec<ComboboxOption<K>> + 'a>;
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
-/// use armature_egui::molecules::{ComboboxField, ComboboxOption};
+/// use armature_egui::organisms::{ComboboxField, ComboboxOption};
 ///
 /// let customers = [(7, "Ada Lovelace", "Toronto"), (9, "Alan Turing", "Oshawa")];
 /// let mut chosen: Option<ComboboxOption<u32>> = None;
