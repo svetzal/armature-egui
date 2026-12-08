@@ -1,4 +1,8 @@
 //! Single controls and text treatments that compose nothing else.
+//!
+//! [`Paragraph`] is body text. Use it for your own words inside panels,
+//! dialogs, sheets and notices, where [`Ui::label`] would wrap at egui's
+//! font height instead of Armature's line height.
 
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Glyph};
@@ -937,6 +941,53 @@ pub fn label(ui: &mut Ui, text: &str) -> Response {
         )
         .wrap(),
     )
+}
+
+/// Body text: words in Armature's base size and ink, wrapping at its 1.5
+/// line height, as Armature's panels and app shell set prose.
+///
+/// egui has no line height for a whole [`Ui`], so [`Ui::label`] wraps its
+/// lines at the font's own height, 17 points at Armature's 14 where a
+/// browser draws 21. Use a paragraph for your own words inside panels,
+/// dialogs, sheets and notices, so they wrap as Armature's do.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
+///
+/// ui.add(Paragraph::new("Birch grows well in wet ground."));
+/// ui.add(Paragraph::new("Updated an hour ago.").muted());
+/// # });
+/// ```
+#[must_use = "add the paragraph with `ui.add(paragraph)`"]
+pub struct Paragraph<'a> {
+    text: &'a str,
+    muted: bool,
+}
+
+impl<'a> Paragraph<'a> {
+    /// `text` in ink.
+    pub const fn new(text: &'a str) -> Self {
+        Self { text, muted: false }
+    }
+
+    /// The text in Armature's muted colour, for words that support the
+    /// main content, such as a page heading's description.
+    pub const fn muted(mut self) -> Self {
+        self.muted = true;
+        self
+    }
+}
+
+impl egui::Widget for Paragraph<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let p = foundations::palette(ui);
+        let words = RichText::new(self.text)
+            .size(foundations::TEXT_BASE)
+            .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT))
+            .color(if self.muted { p.muted } else { p.ink });
+        ui.add(egui::Label::new(words).wrap())
+    }
 }
 
 /// How a text control is named for assistive technology.
