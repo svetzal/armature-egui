@@ -15,8 +15,8 @@ use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, MultiSelectField, PageHeading,
-    RadioGroup, RadioOption, RecordHeader, SelectField, SwitchField, ThemeSwitchLabels,
-    collapsible, facts, page_heading, record_header,
+    RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, SwitchField,
+    ThemeSwitchLabels, collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
@@ -184,6 +184,9 @@ struct Progressing {
     imported: u8,
     exporting: bool,
     sections: [bool; 3],
+    brightness: f64,
+    distance: f64,
+    volume: f64,
 }
 
 const DELIVERY: [RadioOption<'static>; 4] = [
@@ -367,6 +370,9 @@ impl Default for Gallery {
                 imported: 0,
                 exporting: false,
                 sections: [true, false, false],
+                brightness: 40.0,
+                distance: 10.0,
+                volume: 70.0,
             },
             order: Order {
                 quantity: "3".to_owned(),
@@ -581,13 +587,15 @@ impl Gallery {
             left.add_enabled_ui(false, |ui| {
                 ui.add(SwitchField::new("Locked setting", &mut state.locked))
             });
-            left.label(format!("Email updates are {}.", if state.updates { "on" } else { "off" }));
+            let updates = if state.updates { "on" } else { "off" };
+            left.add(Paragraph::new(&format!("Email updates are {updates}.")));
             left.add(
                 RadioGroup::new("Delivery", &DELIVERY, &mut state.delivery)
                     .hint("Express arrives the next working day."),
             );
             let error = state.contact.is_none().then_some("Choose how to contact you.");
             left.add(RadioGroup::new("Contact", &CONTACT, &mut state.contact).error(error));
+            Self::sliders(left, state);
             right.add(
                 Progress::new("Import").value(f32::from(state.imported), f32::from(IMPORT_STEPS)),
             );
@@ -639,6 +647,31 @@ impl Gallery {
                 });
             });
         });
+    }
+
+    /// The catalogue's sliders: a stepped one with a hint, one that is
+    /// invalid above 40 km, and a disabled one.
+    fn sliders(ui: &mut egui::Ui, state: &mut Progressing) {
+        ui.add(
+            SliderField::new("Brightness", &mut state.brightness)
+                .step(5.0)
+                .unit("%")
+                .hint("Applies to every screen."),
+        );
+        let error = (state.distance > 40.0).then_some("Choose 40 km or less.");
+        ui.add(
+            SliderField::new("Search distance", &mut state.distance)
+                .range(0.0, 50.0)
+                .unit(" km")
+                .error(error),
+        );
+        ui.add_enabled_ui(false, |ui| {
+            ui.add(SliderField::new("Volume", &mut state.volume).unit("%"))
+        });
+        ui.add(Paragraph::new(&format!(
+            "Brightness is {}% and distance {} km.",
+            state.brightness, state.distance
+        )));
     }
 
     /// Each row's menu has "Remove…", which asks first.
