@@ -19,7 +19,9 @@ use armature_egui::molecules::{
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
-use armature_egui::organisms::{ComboboxField, ComboboxOption, TreeNode, TreeState, TreeView};
+use armature_egui::organisms::{
+    Children, ComboboxField, ComboboxOption, TreeGrid, TreeNode, TreeState, TreeView,
+};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };
@@ -142,6 +144,7 @@ struct Gallery {
     table: TableState,
     trees: Trees,
     folders: Folders,
+    files: Files,
     progress: Progressing,
     order: Order,
 }
@@ -218,6 +221,27 @@ struct Folders {
 const ARCHIVE_DELAY: f64 = 1.0;
 
 impl Folders {
+    /// Bring the archive's folders when the pretend server has them.
+    fn arrive(&mut self, ui: &egui::Ui) {
+        let now = ui.input(|input| input.time);
+        if let Some(asked) = self.asked {
+            if now - asked >= ARCHIVE_DELAY {
+                self.archive_loaded = true;
+                self.asked = None;
+            } else {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f64(ARCHIVE_DELAY));
+            }
+        }
+    }
+
+    /// Ask the pretend server for the archive's folders.
+    fn ask(&mut self, ui: &egui::Ui, load: &[u32]) {
+        if load.contains(&20) {
+            self.asked = Some(ui.input(|input| input.time));
+        }
+    }
+
     fn roots(&self) -> Vec<TreeNode<u32>> {
         let archive = if self.archive_loaded {
             TreeNode::parent(
@@ -249,6 +273,49 @@ impl Folders {
             archive,
             TreeNode::end(30, "Price list"),
         ]
+    }
+}
+
+/// The folders again, as files with a kind and a size, sorted within each
+/// folder by the application.
+#[derive(Default)]
+struct Files {
+    folders: Folders,
+    sort: &'static str,
+    direction: SortDirection,
+}
+
+impl Files {
+    /// A node's kind: a folder, or a price list or a planting sheet.
+    fn kind(node: &TreeNode<u32>) -> &'static str {
+        match (&node.children, node.key) {
+            (Children::None, 30) => "Price list",
+            (Children::None, _) => "Sheet",
+            _ => "Folder",
+        }
+    }
+
+    /// A node's size in kilobytes, made up from its key.
+    fn size(key: u32) -> u32 {
+        key * 7 % 23 + 2
+    }
+
+    /// Sort `nodes`, and each folder's children, by the chosen column.
+    fn sorted(&self, mut nodes: Vec<TreeNode<u32>>) -> Vec<TreeNode<u32>> {
+        for node in &mut nodes {
+            if let Children::Loaded(children) = &mut node.children {
+                *children = self.sorted(std::mem::take(children));
+            }
+        }
+        nodes.sort_by(|a, b| match self.sort {
+            "kind" => Self::kind(a).cmp(Self::kind(b)).then_with(|| a.words.cmp(&b.words)),
+            "size" => Self::size(a.key).cmp(&Self::size(b.key)),
+            _ => a.words.cmp(&b.words),
+        });
+        if self.direction == SortDirection::Descending {
+            nodes.reverse();
+        }
+        nodes
     }
 }
 
@@ -286,6 +353,7 @@ impl Default for Gallery {
                 status: "Nothing removed yet.".to_owned(),
             },
             folders: Folders::default(),
+            files: Files::default(),
             progress: Progressing {
                 updates: false,
                 locked: true,
@@ -624,16 +692,7 @@ impl Gallery {
     /// A tree of folders; the archive's load from a pretend server.
     fn folders(&mut self, ui: &mut egui::Ui) {
         let folders = &mut self.folders;
-        let now = ui.input(|input| input.time);
-        if let Some(asked) = folders.asked {
-            if now - asked >= ARCHIVE_DELAY {
-                folders.archive_loaded = true;
-                folders.asked = None;
-            } else {
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_secs_f64(ARCHIVE_DELAY));
-            }
-        }
+        folders.arrive(ui);
         panel(
             ui,
             "Browse folders",
@@ -643,11 +702,55 @@ impl Gallery {
                 let output = TreeView::new("folders", "Folders", &roots, &mut folders.state)
                     .multi_select()
                     .show(ui);
-                if output.load.contains(&20) {
-                    folders.asked = Some(now);
-                }
+                folders.ask(ui, &output.load);
                 let count = folders.state.selected.len();
                 ui.label(format!("{count} selected"));
+            },
+        );
+    }
+
+    /// A treegrid of files, sorted within each folder, with the archive's
+    /// loading from a pretend server.
+    fn files(&mut self, ui: &mut egui::Ui) {
+        let files = &mut self.files;
+        files.folders.arrive(ui);
+        panel(
+            ui,
+            "Browse files",
+            |_| (),
+            |ui| {
+                let roots = files.sorted(files.folders.roots());
+                let columns = [
+                    Column::new("Name").sort_key("name"),
+                    Column::new("Kind").sort_key("kind"),
+                    Column::new("Size").numeric().sort_key("size"),
+                ];
+                let mut grid = TreeGrid::new("files", "Files", &columns).density(Density::Compact);
+                if !files.sort.is_empty() {
+                    grid = grid.sort(files.sort, files.direction);
+                }
+                let output = grid.show(ui, &roots, &mut files.folders.state, |ui, key, column| {
+                    let node = find(&roots, *key)?;
+                    match column {
+                        1 => cell_text(ui, Files::kind(node)),
+                        _ => cell_text(ui, &format!("{} KB", Files::size(*key))),
+                    }
+                });
+                files.folders.ask(ui, &output.load);
+                if let Some(key) = output.sort {
+                    let key = match key.as_str() {
+                        "kind" => "kind",
+                        "size" => "size",
+                        _ => "name",
+                    };
+                    files.direction =
+                        if files.sort == key && files.direction == SortDirection::Ascending {
+                            SortDirection::Descending
+                        } else {
+                            SortDirection::Ascending
+                        };
+                    files.sort = key;
+                }
             },
         );
     }
@@ -800,6 +903,8 @@ impl eframe::App for Gallery {
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
+                self.files(ui);
+                ui.add_space(foundations::SPACE_6);
                 icon_set(ui);
             });
         });
@@ -834,4 +939,17 @@ fn native_options(background: bool) -> eframe::NativeOptions {
         }
     }
     options
+}
+
+/// The node `key` in `nodes`, or in their children.
+fn find(nodes: &[TreeNode<u32>], key: u32) -> Option<&TreeNode<u32>> {
+    nodes.iter().find_map(|node| {
+        if node.key == key {
+            return Some(node);
+        }
+        match &node.children {
+            Children::Loaded(children) => find(children, key),
+            _ => None,
+        }
+    })
 }
