@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A control in a data table's cell keeps its focus when a sort or an
+  update moves its row: the cell's contents are keyed by the row. The
+  control's id changed with the row's position, and the focus was lost.
+
 - A data table's caption is a line of Armature's 1.5 line height with
   space-3 around it, its words space-3 in from the table's edge, as in a
   browser. Its words were half a focus inset nearer the edge and 2 points
