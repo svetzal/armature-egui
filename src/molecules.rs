@@ -1215,11 +1215,12 @@ fn stadium(rect: Rect) -> Vec<egui::Pos2> {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::molecules::collapsible;
 ///
 /// let mut open = false;
 /// collapsible(ui, "shipping", "Shipping", &mut open, |ui| {
-///     ui.label("Orders leave the warehouse within two working days.");
+///     ui.add(Paragraph::new("Orders leave the warehouse within two working days."));
 /// });
 /// # });
 /// ```
@@ -1306,12 +1307,6 @@ pub fn notice<R>(
     shown.inner
 }
 
-/// Words in a [`notice`], wrapping at Armature's line height.
-pub(crate) fn notice_words(ui: &mut Ui, words: &str) -> Response {
-    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-    ui.add(egui::Label::new(RichText::new(words).line_height(Some(line))).wrap())
-}
-
 /// A [`notice`] that reports the result of something the person did, such
 /// as "Record saved": Armature's notice with `result` set.
 ///
@@ -1353,7 +1348,7 @@ pub fn result_notice<R>(
             node.set_live_atomic();
         });
         notice(ui, tone, title, |ui| {
-            notice_words(ui, message);
+            ui.add(atoms::Paragraph::new(message));
             actions(ui)
         })
     })
@@ -1729,14 +1724,15 @@ pub enum ConfirmIntent {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
-/// use armature_egui::atoms::Tone;
+/// use armature_egui::atoms::{Paragraph, Tone};
 /// use armature_egui::molecules::{ConfirmDialog, ConfirmIntent};
 ///
 /// let mut confirming = Some("Birch");
 /// if let Some(name) = confirming {
 ///     let title = format!("Remove {name}?");
 ///     let dialog = ConfirmDialog::new("remove-tree", &title, "Remove").tone(Tone::Error);
-///     match dialog.show(ui, true, |ui| ui.label(format!("{name} leaves the list."))) {
+///     let words = format!("{name} leaves the list.");
+///     match dialog.show(ui, true, |ui| ui.add(Paragraph::new(&words))) {
 ///         Some(ConfirmIntent::Confirm) => confirming = None, // and remove it
 ///         Some(ConfirmIntent::Cancel) => confirming = None,
 ///         None => {}

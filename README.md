@@ -82,7 +82,7 @@ egui counterpart.
 | Atoms | `button` | `atoms::button`, `atoms::Button` | `ButtonVariant::{Primary, Secondary}`; `Button` adds the error tone, leading or trailing icons, and `busy`: a spinner over the words, no click, and the focus kept. |
 | Atoms | `eyebrow` | `atoms::eyebrow` | Small upper-case muted context. |
 | Atoms | `label` | `atoms::label` | Emphasised words that name a control; pass its id to the control. |
-| Atoms | base prose | `atoms::Paragraph` | Body text in the base size and ink, or muted, wrapping at Armature's 1.5 line height. Use it for your own words in panels, dialogs, sheets and notices. |
+| Atoms | base prose | `atoms::Paragraph` | Body text in ink, or muted, wrapping at Armature's 1.5 line height, in the base size or a notice's control size. Use it for your own words in panels, dialogs, sheets and notices. |
 | Atoms | `input` | `atoms::Input` | Single-line text; accessible name or visible label, placeholder, invalid, disabled, and a type (`InputType`: password, email, url, tel, search, number, date, time), a date or time edited in parts; `min`, `max` and `step` as HTML's. |
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |

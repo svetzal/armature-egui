@@ -5,7 +5,8 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, InputType, MenuItem, Progress, Spinner, Tone, link, status,
+    self, Button, ButtonVariant, InputType, MenuItem, Paragraph, Progress, Spinner, Tone, link,
+    status,
 };
 use armature_egui::dates::{self, Date, Month};
 use armature_egui::foundations::{self, Theme};
@@ -131,7 +132,7 @@ fn details(ui: &mut egui::Ui, record: &Record) {
         list.text("Height", &format!("{} m", record.height));
         list.fact("Seed source", |ui| status(ui, "Open", Tone::Success));
     });
-    ui.label(record.note);
+    ui.add(Paragraph::new(record.note));
 }
 
 struct Gallery {
@@ -470,7 +471,7 @@ impl Gallery {
                         (Tone::Warning, "Check the dates", "Two records end before they start."),
                         (Tone::Error, "Not saved", "The file is read only."),
                     ] {
-                        molecules::notice(ui, tone, Some(title), |ui| ui.label(body));
+                        molecules::notice(ui, tone, Some(title), |ui| ui.add(Paragraph::new(body)));
                     }
                 },
             );
@@ -491,7 +492,7 @@ impl Gallery {
             order.followed = Some(trail[page]);
         }
         if let Some(page) = order.followed {
-            ui.label(format!("Followed the breadcrumb to {page}."));
+            ui.add(Paragraph::new(&format!("Followed the breadcrumb to {page}.")));
         }
         ui.columns(2, |columns| {
             let [left, right] = columns else { return };
@@ -625,14 +626,16 @@ impl Gallery {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let [shipping, returns, care] = &mut state.sections;
                 collapsible(ui, "shipping", "Shipping", shipping, |ui| {
-                    ui.label("Orders leave the warehouse within two working days.");
+                    ui.add(Paragraph::new("Orders leave the warehouse within two working days."));
                     link(ui, "Read the shipping terms");
                 });
                 collapsible(ui, "returns", "Returns", returns, |ui| {
-                    ui.label("Return an unused item within thirty days for a refund.");
+                    ui.add(Paragraph::new(
+                        "Return an unused item within thirty days for a refund.",
+                    ));
                 });
                 collapsible(ui, "care", "Care", care, |ui| {
-                    ui.label("Wipe clean with a damp cloth.");
+                    ui.add(Paragraph::new("Wipe clean with a damp cloth."));
                 });
             });
         });
@@ -669,7 +672,7 @@ impl Gallery {
                     trees.names = TREES.to_vec();
                     "Restored the trees.".clone_into(&mut trees.status);
                 }
-                ui.label(&trees.status);
+                ui.add(Paragraph::new(&trees.status));
                 let name = trees.confirming.unwrap_or_default();
                 let title = format!("Remove {name}?");
                 let dialog = ConfirmDialog::new("remove-tree", &title, "Remove")
@@ -677,7 +680,9 @@ impl Gallery {
                     .return_focus(heading.id);
                 let explanation =
                     format!("{name} leaves the list. You can restore the trees afterwards.");
-                match dialog.show(ui, trees.confirming.is_some(), |ui| ui.label(explanation)) {
+                match dialog
+                    .show(ui, trees.confirming.is_some(), |ui| ui.add(Paragraph::new(&explanation)))
+                {
                     Some(ConfirmIntent::Confirm) => {
                         trees.names.retain(|tree| *tree != name);
                         trees.status = format!("Removed {name}.");
@@ -781,7 +786,10 @@ impl Gallery {
                 if let Some(settled) = shown.settled {
                     self.list_share = settled;
                 }
-                ui.label(format!("The list takes {}% of the width.", self.list_share));
+                ui.add(Paragraph::new(&format!(
+                    "The list takes {}% of the width.",
+                    self.list_share
+                )));
             },
         );
     }
@@ -804,7 +812,7 @@ impl Gallery {
             inspector.show(ui, &self.query, &items, self.selected.as_ref(), |ui| match selected {
                 Some(record) => details(ui, record),
                 None => {
-                    ui.label("Select a tree to see its details.");
+                    ui.add(Paragraph::new("Select a tree to see its details."));
                 }
             });
         match intent {
@@ -881,7 +889,7 @@ impl Gallery {
             |ui| match selected {
                 Some(record) => details(ui, record),
                 None => {
-                    ui.label("Select a tree to see its details.");
+                    ui.add(Paragraph::new("Select a tree to see its details."));
                 }
             },
         );
