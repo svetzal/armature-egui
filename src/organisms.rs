@@ -2118,8 +2118,10 @@ impl<'a> DataTable<'a> {
         } else {
             Layout::top_down(Align::Min)
         };
+        // Keyed by the row, so the application's widgets keep their ids,
+        // and their focus, when a sort or an update moves the row.
         let builder = egui::UiBuilder::new()
-            .id_salt(("cell", pos.col))
+            .scope_id(cell_id.with("content"))
             .max_rect(content)
             .layout(layout)
             .accessibility_parent(cell_id);

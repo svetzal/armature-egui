@@ -825,3 +825,45 @@ fn the_headings_scroll_with_the_rows_while_a_control_in_a_plain_table_has_the_fo
     let scrolled = harness.get_by_role_and_label(Role::ColumnHeader, "Number").rect().top();
     assert!(scrolled < top - 100.0, "the headings scrolled away: {top} to {scrolled}");
 }
+
+/// Sort the bench's trees tallest first, as the application does when the
+/// sort changes from outside the table.
+fn sort_tallest_first(harness: &mut Harness<'_, Bench>) {
+    let bench = harness.state_mut();
+    bench.sort = Some(("height", SortDirection::Descending));
+    bench.trees.sort_by_key(|tree| std::cmp::Reverse(tree.height));
+    harness.run();
+    harness.run();
+}
+
+#[test]
+fn a_focused_cell_keeps_the_focus_when_a_sort_moves_its_row() {
+    let mut harness = bench_harness(Bench::grid());
+    tab_into_the_grid(&mut harness);
+    press(&mut harness, Key::ArrowDown);
+    press(&mut harness, Key::End);
+    assert_eq!(focused_cell(&harness), Some((2, 2)), "Birch's height");
+    sort_tallest_first(&mut harness);
+    assert_eq!(focused_cell(&harness), Some((3, 2)), "Birch is third tallest");
+    press(&mut harness, Key::ArrowLeft);
+    assert_eq!(focused_cell(&harness), Some((3, 1)));
+    assert!(harness.get_by_label("Birch").accesskit_node().parent().is_some());
+}
+
+#[test]
+fn a_focused_control_in_a_cell_keeps_the_focus_when_a_sort_moves_its_row() {
+    let mut bench = Bench::grid();
+    bench.with_actions = true;
+    let mut harness = bench_harness(bench);
+    tab_into_the_grid(&mut harness);
+    press(&mut harness, Key::ArrowDown);
+    press(&mut harness, Key::End);
+    assert!(harness.get_by_label("Edit Birch").is_focused());
+    sort_tallest_first(&mut harness);
+    assert!(harness.get_by_label("Edit Birch").is_focused());
+    press(&mut harness, Key::ArrowDown);
+    assert!(
+        harness.get_by_label("Edit Alder").is_focused(),
+        "the keys go on from the new row"
+    );
+}
