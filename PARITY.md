@@ -106,13 +106,14 @@ registry lists it.
 | `spinner`, `button` `busy` | `atoms::Spinner`, `atoms::Button::busy` | Built | The application sets `busy`; nothing makes a button busy by itself, as the contract says of LiveView. Reduced motion as for `progress`. |
 | `disclosure` | `atoms::disclosure` | Built | The caller gives the content's `Id`, which the button controls while expanded. |
 | `collapsible` | `molecules::collapsible` | Built | An accordion is collapsibles in a `Ui` with no vertical item spacing, where Armature's block layout stacks them flush. |
+| `tree_view` | `organisms::TreeView`, `TreeNode`, `Children`, `TreeState`, `TreeOutput` | Built, gaps | Contract: "Tree view". The application owns the nodes and a `TreeState` of expanded and selected keys, which it keeps between frames. A parent's children are `Children::NotLoaded` until the application has them: expanding it reports its key in `TreeOutput::load`, and it is busy, described by "Loading", until the application gives `Children::Loaded`. The response is changed when the selection changes. Every node writes AccessKit's level, position and set size, which count from zero where ARIA's level and position count from one, and the set size is also on the tree and on each group, where AccessKit reads it. The "Empty" line under an empty parent is painted with no node, as the parent's description carries it. A click on a chevron expands or collapses without moving the focus, except that collapsing a parent that holds the focus moves it there. Gaps: egui has no right-to-left page direction, so the chevron never flips; macOS hears no level, position, set size or expanded state (see "Accessibility on macOS"). Side-by-side waits for the catalogue's tree view example. |
 
 ## Counts
 
 | State | Count |
 | --- | --- |
 | Built | 50 |
-| Built, gaps | 4 |
+| Built, gaps | 5 |
 | Missing | 0 |
 | Web only | 0 |
 
@@ -177,6 +178,15 @@ on 2026-11-22 has the same code, so no released version fixes these:
   and #824 says macOS exposes it, which the 0.27.2 source does not.
 - Invalid state: no `AXInvalid` attribute. The error words reach `AXHelp`.
   #858 covers AT-SPI only; no issue covers macOS.
+- Tree structure: the adapter maps `Tree` to `AXOutline` and `TreeItem` to
+  `AXRow` with the `AXOutlineRow` subrole, but has no
+  `AXDisclosureLevel`, `AXDisclosing`, `AXDisclosedRows` or `AXIndex`, so
+  VoiceOver hears a tree view's nodes without their level, expanded state,
+  position or set size. It maps `TreeGrid` to `AXTable`, and `Feed` to
+  `AXUnknown`. The tree writes AccessKit's properties, which the Windows
+  and Linux adapters map, and adds no description to stand in for them on
+  macOS, which would be announced twice elsewhere. Read from the 0.27.2
+  source, not yet checked on a running tree.
 - Busy state: no attribute for `busy`. The busy button's spinner words are
   its description. No issue found.
 - Table structure: `AXRows` is answered only for a container with selectable

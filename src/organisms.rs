@@ -16,6 +16,7 @@ mod combobox;
 mod date_picker;
 mod navigation;
 mod top_bar;
+mod tree;
 
 pub use calendar::{Calendar, CalendarWords};
 pub use combobox::{ComboboxField, ComboboxOption, ComboboxOutput};
@@ -24,6 +25,7 @@ pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
 pub use top_bar::top_bar;
 pub(crate) use top_bar::top_bar_inset;
+pub use tree::{Children, TreeNode, TreeOutput, TreeState, TreeView};
 
 /// An action menu: Armature's `action_menu` organism, the WAI-ARIA Menu
 /// Button pattern.

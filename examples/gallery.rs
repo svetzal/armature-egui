@@ -19,7 +19,7 @@ use armature_egui::molecules::{
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
-use armature_egui::organisms::{ComboboxField, ComboboxOption};
+use armature_egui::organisms::{ComboboxField, ComboboxOption, TreeNode, TreeState, TreeView};
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };
@@ -141,6 +141,7 @@ struct Gallery {
     selected: Option<u32>,
     table: TableState,
     trees: Trees,
+    folders: Folders,
     progress: Progressing,
     order: Order,
 }
@@ -203,6 +204,54 @@ struct Trees {
 
 const TREES: [&str; 3] = ["Alder", "Birch", "Cedar"];
 
+/// The folders the tree view browses. The archive's folders load a second
+/// after it is first expanded, as from a server.
+#[derive(Default)]
+struct Folders {
+    state: TreeState<u32>,
+    /// When the archive's folders were asked for, in seconds.
+    asked: Option<f64>,
+    archive_loaded: bool,
+}
+
+/// How long the archive's folders take to arrive, in seconds.
+const ARCHIVE_DELAY: f64 = 1.0;
+
+impl Folders {
+    fn roots(&self) -> Vec<TreeNode<u32>> {
+        let archive = if self.archive_loaded {
+            TreeNode::parent(
+                20,
+                "Archive",
+                vec![TreeNode::end(21, "2024"), TreeNode::end(22, "2025")],
+            )
+        } else {
+            TreeNode::not_loaded(20, "Archive")
+        };
+        vec![
+            TreeNode::parent(
+                1,
+                "Nursery",
+                vec![
+                    TreeNode::parent(
+                        2,
+                        "Conifers",
+                        vec![TreeNode::end(3, "Cedar"), TreeNode::end(4, "Fir")],
+                    ),
+                    TreeNode::parent(
+                        5,
+                        "Broadleaves",
+                        vec![TreeNode::end(6, "Alder"), TreeNode::end(7, "Birch")],
+                    ),
+                ],
+            ),
+            TreeNode::parent(10, "Orders", Vec::new()),
+            archive,
+            TreeNode::end(30, "Price list"),
+        ]
+    }
+}
+
 /// The table inspector's state, owned by the application.
 struct TableState {
     query: String,
@@ -236,6 +285,7 @@ impl Default for Gallery {
                 confirming: None,
                 status: "Nothing removed yet.".to_owned(),
             },
+            folders: Folders::default(),
             progress: Progressing {
                 updates: false,
                 locked: true,
@@ -571,6 +621,37 @@ impl Gallery {
         );
     }
 
+    /// A tree of folders; the archive's load from a pretend server.
+    fn folders(&mut self, ui: &mut egui::Ui) {
+        let folders = &mut self.folders;
+        let now = ui.input(|input| input.time);
+        if let Some(asked) = folders.asked {
+            if now - asked >= ARCHIVE_DELAY {
+                folders.archive_loaded = true;
+                folders.asked = None;
+            } else {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f64(ARCHIVE_DELAY));
+            }
+        }
+        panel(
+            ui,
+            "Browse folders",
+            |_| (),
+            |ui| {
+                let roots = folders.roots();
+                let output = TreeView::new("folders", "Folders", &roots, &mut folders.state)
+                    .multi_select()
+                    .show(ui);
+                if output.load.contains(&20) {
+                    folders.asked = Some(now);
+                }
+                let count = folders.state.selected.len();
+                ui.label(format!("{count} selected"));
+            },
+        );
+    }
+
     fn records(&mut self, ui: &mut egui::Ui) {
         let items = self.matches();
         let selected = RECORDS.iter().find(|record| Some(record.id) == self.selected);
@@ -716,6 +797,8 @@ impl eframe::App for Gallery {
                 self.table(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.trees(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
                 icon_set(ui);
             });
