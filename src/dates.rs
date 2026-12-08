@@ -231,12 +231,8 @@ impl Weekday {
 }
 
 /// Today's date as `ctx`'s components see it: the date [`set_today`] gave,
-/// or else the system clock's date in UTC.
-///
-/// The standard library has no time zone, so from the evening in the
-/// Americas, and until the morning east of Greenwich, the system clock's
-/// date in UTC is not the local date. An application that knows the local
-/// date sets it with [`set_today`].
+/// or else the local date, from the system clock in the system's time zone,
+/// as a browser marks today.
 #[must_use]
 pub fn today(ctx: &egui::Context) -> Date {
     ctx.data(|data| data.get_temp::<Date>(today_id())).unwrap_or_else(system_today)
@@ -258,17 +254,17 @@ fn today_id() -> egui::Id {
     egui::Id::unique("armature_egui::dates::today")
 }
 
-/// The system clock's date in UTC.
+/// The local date: the system clock in the system's time zone.
 fn system_today() -> Date {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs());
-    let days = i64::try_from(seconds / 86_400).unwrap_or_default();
-    Date::from_days_since_1970(days).unwrap_or(Date {
-        year: 1970,
-        month: 1,
-        day: 1,
-    })
+    let today = jiff::ZonedDateTime::now().date();
+    let part = |value: i16| u32::try_from(value).unwrap_or(1);
+    Date::new(part(today.year()), part(today.month().into()), part(today.day().into())).unwrap_or(
+        Date {
+            year: 1970,
+            month: 1,
+            day: 1,
+        },
+    )
 }
 
 /// Whether `year` has a 29 February, in the Gregorian calendar.
@@ -875,12 +871,12 @@ mod tests {
     }
 
     #[test]
-    fn today_is_the_date_set_or_else_the_system_clock_date() {
+    fn today_is_the_date_set_or_else_the_local_date() {
         let ctx = egui::Context::default();
         set_today(&ctx, Some(day(2028, 3, 15)));
         assert_eq!(today(&ctx), day(2028, 3, 15));
         set_today(&ctx, None);
-        let clock = today(&ctx);
-        assert!(clock >= day(2026, 1, 1), "{clock}");
+        let local = jiff::ZonedDateTime::now().date();
+        assert_eq!(today(&ctx).to_string(), local.to_string());
     }
 }
