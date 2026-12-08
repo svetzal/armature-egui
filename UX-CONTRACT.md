@@ -667,14 +667,19 @@ words. Behaviour not listed here follows the APG pattern.
 - **Appearance:**
   - Each node is a row at least `--armature-target-size` tall with
     `--armature-space-1` above and below its `--armature-ink` words at
-    `--armature-text-base`. Each level indents its rows by
-    `--armature-space-4` more than its parent's.
+    `--armature-text-base`.
+  - Rows are full width (Stacey's decision, 2026-12-08). Every row spans
+    the tree from its inline edge, at every level. Only a row's contents
+    indent: by `--armature-space-4` for each level below the top. So the
+    selected surface, the bar, hover and the focus ring start at the tree's
+    inline edge.
   - A parent has a chevron that points to the inline end when collapsed and
     down when expanded, at `--armature-text-small` square in
     `--armature-muted`; it points the other way in a right-to-left page. The
-    chevron's column starts `--armature-space-2` from the row's inline start,
-    and the words start `--armature-space-2` after it. An end node keeps the
-    chevron's space empty, so words at one level line up. A busy parent
+    chevron's column starts `--armature-space-2` after the row's inline
+    start and its indent, and the words start `--armature-space-2` after
+    it. An end node keeps the chevron's space empty, so words at one level
+    line up. A busy parent
     shows the spinner, `--armature-text-small` across, in the chevron's
     place.
   - A selected node has the `--armature-selected` surface and an
