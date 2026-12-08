@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A link's wrapped lines are Armature's 1.5 line height apart.
 - `InputType::out_of_range` compares a time without seconds as zero
   seconds, so 10:30 and 10:30:00 are the same time. 10:30:00 was after
   10:30.
@@ -84,9 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `molecules::Breadcrumb`: Armature's breadcrumb, as its contract section
   sets it. A navigation landmark named "Breadcrumb" with a list of the
   pages: links to the pages above the current one, in Tab order, and the
-  current page as plain words marked current. Muted chevrons between the
-  items are hidden from assistive technology. The trail wraps between items
-  and within a long item, and `show` returns the page followed.
+  current page as plain words marked current. A muted chevron, hidden from
+  assistive technology, follows each page but the current one. The trail
+  wraps between items and within a long item, and `show` returns the page
+  followed. A link is the target size tall but only as wide as its words.
 - `InputType::DateTime`: a date and time, a browser's `datetime-local`,
   edited in parts as a date and a time are: year, month and day, then hours
   and minutes, with a comma and space between the date and the time. A part

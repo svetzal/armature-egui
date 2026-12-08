@@ -2214,6 +2214,8 @@ pub(crate) fn link_galley(ui: &Ui, label: &str, wrap: f32) -> std::sync::Arc<egu
         font_id: egui::FontId::proportional(foundations::TEXT_BASE),
         color: p.accent,
         underline: Stroke::new(foundations::BORDER_WIDTH, p.accent),
+        // Wrapped lines are Armature's line height apart.
+        line_height: Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT),
         ..Default::default()
     };
     let mut job = egui::text::LayoutJob::single_section(label.to_owned(), format);
