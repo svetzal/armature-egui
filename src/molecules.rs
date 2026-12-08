@@ -19,6 +19,8 @@ use std::sync::Arc;
 
 mod breadcrumb;
 pub use breadcrumb::Breadcrumb;
+mod slider;
+pub use slider::SliderField;
 
 /// A square, icon-only action with a required name: Armature's
 /// `icon_button` molecule.

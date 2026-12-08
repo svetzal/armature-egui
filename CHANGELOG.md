@@ -93,6 +93,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::SliderField`, Armature's `field` of type `range`, as the
+  contract's "Slider field" sets it: the APG Slider with one thumb. The
+  label row has the label and the value with its unit in tabular figures;
+  the track is accent to the thumb's centre and line colour after. Right
+  and Up increase the value by a step, Left and Down decrease it, Page Up
+  and Page Down move a tenth of the range, Home and End go to the ends, and
+  a press or drag on the track moves the thumb on the steps. It is a
+  Slider node with its value, bounds, step and value text, described by its
+  hint and error, invalid with the error border while it has an error, and
+  takes AccessKit's set value, increment and decrement.
+
 - `atoms::Paragraph`, body text: ink, or muted, wrapping at Armature's
   1.5 line height, in the base size or a notice's control size. egui's
   `ui.label` wraps at the font's height, so use it for your own words in
