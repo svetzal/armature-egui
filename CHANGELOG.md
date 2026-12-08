@@ -72,6 +72,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chooses an enabled day. Today has a ring, the selected day the accent
   fill, a disabled day a line through it. A month button is disabled, still
   a Tab stop, in the month of its bound.
+- `organisms::DatePicker`: Armature's date picker, as its contract section
+  sets it. A date field whose calendar button opens the calendar in a dialog
+  below the input, with the focus on the input's date or today, held within
+  the bounds. Tab wraps inside the dialog; choosing a day fills the field,
+  reports a change and returns the focus to the button; Escape or a click
+  outside closes it without a change.
+- `icons::Icon::Calendar`, Lucide's `calendar`, as Armature draws it.
 - A held-disabled button, as pagination's and the calendar's boundary
   buttons, shows the not-allowed cursor.
 - `dates`: `Date`, `Month` and `Weekday`, with the calendar arithmetic a

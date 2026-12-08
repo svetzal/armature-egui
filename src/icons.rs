@@ -58,6 +58,8 @@ pub enum Icon {
     ArrowUp,
     /// Lucide `arrow-up-down`.
     ArrowUpDown,
+    /// Lucide `calendar`.
+    Calendar,
     /// Lucide `check`.
     Check,
     /// Lucide `chevron-down`.
@@ -122,10 +124,11 @@ pub enum Icon {
 
 impl Icon {
     /// Every glyph in the set, in Lucide name order.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::ArrowDown,
         Self::ArrowUp,
         Self::ArrowUpDown,
+        Self::Calendar,
         Self::Check,
         Self::ChevronDown,
         Self::ChevronLeft,
@@ -164,6 +167,7 @@ impl Icon {
             Self::ArrowDown => "arrow-down",
             Self::ArrowUp => "arrow-up",
             Self::ArrowUpDown => "arrow-up-down",
+            Self::Calendar => "calendar",
             Self::Check => "check",
             Self::ChevronDown => "chevron-down",
             Self::ChevronLeft => "chevron-left",

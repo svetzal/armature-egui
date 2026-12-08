@@ -26,7 +26,7 @@ They set the build order of the missing components.
 | `button` | `atoms::button`, `atoms::Button` | Built | |
 | `link` | `atoms::link` | Built | |
 | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Built | The consumer's inline SVG is `Glyph::Svg`, drawn as the base set is: stroked `path`, `circle`, `line` and `rect` outlines in 24 by 24. Fills and other elements, which a browser would render, are not drawn (README, known gaps). |
-| `input` | `atoms::Input` | Built, gaps | `InputType` gives the text, password, email, url, tel, search, number, date and time types their roles; Contract: "Number, date and time fields". `min`, `max` and `step` bound Up and Down on a number, and a number outside its bounds steps only toward them. A number, date or time out of range is reported invalid to assistive technology with no error border. A date or time is edited in parts: Tab moves between them, and Up and Down change the focused part and wrap, the year within the years of `min` and `max`, as the contract sets. Typing, clearing, empty parts, the day's 1 to 31 wrap and when seconds show follow the contract. Locale gap: the parts are always in the en-CA order (year, month, day) on a 24-hour clock, where a browser follows the locale, and a 12-hour locale adds an AM/PM part, which egui does not have. No date or time picker. A checkbox is `molecules::CheckboxField`. |
+| `input` | `atoms::Input` | Built, gaps | `InputType` gives the text, password, email, url, tel, search, number, date and time types their roles; Contract: "Number, date and time fields". `min`, `max` and `step` bound Up and Down on a number, and a number outside its bounds steps only toward them. A number, date or time out of range is reported invalid to assistive technology with no error border. A date or time is edited in parts: Tab moves between them, and Up and Down change the focused part and wrap, the year within the years of `min` and `max`, as the contract sets. Typing, clearing, empty parts, the day's 1 to 31 wrap and when seconds show follow the contract. Locale gap: the parts are always in the en-CA order (year, month, day) on a 24-hour clock, where a browser follows the locale, and a 12-hour locale adds an AM/PM part, which egui does not have. A date with a calendar to choose from is `organisms::DatePicker`; a plain date input has no picker, where a browser adds its own. A checkbox is `molecules::CheckboxField`. |
 | `select` | `atoms::Select`, `atoms::MultiSelect` | Built | `multiple` is `MultiSelect`, a list box with the WAI-ARIA recommended selection model and Armature's tokens, where a browser draws its own list box with the platform's keys. |
 | `textarea` | `atoms::Input::multiline` | Built | |
 | `menu_item` | `atoms::MenuItem` | Built | |
@@ -50,7 +50,7 @@ They set the build order of the missing components.
 | --- | --- | --- | --- |
 | `page_heading` | `molecules::page_heading` | Built | |
 | `theme_switch` | `molecules::theme_switch` | Built | |
-| `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option; `MultiSelectField` is the select type with `multiple`. `CheckboxField` and `SwitchField` are the checkbox and switch types. `Field` passes `min`, `max` and `step` to its input. The gap is the input's: no date or time picker. |
+| `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option; `MultiSelectField` is the select type with `multiple`. `CheckboxField` and `SwitchField` are the checkbox and switch types. `Field` passes `min`, `max` and `step` to its input. The gaps are the input's: the en-CA part order, and no browser picker on a date or time; a date field with a calendar is `organisms::DatePicker`. |
 | `notice` | `molecules::notice`, `molecules::result_notice` | Built | `result_notice` is the notice with `result` set. |
 | `confirm_dialog` | `molecules::ConfirmDialog` | Built | |
 | `empty_state` | `molecules::empty_state` | Built | Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. |
@@ -73,7 +73,7 @@ They set the build order of the missing components.
 | `action_menu` | `organisms::ActionMenu` | Built | |
 | `data_table` | `organisms::DataTable` | Built | Headings stay in view while the rows scroll, and scroll with them while the focus is in the table, as Armature's `:focus-within` rule does. |
 | `calendar` | `organisms::Calendar` | Built | Contract: "Calendar". The application owns the month (`dates::Month`) and the selected day (`dates::Date`); today comes from `dates::today`, the local date unless `dates::set_today` gives one, where Phoenix takes `today` as an attribute. The words are `CalendarWords`, Monday first as Armature's. A day out of the Tab order still takes the focus from assistive technology, as a browser's `tabindex="-1"` does. Headless side-by-side, light and dark: the same 224 by 218 size, cells, today ring, selected fill, disabled line, adjacent-month days, focus ring and disabled month button. The heading differs: Phoenix's catalogue draws it at 20 points because the panel's `h2` rule outranks `.armature-calendar-heading`; egui draws the 14 points that rule names. |
-| `date_picker` | | Missing | Contract: "Date picker". Next. |
+| `date_picker` | `organisms::DatePicker` | Built | Contract: "Date picker". The field's value is the `YYYY-MM-DD` string a date input edits, and `min` and `max` are `dates::Date`s that bound both the input and the calendar. The response is the input's, changed when a day is chosen, as a form sees a typed date. The dialog is an egui foreground area below the input. It takes Escape for itself, and it does not set egui's modal layer, so a click outside reaches what it lands on, as a light-dismiss popover's does. Headless side-by-side, light and dark, closed and open with the focus on today: the same row (a 698-wide input, then a 32 by 32 button 8 to its right), the same 250 by 244 dialog 4 below the input at its start, and the same calendar inside. Three differences: Chrome draws a date input 37.5 tall where egui keeps the 36 control height; Chrome draws the empty `yyyy-mm-dd` parts in ink where egui draws them muted; and the catalogue's 20-point heading, as for `calendar`. |
 | `inspector` | `organisms::Inspector` | Built | Link-to-its-id becomes `Inspector::focus`, which the templates' skip link uses. |
 
 ## Templates
@@ -109,9 +109,9 @@ registry lists it.
 
 | State | Count |
 | --- | --- |
-| Built | 49 |
+| Built | 50 |
 | Built, gaps | 2 |
-| Missing | 1 |
+| Missing | 0 |
 | Web only | 0 |
 
 ## Accessibility on macOS

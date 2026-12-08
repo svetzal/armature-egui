@@ -86,7 +86,7 @@ egui counterpart.
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |
 | Atoms | `select` (multiple) | `atoms::MultiSelect` | A multi-selectable list box of options the application flags as chosen; `rows` sets how many show, four unless set; `invalid` draws the error border. |
-| Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 33 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
+| Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 34 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
 | Atoms | `tab` | `atoms::Tab` | One tab in a tab list: muted words, or ink with the selected cue bar when selected. |
@@ -126,6 +126,7 @@ egui counterpart.
 | Organisms | `dialog` | `organisms::Dialog` | A modal dialog for a short task: title bar with Close, contents, optional trailing actions; reports a close request. |
 | Organisms | `sheet` | `organisms::Sheet` | A dialog the full height of the window at its trailing edge, for the details of one thing; modal, or non-modal beside a usable page. |
 | Organisms | `calendar` | `organisms::Calendar` | A month of days to choose one from, between month buttons, with `min`, `max`, the week's first day and the words as parameters; marks today and keeps to the months of its bounds. |
+| Organisms | `date_picker` | `organisms::DatePicker` | A date field with a calendar button that opens the calendar in a dialog below the input; choosing a day fills the field and reports a change, as typing does. |
 | Organisms | `tabs` | `organisms::Tabs` | A tab list with the selected tab's panel, in a row or vertical; the caller owns the selection. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
