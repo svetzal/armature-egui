@@ -654,6 +654,31 @@ fn dismissing_from_the_button_clears_the_kind_and_returns_the_focus() {
 }
 
 #[test]
+fn a_focused_dismiss_keeps_the_focus_when_toasts_arrive_above_it() {
+    let mut harness = toast_harness(saved());
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    let flash = harness.state_mut();
+    flash.error = Some("Not saved.".to_owned());
+    flash.warning = Some("Saving slowly.".to_owned());
+    harness.run();
+    harness.run();
+    let focused: Vec<_> = harness
+        .get_all_by_role_and_label(Role::Button, "Dismiss")
+        .filter(egui_kittest::Node::is_focused)
+        .collect();
+    assert_eq!(focused.len(), 1, "one Dismiss keeps the focus");
+    let saved = harness.get_by_role_and_label(Role::Label, "Saved.").rect();
+    assert!(focused[0].rect().top() < saved.bottom() && focused[0].rect().bottom() > saved.top());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().cleared, [ToastKind::Success], "the success toast's button");
+    assert!(harness.get_by_label("Before").is_focused());
+}
+
+#[test]
 fn a_click_on_dismiss_clears_the_toast() {
     let mut harness = toast_harness(saved());
     harness.get_by_label("Dismiss").click();
@@ -1174,6 +1199,8 @@ struct Tabbing {
     tab: usize,
     tree: usize,
     refreshed: usize,
+    /// A notice the application shows above the tabs.
+    notice: bool,
 }
 
 const RECORD_TABS: [&str; 3] = ["Overview", "Growth", "Notes"];
@@ -1183,6 +1210,9 @@ const RECORD_TABS: [&str; 3] = ["Overview", "Growth", "Notes"];
 fn tabs_harness() -> Harness<'static, Tabbing> {
     harness().build_ui_state(
         |ui, state: &mut Tabbing| {
+            if state.notice {
+                ui.label("Two records changed.");
+            }
             if atoms::button(ui, "Refresh", ButtonVariant::Secondary).clicked() {
                 state.refreshed += 1;
             }
@@ -1218,6 +1248,7 @@ fn tabs_harness() -> Harness<'static, Tabbing> {
             tab: 0,
             tree: 0,
             refreshed: 0,
+            notice: false,
         },
     )
 }
@@ -1345,6 +1376,24 @@ fn enter_or_space_selects_the_focused_tab_and_the_focus_stays_on_it() {
     harness.state_mut().refreshed += 1;
     harness.run();
     assert_eq!(focused_tab(&harness).as_deref(), Some("Notes"), "across a redraw");
+}
+
+#[test]
+fn a_focused_tab_keeps_the_focus_when_the_page_redraws_around_it() {
+    let mut harness = tabs_harness();
+    tab_named(&harness, "Overview").focus();
+    harness.run();
+    key(&mut harness, Key::ArrowRight);
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Growth"));
+    let state = harness.state_mut();
+    state.refreshed += 1;
+    state.notice = true;
+    harness.run();
+    harness.run();
+    assert_eq!(focused_tab(&harness).as_deref(), Some("Growth"), "not selected, still focused");
+    assert_eq!(harness.state().tab, 0);
+    key(&mut harness, Key::Enter);
+    assert_eq!(harness.state().tab, 1, "the keys go on from the focused tab");
 }
 
 #[test]
