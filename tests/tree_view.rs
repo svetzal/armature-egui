@@ -526,6 +526,20 @@ fn a_click_on_a_chevron_expands_and_collapses_without_selecting() {
 }
 
 #[test]
+fn the_chevron_column_from_the_row_start_to_the_words_takes_the_click() {
+    let mut harness = bench(&[1], &[], false);
+    let row = item(&harness, "Berry").rect();
+    click_at(&mut harness, egui::pos2(row.left() + 1.0, row.center().y));
+    assert_eq!(item(&harness, "Berry").accesskit_node().data().is_expanded(), Some(true));
+    let words = words_x(&harness, "Berry");
+    click_at(&mut harness, egui::pos2(words - 1.0, row.center().y));
+    assert_eq!(item(&harness, "Berry").accesskit_node().data().is_expanded(), Some(false));
+    assert_eq!(selected(&harness), [] as [u32; 0]);
+    click_at(&mut harness, egui::pos2(words + 1.0, row.center().y));
+    assert_eq!(selected(&harness), [3], "the words select");
+}
+
+#[test]
 fn collapsing_a_parent_that_holds_the_focus_moves_the_focus_to_it() {
     let mut harness = bench(&[1, 3], &[4], false);
     tab_in(&mut harness);
