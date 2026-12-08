@@ -187,7 +187,10 @@ on 2026-11-22 has the same code, so no released version fixes these:
   `AXUnknown`. The tree writes AccessKit's properties, which the Windows
   and Linux adapters map, and adds no description to stand in for them on
   macOS, which would be announced twice elsewhere. Read from the 0.27.2
-  source, not yet checked on a running tree.
+  source and from AccessKit's main branch on 2026-12-08, which has the same
+  gap; not yet checked on a running tree. This is an upstream gap, left as
+  it is by Stacey's decision: no contribution to AccessKit and no
+  description workaround. No AccessKit issue covers it, and none is filed.
 - Busy state: no attribute for `busy`. The busy button's spinner words are
   its description. No issue found.
 - Table structure: `AXRows` is answered only for a container with selectable
