@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A date or time `Input` is edited in parts, as Armature's contract,
+  "Number, date and time fields", sets it: year, month and day, or hours
+  and minutes (and seconds when the value has them). Each part is a Tab
+  stop and a spin button for assistive technology. Up and Down change the
+  focused part and wrap, the year within the years of `min` and `max`;
+  digits type into it; Backspace and Delete empty it. While a part is empty
+  or the parts make no real date, the value is empty. A date or time was
+  typed as text.
 - A single-line `Input`'s text sits in the middle of its box, as a
   browser's does. It sat 3 points high in a box one control tall, and
   higher in an enlarged target's.
