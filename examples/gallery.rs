@@ -9,7 +9,9 @@ use armature_egui::atoms::{
     link, status,
 };
 use armature_egui::dates::{self, Date, Month};
-use armature_egui::foundations::{self, Theme};
+use armature_egui::foundations;
+#[cfg(not(test))]
+use armature_egui::foundations::Theme;
 use armature_egui::icons::Icon;
 use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
@@ -1123,6 +1125,13 @@ impl Gallery {
 
 impl eframe::App for Gallery {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+}
+
+impl Gallery {
+    /// Every section of the gallery, in a scroll area.
+    fn show(&mut self, ui: &mut egui::Ui) {
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 self.controls(ui);
@@ -1151,6 +1160,7 @@ impl eframe::App for Gallery {
     }
 }
 
+#[cfg(not(test))]
 fn main() -> eframe::Result {
     eframe::run_native(
         "Armature for egui",
@@ -1166,6 +1176,7 @@ fn main() -> eframe::Result {
 /// `ARMATURE_GALLERY_BACKGROUND`, the gallery opens behind the active
 /// application without taking the focus, for checks of its accessibility
 /// tree from another process while someone works at the computer.
+#[cfg(not(test))]
 fn native_options(background: bool) -> eframe::NativeOptions {
     let mut options = eframe::NativeOptions::default();
     if background {
@@ -1192,4 +1203,30 @@ fn find(nodes: &[TreeNode<u32>], key: u32) -> Option<&TreeNode<u32>> {
             _ => None,
         }
     })
+}
+
+#[cfg(test)]
+#[path = "../tests/support/placeless.rs"]
+mod placeless;
+
+#[cfg(test)]
+mod tests {
+    use super::Gallery;
+    use super::placeless::placeless;
+    use armature_egui::foundations::{self, Theme};
+    use egui_kittest::Harness;
+
+    /// Every node a screen reader can find has a place on screen, in every
+    /// section of the gallery.
+    #[test]
+    fn every_node_in_the_gallery_has_bounds_with_a_size() {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1400.0, 9000.0))
+            .with_max_steps(16)
+            .with_context_setup(|ctx| foundations::install(ctx, Theme::default()))
+            .build_ui_state(|ui, gallery: &mut Gallery| gallery.show(ui), Gallery::default());
+        harness.run();
+        let found = placeless(&harness);
+        assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
+    }
 }

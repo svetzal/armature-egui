@@ -2,6 +2,8 @@
 //! it: the APG Combobox with a listbox popup, list autocomplete and manual
 //! selection.
 
+#[path = "support/placeless.rs"]
+mod placeless;
 mod support;
 
 use armature_egui::foundations::{self, Theme};
@@ -771,4 +773,14 @@ fn escape_is_the_comboboxs_only_while_it_closes_or_clears_and_then_passes_to_the
     assert_eq!(escape(&mut harness), 0, "the first closes the popup");
     assert_eq!(escape(&mut harness), 0, "the second empties the input");
     assert_eq!(escape(&mut harness), 1, "the third, with nothing to clear, closes the dialog");
+}
+
+#[test]
+fn every_node_of_an_open_combobox_has_a_place_on_screen() {
+    let mut harness = combobox();
+    focus(&mut harness);
+    press(&mut harness, &[Key::ArrowDown]);
+    assert!(expanded(&harness));
+    let found = placeless::placeless(&harness);
+    assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }

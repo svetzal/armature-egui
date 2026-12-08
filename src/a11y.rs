@@ -29,6 +29,22 @@ impl BoundedScope for Ui {
     }
 }
 
+/// Make the modal or popup layer `ui` is drawn in a plain container to
+/// assistive technology. egui gives the layer a dialog node of its own, with
+/// no name and no bounds, around the dialog, menu or list drawn in it, so a
+/// screen reader would meet a nameless dialog first.
+pub(crate) fn plain_layer(ui: &Ui) {
+    let layer = ui
+        .stack()
+        .iter()
+        .find(|frame| matches!(frame.kind(), Some(egui::UiKind::Modal | egui::UiKind::Popup)));
+    if let Some(layer) = layer {
+        ui.ctx().accesskit_node_builder(layer.unique_id, |node| {
+            node.set_role(accesskit::Role::GenericContainer);
+        });
+    }
+}
+
 /// `rect` as an accessibility node's bounds. egui writes bounds only for a
 /// widget that can take the focus, so any other node that should be found on
 /// screen, such as a scope or a table cell, needs them written.

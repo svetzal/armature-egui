@@ -801,6 +801,7 @@ fn contents_then_actions<R, A>(
 
 /// A scope exposed as a dialog named by `title`, modal or not.
 fn dialog_scope<R>(ui: &mut Ui, title: &str, modal: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
+    crate::a11y::plain_layer(ui);
     let dialog = egui::UiBuilder::new()
         .accessibility_role(Role::Dialog)
         .accessibility_label(title);

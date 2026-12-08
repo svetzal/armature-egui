@@ -566,6 +566,12 @@ impl Workflow<'_> {
             let status = ui.make_persistent_id("selection-status");
             ui.ctx().accesskit_node_builder(status, |node| {
                 announce(node, self.selection_label);
+                // Visually hidden, as the web's one-point clip hides it: a
+                // place on screen with nothing drawn there.
+                node.set_bounds(crate::a11y::bounds(Rect::from_min_size(
+                    area.min,
+                    egui::Vec2::splat(1.0),
+                )));
             });
             egui::Frame::new()
                 .fill(p.paper)
