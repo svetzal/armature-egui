@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when no further digit fits, a year taking up to six; Backspace and
   Delete empty it. While a part is empty or the parts make no real date,
   the value is empty. A time shows seconds when they are not zero or the
-  step is not whole minutes. A date or time was typed as text.
+  step is not whole minutes. An input with every part empty is muted, like
+  a placeholder; once any part has a value, every part is ink. A date or
+  time was typed as text.
 - A single-line `Input`'s text sits in the middle of its box, as a
   browser's does. It sat 3 points high in a box one control tall, and
   higher in an enlarged target's.
