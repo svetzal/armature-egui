@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A link's wrapped lines are Armature's 1.5 line height apart.
+- A link's wrapped lines are Armature's 1.5 line height apart, and the
+  space a line wraps at is not underlined, as in a browser.
 - `organisms::Dialog` and `Sheet` read Escape after their contents, so a
   control inside that takes Escape, such as an open combobox or date
   picker, keeps it from closing the dialog.

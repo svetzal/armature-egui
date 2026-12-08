@@ -234,3 +234,36 @@ fn links_keep_the_target_height_and_only_their_words_width_on_every_pointer() {
         "only the chevron after: {item:?}"
     );
 }
+
+#[test]
+fn a_wrapped_links_underline_stops_before_the_space_it_wraps_at() {
+    let long: &'static [&'static str] = &["Order 1042 for the north field planting", "Here"];
+    let harness = breadcrumb_with(long, 200.0);
+    let galley = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == long[0] => Some(text.galley.clone()),
+            _ => None,
+        })
+        .expect("the link's words");
+    assert!(galley.rows.len() >= 2, "the link wraps");
+    let bare: Vec<&str> = galley
+        .job
+        .sections
+        .iter()
+        .filter(|section| section.format.underline == egui::Stroke::NONE)
+        .map(|section| &galley.job.text[section.byte_range.start.0..section.byte_range.end.0])
+        .collect();
+    assert_eq!(bare.len(), galley.rows.len() - 1, "one bare space per wrap: {bare:?}");
+    assert!(bare.iter().all(|text| text.chars().all(char::is_whitespace)), "{bare:?}");
+    for row in &galley.rows[..galley.rows.len() - 1] {
+        assert!(row.glyphs.last().is_some_and(|glyph| glyph.chr.is_whitespace()));
+    }
+    let underlined = galley.job.text.len() - bare.iter().map(|text| text.len()).sum::<usize>();
+    assert!(
+        underlined > galley.job.text.len() / 2,
+        "the words, inner spaces too, are underlined"
+    );
+}

@@ -2218,9 +2218,51 @@ pub(crate) fn link_galley(ui: &Ui, label: &str, wrap: f32) -> std::sync::Arc<egu
         line_height: Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT),
         ..Default::default()
     };
-    let mut job = egui::text::LayoutJob::single_section(label.to_owned(), format);
+    let mut job = egui::text::LayoutJob::single_section(label.to_owned(), format.clone());
     job.wrap.max_width = wrap;
+    let galley = ui.painter().layout_job(job.clone());
+    let breaks = wrap_spaces(&galley);
+    if breaks.is_empty() {
+        return galley;
+    }
+    // A browser draws no underline under the space a line wraps at. The
+    // same words in the same font wrap at the same places, so lay them out
+    // again with those spaces not underlined.
+    let bare = egui::TextFormat {
+        underline: Stroke::NONE,
+        ..format.clone()
+    };
+    job.text.clear();
+    job.sections.clear();
+    let mut at = 0;
+    for gap in breaks {
+        job.append(&label[at..gap.start], 0.0, format.clone());
+        job.append(&label[gap.clone()], 0.0, bare.clone());
+        at = gap.end;
+    }
+    job.append(&label[at..], 0.0, format);
     ui.painter().layout_job(job)
+}
+
+/// The byte ranges of the spaces that end each wrapped line of `galley` but
+/// the last.
+fn wrap_spaces(galley: &egui::Galley) -> Vec<std::ops::Range<usize>> {
+    let text = galley.text();
+    let starts: Vec<usize> = text.char_indices().map(|(at, _)| at).chain([text.len()]).collect();
+    let mut breaks = Vec::new();
+    let mut chars = 0;
+    for row in &galley.rows {
+        let end = chars + row.glyphs.len();
+        if !row.ends_with_newline && end < starts.len() - 1 {
+            let spaces =
+                row.glyphs.iter().rev().take_while(|glyph| glyph.chr.is_whitespace()).count();
+            if spaces > 0 {
+                breaks.push(starts[end - spaces]..starts[end]);
+            }
+        }
+        chars = end + usize::from(row.ends_with_newline);
+    }
+    breaks
 }
 
 /// The size a link with these words takes: its words, at least a line and
