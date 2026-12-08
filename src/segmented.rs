@@ -59,6 +59,7 @@ pub(crate) fn show(
     let builder = UiBuilder::new().scope_id(id).accessibility_role(match format {
         Format::Date => Role::DateInput,
         Format::Time => Role::TimeInput,
+        Format::DateTime => Role::DateTimeInput,
     });
     let parts = &kept.parts;
     let mut response = ui
@@ -167,7 +168,8 @@ fn draw_parts(
     let mut x = rect.left() + foundations::SPACE_DETAIL;
     for index in 0..parts.len() {
         if index > 0 {
-            let galley = painter.layout_no_wrap(parts.separator().to_owned(), font.clone(), colour);
+            let separator = parts.separator_before(index).to_owned();
+            let galley = painter.layout_no_wrap(separator, font.clone(), colour);
             let width = galley.size().x;
             painter.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley, colour);
             x += width;

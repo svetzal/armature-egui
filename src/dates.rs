@@ -291,6 +291,19 @@ pub(crate) enum Format {
     /// Hours and minutes, and seconds when the value has them, as `HH:MM` or
     /// `HH:MM:SS`, on a 24-hour clock.
     Time,
+    /// A date's parts, then a time's, as `YYYY-MM-DDTHH:MM` or
+    /// `YYYY-MM-DDTHH:MM:SS`: a browser's `datetime-local`.
+    DateTime,
+}
+
+impl Format {
+    /// How many of the parts are a date's, before any time's.
+    fn date_parts(self) -> usize {
+        match self {
+            Self::Date | Self::DateTime => 3,
+            Self::Time => 0,
+        }
+    }
 }
 
 /// One part of a date or time: what it is called and the values it takes.
@@ -333,8 +346,10 @@ impl Years {
     /// The years of the dates `min` and `max`, where each is a date as
     /// `YYYY-MM-DD`, and the `current` year.
     pub(crate) fn of(min: Option<&str>, max: Option<&str>, current: u32) -> Self {
+        // A date and time's bound has the date first.
         let year = |bound: Option<&str>| {
-            bound.and_then(|bound| Parts::parse(Format::Date, bound).values[0])
+            let date = bound?.split('T').next()?;
+            Parts::parse(Format::Date, date).values[0]
         };
         Self {
             min: year(min),
@@ -342,6 +357,28 @@ impl Years {
             current,
         }
     }
+}
+
+/// What a browser shows between a date and its time.
+const DATE_TIME_SEPARATOR: &str = ", ";
+
+/// The values of `text`, a date as `YYYY-MM-DD` (with a year of four to six
+/// digits) or a time as `HH:MM` or `HH:MM:SS`, or `None` when it is not one.
+fn values_of(format: Format, text: &str) -> Option<Vec<Option<u32>>> {
+    let (shapes, separator): (&[&[usize]], char) = match format {
+        Format::Date => (&[&[4, 2, 2], &[5, 2, 2], &[6, 2, 2]], '-'),
+        Format::Time | Format::DateTime => (&[&[2, 2], &[2, 2, 2]], ':'),
+    };
+    let pieces: Vec<&str> = text.split(separator).collect();
+    shapes
+        .iter()
+        .any(|widths| {
+            widths.len() == pieces.len()
+                && widths.iter().zip(&pieces).all(|(width, piece)| {
+                    piece.len() == *width && piece.bytes().all(|b| b.is_ascii_digit())
+                })
+        })
+        .then(|| pieces.iter().map(|piece| piece.parse().ok()).collect())
 }
 
 /// The greatest year a year part takes, as a browser's.
@@ -356,44 +393,40 @@ pub(crate) struct Parts {
 }
 
 impl Parts {
-    /// The parts of `text`, a date as `YYYY-MM-DD` or a time as `HH:MM` or
-    /// `HH:MM:SS`. Text that is not one, such as an empty value, gives empty
-    /// parts: three for a date, hours and minutes for a time.
+    /// The parts of `text`: a date as `YYYY-MM-DD`, a time as `HH:MM` or
+    /// `HH:MM:SS`, or a date and time as the two joined by `T`. Text that is
+    /// not one, such as an empty value, gives empty parts: three for a date,
+    /// hours and minutes for a time, and the five of both for a date and
+    /// time.
     pub(crate) fn parse(format: Format, text: &str) -> Self {
-        let (shapes, empty): (&[&[usize]], usize) = match format {
-            Format::Date => (&[&[4, 2, 2], &[5, 2, 2], &[6, 2, 2]], 3),
-            Format::Time => (&[&[2, 2], &[2, 2, 2]], 2),
+        let text = text.trim();
+        let values = match format {
+            Format::Date | Format::Time => values_of(format, text),
+            Format::DateTime => text.split_once('T').and_then(|(date, time)| {
+                let mut values = values_of(Format::Date, date)?;
+                values.extend(values_of(Format::Time, time)?);
+                Some(values)
+            }),
         };
-        let separator = match format {
-            Format::Date => '-',
-            Format::Time => ':',
-        };
-        let pieces: Vec<&str> = text.trim().split(separator).collect();
-        let values = shapes
-            .iter()
-            .find(|widths| {
-                widths.len() == pieces.len()
-                    && widths.iter().zip(&pieces).all(|(width, piece)| {
-                        piece.len() == *width && piece.bytes().all(|b| b.is_ascii_digit())
-                    })
-            })
-            .map_or_else(
-                || vec![None; empty],
-                |_| pieces.iter().map(|piece| piece.parse().ok()).collect(),
-            );
-        Self { format, values }
+        let empty = format.date_parts() + if format == Format::Date { 0 } else { 2 };
+        Self {
+            format,
+            values: values.unwrap_or_else(|| vec![None; empty]),
+        }
     }
 
     /// A time's parts with a seconds part when a browser shows one: when
     /// the seconds are not zero, or when `by_step`, because the input's step
     /// is not a whole number of minutes. A date's parts are unchanged.
     pub(crate) fn with_seconds(mut self, by_step: bool) -> Self {
-        if self.format == Format::Time {
-            match (self.values.len(), self.get(2)) {
-                (3, Some(0)) if !by_step => self.values.truncate(2),
+        if self.format != Format::Date {
+            let hours = self.format.date_parts();
+            let seconds = hours + 2;
+            match (self.values.len() - hours, self.get(seconds)) {
+                (3, Some(0)) if !by_step => self.values.truncate(seconds),
                 (2, _) if by_step => {
-                    let seconds = self.get(0).map(|_| 0);
-                    self.values.push(seconds);
+                    let zero = self.get(hours).map(|_| 0);
+                    self.values.push(zero);
                 }
                 _ => {}
             }
@@ -406,11 +439,15 @@ impl Parts {
         self.values.len()
     }
 
-    /// The separator shown between two parts.
-    pub(crate) fn separator(&self) -> &'static str {
-        match self.format {
-            Format::Date => "-",
-            Format::Time => ":",
+    /// The separator shown before part `index`, after the one before it: a
+    /// date's hyphen, a time's colon, and between a date and its time the
+    /// comma and space a browser shows.
+    pub(crate) fn separator_before(&self, index: usize) -> &'static str {
+        let date = self.format.date_parts();
+        match index {
+            _ if index < date => "-",
+            _ if index == date && date > 0 => DATE_TIME_SEPARATOR,
+            _ => ":",
         }
     }
 
@@ -430,8 +467,9 @@ impl Parts {
             min: 0,
             max,
         };
-        match (self.format, index) {
-            (Format::Date, 0) => Segment {
+        let date = self.format.date_parts();
+        match (index < date, index.wrapping_sub(date)) {
+            (true, _) if index == 0 => Segment {
                 name: "Year",
                 placeholder: "yyyy",
                 width: 4,
@@ -439,17 +477,17 @@ impl Parts {
                 min: 1,
                 max: PART_YEAR_MAX,
             },
-            (Format::Date, 1) => Segment {
+            (true, _) if index == 1 => Segment {
                 min: 1,
                 ..two("Month", "mm", 12)
             },
-            (Format::Date, _) => Segment {
+            (true, _) => Segment {
                 min: 1,
                 ..two("Day", "dd", 31)
             },
-            (Format::Time, 0) => two("Hours", "--", 23),
-            (Format::Time, 1) => two("Minutes", "--", 59),
-            (Format::Time, _) => two("Seconds", "--", 59),
+            (false, 0) => two("Hours", "--", 23),
+            (false, 1) => two("Minutes", "--", 59),
+            (false, _) => two("Seconds", "--", 59),
         }
     }
 
@@ -481,7 +519,7 @@ impl Parts {
     /// the current year is before `min`. So a browser does.
     pub(crate) fn step(&mut self, index: usize, up: bool, years: Years) {
         let segment = self.segment(index);
-        let year = self.format == Format::Date && index == 0;
+        let year = self.format != Format::Time && index == 0;
         let (least, most) = if year {
             (years.min.unwrap_or(segment.min), years.max.unwrap_or(segment.max))
         } else {
@@ -535,10 +573,23 @@ impl Parts {
         if !real {
             return String::new();
         }
-        (0..self.len())
-            .map(|index| self.words(index))
-            .collect::<Vec<_>>()
-            .join(self.separator())
+        let date = self.format.date_parts();
+        let mut time = date..self.len();
+        // A date and time drops zero seconds from its value, as a browser's.
+        if self.format == Format::DateTime
+            && self.len() == date + 3
+            && self.get(date + 2) == Some(0)
+        {
+            time.end -= 1;
+        }
+        let words = |range: std::ops::Range<usize>, separator: &str| {
+            range.map(|index| self.words(index)).collect::<Vec<_>>().join(separator)
+        };
+        match self.format {
+            Format::Date => words(0..date, "-"),
+            Format::Time => words(time, ":"),
+            Format::DateTime => format!("{}T{}", words(0..date, "-"), words(time, ":")),
+        }
     }
 }
 
@@ -552,6 +603,85 @@ mod tests {
 
     fn time(text: &str) -> Parts {
         Parts::parse(Format::Time, text)
+    }
+
+    fn date_time(text: &str) -> Parts {
+        Parts::parse(Format::DateTime, text)
+    }
+
+    #[test]
+    fn a_date_and_time_has_the_dates_parts_then_the_times() {
+        let parts = date_time("2028-03-15T10:30");
+        let names: Vec<_> = (0..parts.len()).map(|index| parts.segment(index).name).collect();
+        assert_eq!(names, ["Year", "Month", "Day", "Hours", "Minutes"]);
+        let words: Vec<_> = (0..parts.len()).map(|index| parts.words(index)).collect();
+        assert_eq!(words, ["2028", "03", "15", "10", "30"]);
+        assert_eq!(parts.value(), "2028-03-15T10:30");
+    }
+
+    #[test]
+    fn a_date_and_time_shows_a_comma_between_its_date_and_its_time() {
+        let parts = date_time("");
+        let separators: Vec<_> =
+            (1..parts.len()).map(|index| parts.separator_before(index)).collect();
+        assert_eq!(separators, ["-", "-", ", ", ":"]);
+        assert_eq!(date("").separator_before(1), "-");
+        assert_eq!(time("").separator_before(1), ":");
+    }
+
+    #[test]
+    fn text_that_is_not_a_date_and_time_gives_five_empty_parts() {
+        for text in [
+            "",
+            "2028-03-15",
+            "10:30",
+            "2028-03-15 10:30",
+            "2028-03-15T1030",
+        ] {
+            let parts = date_time(text);
+            assert_eq!(parts.len(), 5, "{text}");
+            assert!((0..5).all(|index| parts.get(index).is_none()), "{text}");
+            assert_eq!(parts.value(), "");
+        }
+    }
+
+    #[test]
+    fn a_date_and_time_drops_zero_seconds_from_its_value() {
+        let parts = date_time("2028-03-15T10:30:00").with_seconds(false);
+        assert_eq!(parts.len(), 5, "no seconds part");
+        assert_eq!(parts.value(), "2028-03-15T10:30");
+        let shown = date_time("2028-03-15T10:30:00").with_seconds(true);
+        assert_eq!(shown.len(), 6, "a seconds part, by the step");
+        assert_eq!(shown.value(), "2028-03-15T10:30");
+        let seconds = date_time("2028-03-15T10:30:05").with_seconds(false);
+        assert_eq!(seconds.value(), "2028-03-15T10:30:05");
+        let added = date_time("2028-03-15T10:30").with_seconds(true);
+        assert_eq!(added.get(5), Some(0));
+    }
+
+    #[test]
+    fn a_date_and_time_part_wraps_without_carrying() {
+        let mut parts = date_time("2028-03-15T23:30");
+        parts.step(3, true, UNBOUNDED);
+        assert_eq!(parts.value(), "2028-03-15T00:30");
+        parts.step(4, false, UNBOUNDED);
+        parts.step(4, true, UNBOUNDED);
+        parts.step(4, true, UNBOUNDED);
+        assert_eq!(parts.value(), "2028-03-15T00:31");
+    }
+
+    #[test]
+    fn a_date_and_time_year_steps_within_the_years_of_its_bounds() {
+        let years = Years::of(Some("2027-01-01T09:00"), Some("2029-12-31T17:00"), 2026);
+        assert_eq!((years.min, years.max), (Some(2027), Some(2029)));
+        let mut parts = date_time("2029-03-15T10:30");
+        parts.step(0, true, years);
+        assert_eq!(parts.get(0), Some(2027));
+    }
+
+    #[test]
+    fn a_date_and_time_with_a_day_the_month_does_not_have_is_empty() {
+        assert_eq!(date_time("2027-02-29T10:30").value(), "");
     }
 
     /// No bounds, in 2026.
