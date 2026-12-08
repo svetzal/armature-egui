@@ -559,3 +559,59 @@ fn a_complete_date_is_ink() {
     assert_eq!(drawn.len(), 5, "{drawn:?}");
     assert!(drawn.iter().all(|(_, colour)| *colour == p.ink), "{drawn:?}");
 }
+
+fn all(drawn: &[(String, egui::Color32)], colour: egui::Color32) -> bool {
+    !drawn.is_empty() && drawn.iter().all(|(_, drawn)| *drawn == colour)
+}
+
+#[test]
+fn an_empty_time_input_is_muted() {
+    let harness = input(InputType::Time, "", None, None);
+    let p = Theme::default().palette(harness.ctx.theme());
+    assert!(all(&text_colours(&harness), p.muted));
+}
+
+#[test]
+fn emptying_the_one_part_with_a_value_mutes_every_part_again() {
+    let mut harness = date("");
+    let p = Theme::default().palette(harness.ctx.theme());
+    focus(&mut harness, "Year");
+    press(&mut harness, &[Key::ArrowUp]);
+    assert_eq!(harness.state(), "", "one part makes no date");
+    assert!(all(&text_colours(&harness), p.ink));
+    press(&mut harness, &[Key::Backspace]);
+    assert!(all(&text_colours(&harness), p.muted));
+}
+
+#[test]
+fn a_digit_typed_into_one_time_part_makes_every_part_ink() {
+    let mut harness = input(InputType::Time, "", None, None);
+    let p = Theme::default().palette(harness.ctx.theme());
+    focus(&mut harness, "Hours");
+    harness.event(egui::Event::Text("9".to_owned()));
+    harness.run();
+    assert_eq!(harness.state(), "");
+    assert!(all(&text_colours(&harness), p.ink));
+}
+
+#[test]
+fn complete_dates_and_times_are_ink_inside_or_outside_their_bounds() {
+    for (kind, value, min, max) in [
+        (InputType::Time, "10:30", None, None),
+        (InputType::Date, "2026-06-01", Some("2027-01-01"), Some("2029-12-31")),
+        (InputType::Time, "08:30", Some("09:00"), Some("17:00")),
+    ] {
+        let harness = input(kind, value, min, max);
+        let p = Theme::default().palette(harness.ctx.theme());
+        assert!(all(&text_colours(&harness), p.ink), "{value}");
+    }
+}
+
+#[test]
+fn clearing_a_complete_date_mutes_it() {
+    let mut harness = date("2028-03-15");
+    let p = Theme::default().palette(harness.ctx.theme());
+    harness.state_mut().clear();
+    harness.run();
+    assert!(all(&text_colours(&harness), p.muted));
+}

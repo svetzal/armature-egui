@@ -244,6 +244,32 @@ fn space_on_a_day_fills_the_input_closes_the_dialog_and_returns_focus_to_the_but
 }
 
 #[test]
+fn the_empty_input_is_muted_and_a_chosen_date_is_ink() {
+    let mut harness = picker();
+    let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
+    let parts = |harness: &Harness<'_, Bench>| -> Vec<egui::Color32> {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::epaint::Shape::Text(text)
+                    if text.galley.text() == "yyyy" || text.galley.text() == "2027" =>
+                {
+                    Some(text.fallback_color)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(parts(&harness), [p.muted]);
+    open(&mut harness, Key::Enter);
+    press(&mut harness, Key::Enter);
+    assert_eq!(harness.state().0, "2027-03-18");
+    assert_eq!(parts(&harness), [p.ink]);
+}
+
+#[test]
 fn a_click_on_a_day_fills_the_input() {
     let mut harness = picker();
     button(&harness).click();
