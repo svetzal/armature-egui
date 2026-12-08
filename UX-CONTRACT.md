@@ -90,12 +90,16 @@ words. Behaviour not listed here follows the APG pattern.
 
 ### Number, date and time fields
 
-- **Pattern:** the native number, date and time inputs, which follow the
-  browser. No APG pattern applies. `min`, `max` and `step` bound them.
+- **Pattern:** the native number, date, time and date-and-time
+  (`datetime-local`) inputs, which follow the browser. No APG pattern
+  applies. `min`, `max` and `step` bound them. "A date or time" below
+  includes a date and time.
 - **Keys:**
   - **Tab, Shift+Tab:** a number is one Tab stop. In a date or time, Tab
     and Shift+Tab move between its parts (year, month and day; hour and
-    minute) before they leave it.
+    minute) before they leave it. A date and time has the date's parts in
+    the date's order, then the time's parts: on an en-CA system year, month,
+    day, hour, minute, then AM/PM on a 12-hour clock.
   - **Up, Down:** on a number, step by `step` (default 1), counted from
     `min`, and stay within `min` and `max`. A number outside its bounds
     steps only toward them: the first step goes to the nearest value inside
@@ -107,7 +111,11 @@ words. Behaviour not listed here follows the APG pattern.
     around. The year wraps within the years from `min` to `max`; from a year
     outside them, Up goes to the year of `min` and Down to the year of
     `max`. The other parts are not held
-    within the bounds, so a stepped date or time can be outside them.
+    within the bounds, so a stepped date or time can be outside them. A
+    part wraps without carrying into the next: in a date and time, Up on
+    the hour from 23:30 gives 00:30 on the same day. On the AM/PM part,
+    Up and Down switch between AM and PM; an empty AM/PM goes to AM on Up
+    and PM on Down.
   - **Up, Down on an empty part:** a month, day, hour or minute goes to its
     least value on Up and its greatest on Down: month 1 and 12, day 1 and
     31, minute 00 and 59, and hour 1 and 12 on a 12-hour clock or 0 and 23
@@ -127,12 +135,14 @@ words. Behaviour not listed here follows the APG pattern.
   and 31, and the value is empty. Any part left empty, or a day the month
   does not have, makes the value empty. A time shows a seconds part when the
   value's seconds are not zero, or when `step` is not a whole number of
-  minutes; 10:30:00 shows no seconds. A value outside `min` and `max` stays
-  as entered. The application shows its own error if it wants one, with
-  `field`'s `errors`.
-- **Semantics:** a number, date or time outside its bounds is invalid for
-  assistive technology, as the browser reports a range underflow or
-  overflow, with no `aria-invalid` from Armature.
+  minutes; 10:30:00 shows no seconds. A date and time does the same, and
+  its value drops zero seconds: 2028-03-15T10:30:00 reads back as
+  2028-03-15T10:30. A value outside `min` and `max` stays as entered. The
+  application shows its own error if it wants one, with `field`'s
+  `errors`.
+- **Semantics:** a number, date, time or date and time outside its bounds
+  is invalid for assistive technology, as the browser reports a range
+  underflow or overflow, with no `aria-invalid` from Armature.
 - **Appearance:** as a text field. A value outside its bounds draws no
   error border, because Armature draws the error border only for
   `aria-invalid`, not for `:invalid`. An input with every part empty is
@@ -476,6 +486,33 @@ words. Behaviour not listed here follows the APG pattern.
   rail the title steps down to three quarters of `--armature-text-brand`, so
   a one-word title fits; a single word still too long for the rail breaks
   rather than overflow it.
+
+### Breadcrumb
+
+- **Pattern:** the APG Breadcrumb: a navigation landmark that holds an
+  ordered list of the pages above the current one, then the current page.
+- **Keys:** each ancestor is a link and a Tab stop, in order. Enter follows
+  it. The current page is not a link and not a Tab stop. No arrow keys.
+- **Behaviour:** the application gives the trail, from the top page to the
+  current one. A trail of one item shows only the current page. On a narrow
+  screen the trail wraps onto more lines between items, and a long item's
+  words wrap within it; no item is hidden or cut short, and the trail never
+  scrolls sideways.
+- **Semantics:** a navigation landmark named "Breadcrumb", holding an
+  ordered list with one item per page. Each ancestor is a link named by its
+  words. The current page is plain text with `aria-current="page"`. The
+  separators are hidden from assistive technology, so a screen reader
+  reads only the pages and the list's count.
+- **Appearance:** one line of items at `--armature-text-base`, in Barlow
+  400. Each ancestor is a link as the link atom draws it: `--armature-accent`
+  words, underlined, at least `--armature-target-size` tall. The current page
+  is `--armature-ink` words at `--armature-weight-emphasis`, not underlined.
+  Between items, a chevron pointing toward the inline end, at
+  `--armature-text-small` square in `--armature-muted`, with
+  `--armature-space-1` on each side; it points the other way in a
+  right-to-left page. No separator before the first item or after the last.
+- **Words:** the landmark's name, "Breadcrumb", is a parameter. The item
+  words come from the application.
 
 ### Skip links
 
