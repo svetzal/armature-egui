@@ -324,6 +324,95 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** none by default. The legend and each radio's label are
   required.
 
+### Combobox field
+
+- **Pattern:** the APG Combobox with a listbox popup and list autocomplete
+  with manual selection. A person types words, the application gives the
+  options that match them, and the person chooses one. The field's value is
+  the chosen option, never the typed words.
+- **Keys:**
+  - **Tab, Shift+Tab:** the input is one Tab stop. The popup and the clear
+    button are not Tab stops. Tab and Shift+Tab never choose: they close the
+    popup and move on, as leaving the field does (see Behaviour).
+  - **A printable character, Backspace, Delete:** edit the words as in a text
+    input. Any visual focus on an option goes back to the input. The popup
+    opens with the options the application gives for the new words.
+  - **Down:** with the popup closed, opens it and puts visual focus on the
+    first option. With it open, moves visual focus to the next option, and
+    from the last option to the first.
+  - **Up:** with the popup closed, opens it and puts visual focus on the last
+    option. With it open, moves visual focus to the previous option, and from
+    the first option to the last.
+  - **Alt+Down:** opens the popup with no option in visual focus.
+  - **Alt+Up:** closes the popup without choosing.
+  - **Enter:** with an option in visual focus, chooses it: the input shows
+    its words, the popup closes and the input keeps focus. With the popup open
+    and no option in visual focus, closes the popup. With the popup closed,
+    acts as Enter in a text input, so it can submit the form. Enter never
+    submits the form while the popup is open.
+  - **Escape:** with the popup open, closes it and keeps the words. With the
+    popup closed, empties the input and clears the choice.
+  - **Home, End, Left, Right:** move the text cursor in the input, as in a
+    text input. Any visual focus on an option goes back to the input. They
+    never move between options.
+  - Focus stays in the input the whole time. Visual focus on an option is
+    shown on the option and given to assistive technology, never moved there.
+- **Behaviour:**
+  - **Filtering:** the application filters. The combobox sends the typed
+    words to it as they change, and shows the options it gives back, in its
+    order. The options shown stay until the next ones arrive. When new
+    options arrive, no option is in visual focus.
+  - **Opening:** typing, Down, Up and Alt+Down open the popup, and so does
+    a click in the input. Focus arriving by Tab does not.
+  - **Selection does not follow focus.** Visual focus on an option changes
+    neither the words nor the value. Only Enter on an option, or a click on
+    it, chooses.
+  - **The chosen option:** the input shows the chosen option's words. The
+    form submits the chosen option's value under the field's name, and an
+    empty value when nothing is chosen. The application can set the chosen
+    option, and the input then shows its words.
+  - **Leaving the field** (Tab, Shift+Tab or a click outside) closes the
+    popup. If the input is empty, the choice is cleared. Otherwise the input
+    shows the chosen option's words again, or empties when nothing is
+    chosen, so typed words that were not chosen never stay in the field.
+  - **No matches:** when the application gives no options for the words,
+    the popup stays open and shows "No matches" in place of the options.
+  - **Clearing:** the clear button empties the input, clears the choice,
+    closes the popup and puts focus in the input. It shows while the input
+    has words or a choice. The keyboard clears with Escape on a closed
+    popup.
+  - A click on an option chooses it, as Enter does. A click outside the
+    field closes the popup, as leaving does.
+  - Disabled options are not part of the combobox.
+- **Semantics:**
+  - The input is a combobox, named by the field's visible label, described
+    by its hint and errors, and invalid while it has errors. It has list
+    autocomplete, an expanded state, and controls the listbox.
+  - The popup is a listbox named by the same label. Each option is named by
+    its words and described by its detail. The option in visual
+    focus is the input's active descendant and is selected.
+  - A polite status announces the number of options each time the popup
+    shows new ones: "1 result", "3 results", or "No matches".
+  - The clear button is named "Clear" and is not a Tab stop.
+- **Appearance:**
+  - The input is the text input. The clear button is an icon button with an
+    x icon at the input's inline end, inside the field's row. The label, hint
+    and errors are as in every field.
+  - The popup opens below the input over the page, aligned to the input's
+    inline start and at least as wide as it. It is a panel with the
+    `--armature-paper` surface, a `--armature-line` border and
+    `--armature-radius-panel` corners. It shows up to eight options, then
+    scrolls, and keeps the option in visual focus in view.
+  - Each option is a row at least `--armature-target-size` tall, with
+    `--armature-space-3` inline padding: its words in `--armature-ink`, and
+    an optional detail below them in `--armature-muted` at
+    `--armature-text-small`. The option in visual focus has the
+    `--armature-selected` background.
+  - "No matches" is `--armature-muted` words in a row of the same size.
+- **Words:** "No matches", "Clear", and the count: "1 result" and "{count}
+  results". Each is a parameter. The label is required. The options' words
+  and details come from the application.
+
 ### Toast
 
 - **Pattern:** none in the APG. These rules stand in for one.
