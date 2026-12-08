@@ -149,9 +149,8 @@ impl<'a> Calendar<'a> {
         self
     }
 
-    /// Draw the calendar. Returns the grid's response and the day chosen
-    /// this frame, if any, which may be the day already selected.
-    fn show(self, ui: &mut Ui) -> (Response, Option<Date>) {
+    /// Draw the calendar, in a date picker's dialog when `dialog` is given.
+    fn show(self, ui: &mut Ui, dialog: Option<InDialog>) -> Shown {
         let id = ui.make_persistent_id(self.id_salt);
         let days = Days {
             id,
@@ -160,21 +159,28 @@ impl<'a> Calendar<'a> {
             week_start: self.week_start,
             today: dates::today(ui.ctx()),
         };
+        let buttons = (id.with("previous"), id.with("next"));
         // The calendar never shows a month with no day from min to max.
         *self.shown = days.within(*self.shown);
+        if let Some(dialog) = dialog {
+            if let Some(day) = dialog.focus {
+                let day = days.within_day(day);
+                *self.shown = Month::of(day);
+                ui.memory_mut(|memory| memory.request_focus(days.id_of(day)));
+            }
+            days.wrap_tab(ui, *self.shown, *self.selected, buttons.0);
+        }
         // The keys count from the day with the focus, which is in the month
         // shown: a move into another month shows it at once, so a second
         // key in the same frame counts from where the first one went.
-        let focused = month_days(*self.shown)
-            .find(|day| ui.memory(|memory| memory.has_focus(days.id_of(*day))))
-            .map(|day| {
-                let to = days.moved(ui, day);
-                if to != day {
-                    *self.shown = Month::of(to);
-                    ui.memory_mut(|memory| memory.request_focus(days.id_of(to)));
-                }
-                to
-            });
+        let focused = days.focused(ui, *self.shown).map(|day| {
+            let to = days.moved(ui, day);
+            if to != day {
+                *self.shown = Month::of(to);
+                ui.memory_mut(|memory| memory.request_focus(days.id_of(to)));
+            }
+            to
+        });
         let cell = cell_size(ui);
         let heading_id = id.with("heading");
         let shown = &mut *self.shown;
@@ -184,7 +190,7 @@ impl<'a> Calendar<'a> {
             .vertical(|ui| {
                 // The heading row sits a small space above the grid.
                 ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
-                month_row(ui, shown, &days, heading_id, cell, words);
+                month_row(ui, shown, &days, (heading_id, buttons), cell, words);
                 let view = View {
                     shown: *shown,
                     selected,
@@ -192,24 +198,50 @@ impl<'a> Calendar<'a> {
                     stop: focused.unwrap_or_else(|| days.tab_stop(*shown, selected)),
                     cell,
                 };
-                let (response, chosen) = grid(ui, &days, &view, words);
-                (response, chosen)
+                grid(ui, &days, &view, words)
             })
             .inner;
-        let response = response.labelled_by(heading_id);
-        let mut response = response;
+        let mut response = response.labelled_by(heading_id);
         if let Some(day) = chosen {
             *self.selected = Some(day);
             response.mark_changed();
         }
-        (response, chosen)
+        Shown {
+            response,
+            chosen,
+            focused: days.focused(ui, *self.shown),
+        }
     }
+
+    /// Draw the calendar in a date picker's dialog: Tab and Shift+Tab wrap
+    /// between its Tab stops, and the focus moves to `focus`, or the nearer
+    /// bound when its month has no day from min to max, showing its month.
+    pub(crate) fn show_in_dialog(self, ui: &mut Ui, focus: Option<Date>) -> Shown {
+        self.show(ui, Some(InDialog { focus }))
+    }
+}
+
+/// What a date picker asks of the calendar in its dialog.
+#[derive(Clone, Copy)]
+struct InDialog {
+    /// The day to move the focus to this frame.
+    focus: Option<Date>,
+}
+
+/// What a calendar did this frame.
+pub(crate) struct Shown {
+    /// The grid's response, changed when a day is chosen.
+    pub(crate) response: Response,
+    /// The day chosen this frame, which may be the day already selected.
+    pub(crate) chosen: Option<Date>,
+    /// The day with the focus after drawing, if any.
+    pub(crate) focused: Option<Date>,
 }
 
 impl Widget for Calendar<'_> {
     /// Returns the grid's response, changed when a day is chosen.
     fn ui(self, ui: &mut Ui) -> Response {
-        self.show(ui).0
+        self.show(ui, None).response
     }
 }
 
@@ -302,6 +334,40 @@ impl Days {
         }
     }
 
+    /// `day`, or the nearer bound when its month has no day from `min` to
+    /// `max`.
+    fn within_day(&self, day: Date) -> Date {
+        match (self.min, self.max) {
+            (Some(min), _) if Month::of(day) < Month::of(min) => min,
+            (_, Some(max)) if Month::of(day) > Month::of(max) => max,
+            _ => day,
+        }
+    }
+
+    /// The day of `shown` with the focus, if any.
+    fn focused(&self, ui: &Ui, shown: Month) -> Option<Date> {
+        month_days(shown).find(|day| ui.memory(|memory| memory.has_focus(self.id_of(*day))))
+    }
+
+    /// Wrap this frame's Tab from the grid to the `previous` month button,
+    /// and Shift+Tab from that button to the grid's Tab stop, keeping the
+    /// focus inside a dialog.
+    fn wrap_tab(&self, ui: &Ui, shown: Month, selected: Option<Date>, previous: Id) {
+        let in_grid = self.focused(ui, shown).is_some();
+        let on_previous = ui.memory(|memory| memory.has_focus(previous));
+        for (key, modifiers) in keys::pressed(ui) {
+            let target = match key {
+                Key::Tab if modifiers.is_none() && in_grid => previous,
+                Key::Tab if modifiers.shift_only() && on_previous => {
+                    self.id_of(self.tab_stop(shown, selected))
+                }
+                _ => continue,
+            };
+            ui.memory_mut(|memory| memory.request_focus(target));
+            keys::hold_focus(ui);
+        }
+    }
+
     /// Whether the month buttons are disabled with `shown` in view: the
     /// previous one in the month of `min`, the next one in the month of
     /// `max`.
@@ -329,7 +395,7 @@ fn month_row(
     ui: &mut Ui,
     shown: &mut Month,
     days: &Days,
-    heading_id: Id,
+    (heading_id, (previous_id, next_id)): (Id, (Id, Id)),
     cell: f32,
     words: &CalendarWords<'_>,
 ) {
@@ -341,11 +407,15 @@ fn month_row(
     let (first, last) = days.month_buttons_disabled(*shown);
     let previous = ui.put(
         button(rect.min),
-        IconButton::new(words.previous_month, Icon::ChevronLeft).held_disabled(first),
+        IconButton::new(words.previous_month, Icon::ChevronLeft)
+            .id(previous_id)
+            .held_disabled(first),
     );
     let next = ui.put(
         button(rect.right_top() - egui::vec2(height, 0.0)),
-        IconButton::new(words.next_month, Icon::ChevronRight).held_disabled(last),
+        IconButton::new(words.next_month, Icon::ChevronRight)
+            .id(next_id)
+            .held_disabled(last),
     );
     let step = if previous.clicked() {
         -1

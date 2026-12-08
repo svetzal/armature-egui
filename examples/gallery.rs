@@ -17,7 +17,7 @@ use armature_egui::molecules::{
     collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
-    ActionMenu, Calendar, Column, Density, SortDirection, cell_detail, cell_text, panel,
+    ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -150,6 +150,8 @@ struct Order {
     planted: String,
     delivery: String,
     email: String,
+    /// The date picker's value.
+    due: String,
     kinds: [bool; 6],
     /// The month the delivery calendar shows, and the day chosen.
     month: Month,
@@ -241,6 +243,7 @@ impl Default for Gallery {
                 planted: "2026-04-15".to_owned(),
                 delivery: "09:30".to_owned(),
                 email: String::new(),
+                due: String::new(),
                 kinds: [false, true, false, false, false, false],
                 month: Month::of(dates::today(&egui::Context::default())),
                 delivery_day: None,
@@ -363,6 +366,13 @@ impl Gallery {
                 Field::new("email", "Email", &mut order.email)
                     .input_type(InputType::Email)
                     .placeholder("name@example.com"),
+            );
+            let today = dates::today(left.ctx());
+            left.add(
+                DatePicker::new("due", "Due date", &mut order.due)
+                    .min(today)
+                    .max(today.add_days(90).unwrap_or(today))
+                    .hint("Type it, or choose it from the calendar."),
             );
             let error = (!order.kinds.contains(&true)).then_some("Choose at least one kind.");
             right.add(

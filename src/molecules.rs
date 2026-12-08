@@ -79,6 +79,12 @@ impl<'a> IconButton<'a> {
         }
         self
     }
+
+    /// Give the button a known id, so its owner can move the focus to it.
+    pub(crate) fn id(mut self, id: egui::Id) -> Self {
+        self.button = self.button.id(id);
+        self
+    }
 }
 
 impl Widget for IconButton<'_> {
@@ -959,7 +965,7 @@ fn radio_step(
 /// A field's hint and error beneath its control, each on its own lines, and
 /// their words as the description of the nodes `described`, which are
 /// invalid while there is an error.
-fn field_messages(
+pub(crate) fn field_messages(
     ui: &mut Ui,
     described: &[egui::Id],
     hint: Option<&str>,

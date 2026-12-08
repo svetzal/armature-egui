@@ -12,10 +12,12 @@ use egui::{
 };
 
 mod calendar;
+mod date_picker;
 mod navigation;
 mod top_bar;
 
 pub use calendar::{Calendar, CalendarWords};
+pub use date_picker::DatePicker;
 pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
 pub use top_bar::top_bar;
