@@ -545,7 +545,6 @@ impl<'a> Dialog<'a> {
             };
         }
         let p = foundations::palette(ui);
-        let escaped = keys::pressed_alone(ui).contains(&Key::Escape);
         let modal = egui::Modal::new(ids.area)
             .backdrop_color(p.shadow)
             .frame(modal::surface(p))
@@ -557,6 +556,9 @@ impl<'a> Dialog<'a> {
                     (closed, body(ui))
                 })
             });
+        // Read after the contents, so a control inside that takes Escape,
+        // as an open popup does, keeps it from the dialog.
+        let escaped = keys::pressed_alone(ui).contains(&Key::Escape);
         focus.end(ui, ids.focus, true, Some(modal.response.layer_id));
         let (closed, inner) = modal.inner;
         DialogResponse {
@@ -682,8 +684,6 @@ impl<'a> Sheet<'a> {
             };
         }
         let p = foundations::palette(ui);
-        let escaped =
-            keys::pressed_alone(ui).contains(&Key::Escape) && (modal || focus.was_inside());
         let window = ui.ctx().content_rect();
         let size =
             egui::vec2((foundations::SEARCH_WIDTH * 2.0).min(window.width()), window.height());
@@ -705,6 +705,9 @@ impl<'a> Sheet<'a> {
             let shown = area.show(ui.ctx(), |ui| frame.show(ui, draw).inner);
             (shown.response.layer_id, shown.inner)
         };
+        // Read after the contents, as a dialog does.
+        let escaped =
+            keys::pressed_alone(ui).contains(&Key::Escape) && (modal || focus.was_inside());
         focus.end(ui, ids.focus, true, Some(layer));
         DialogResponse {
             inner: Some(inner),

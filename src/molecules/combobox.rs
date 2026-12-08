@@ -2,17 +2,19 @@
 //! application gives for the typed words, as the APG Combobox with list
 //! autocomplete and manual selection.
 
-use super::{IconButton, TextBlock, announce, field_messages, text_block};
+use super::{IconButton, announce, field_messages};
 use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::icons::Icon;
 use crate::keys;
+use crate::modal;
 use egui::{
-    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, Role, Sense, Ui, UiBuilder,
-    Widget, WidgetInfo, accesskit,
+    AsIdSalt, Color32, FontId, Galley, Id, IdSalt, Key, Modifiers, Rect, Response, Role, Sense, Ui,
+    UiBuilder, Widget, WidgetInfo, accesskit,
 };
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
 
 /// The most options the popup shows before it scrolls.
 const SHOWN_OPTIONS: usize = 8;
@@ -241,6 +243,11 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
         changed
     }
 
+    /// Whether there is anything to clear: words or a choice.
+    fn clearable(&self, state: &State) -> bool {
+        !state.words.is_empty() || self.chosen.is_some()
+    }
+
     /// Clear the choice and the words. Returns whether the choice changed.
     fn clear_choice(&mut self, state: &mut State) -> bool {
         state.words.clear();
@@ -272,12 +279,9 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
                         None => state.close(),
                     }
                 }
-                Key::Escape if alone => {
-                    if state.open {
-                        state.close();
-                    } else {
-                        changed |= self.clear_choice(state);
-                    }
+                Key::Escape if alone && state.open => state.close(),
+                Key::Escape if alone && self.clearable(state) => {
+                    changed |= self.clear_choice(state);
                 }
                 Key::Home | Key::End | Key::ArrowLeft | Key::ArrowRight => {
                     state.active = None;
@@ -319,7 +323,10 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
     ) -> (Id, bool) {
         let popup = Popup {
             id: id.with("popup"),
-            under: input.rect,
+            // The field's row: the input and the place of the clear button.
+            under: input.rect.with_max_x(
+                input.rect.right() + foundations::SPACE_2 + foundations::compact_control(ui),
+            ),
             label: self.label,
             options,
             active: state.active,
@@ -344,7 +351,7 @@ impl<K: Clone + PartialEq> ComboboxField<'_, K> {
     /// and error. Returns the input's response and the clear button's.
     fn field(&self, ui: &mut Ui, state: &mut State) -> (Response, Option<Response>) {
         let p = foundations::palette(ui);
-        let clearable = ui.is_enabled() && (!state.words.is_empty() || self.chosen.is_some());
+        let clearable = ui.is_enabled() && self.clearable(state);
         ui.vertical(|ui| {
             let label = atoms::label(ui, self.label);
             let row = ui.horizontal(|ui| {
@@ -382,8 +389,10 @@ impl<K: Clone + PartialEq> Widget for ComboboxField<'_, K> {
             state.words = chosen_words.clone().unwrap_or_default();
             state.chosen_words = chosen_words;
         }
-        // egui drops the focus on Escape, which the combobox takes.
-        let escape = ui.input(|input| input.key_pressed(Key::Escape));
+        // egui drops the focus on Escape. The combobox takes it back when
+        // Escape closes the popup or clears, and otherwise lets it pass on.
+        let escape = ui.input(|input| input.key_pressed(Key::Escape))
+            && (state.open || self.clearable(&state));
         let focused = ui.is_enabled()
             && state.input.is_some_and(|input| {
                 let has = ui.memory(|memory| memory.has_focus(input));
@@ -522,11 +531,28 @@ struct Popup<'o, K> {
     no_matches: &'o str,
 }
 
-/// An option's words and detail, laid out.
+/// An option's words and detail, each laid out on one line.
 struct Row {
-    words: TextBlock,
-    detail: Option<TextBlock>,
-    height: f32,
+    words: Arc<Galley>,
+    detail: Option<Arc<Galley>>,
+}
+
+impl Row {
+    fn of<K>(ui: &Ui, option: &ComboboxOption<K>, p: Palette) -> Self {
+        Self {
+            words: line(ui, &option.words, foundations::TEXT_BASE, p.ink),
+            detail: option
+                .detail
+                .as_deref()
+                .map(|detail| line(ui, detail, foundations::TEXT_SMALL, p.muted)),
+        }
+    }
+
+    /// How wide the row is: its widest line and the inline padding.
+    fn width(&self) -> f32 {
+        let detail = self.detail.as_ref().map_or(0.0, |detail| detail.size().x);
+        self.words.size().x.max(detail) + foundations::SPACE_3 * 2.0
+    }
 }
 
 impl<K> Popup<'_, K> {
@@ -534,18 +560,21 @@ impl<K> Popup<'_, K> {
     /// listbox's id.
     fn show(&self, ui: &Ui) -> (Option<usize>, Id) {
         let p = foundations::palette(ui);
-        let margin = foundations::SPACE_1;
-        let width = self.under.width() - margin * 2.0;
-        let rows: Vec<Row> = self.options.iter().map(|option| row(ui, option, width, p)).collect();
-        let empty_row = text_block(
-            ui,
-            self.no_matches,
-            FontId::proportional(foundations::TEXT_CONTROL),
-            p.muted,
-            width - foundations::SPACE_3 * 2.0,
-        );
-        let empty_height = row_height(ui, empty_row.height);
-        let shown: f32 = rows.iter().take(SHOWN_OPTIONS).map(|row| row.height).sum();
+        let rows: Vec<Row> = self.options.iter().map(|option| Row::of(ui, option, p)).collect();
+        let empty = line(ui, self.no_matches, foundations::TEXT_BASE, p.muted);
+        let detailed = self.options.iter().any(|option| option.detail.is_some());
+        let height = row_height(ui, detailed);
+        let width = rows
+            .iter()
+            .map(Row::width)
+            .fold(self.under.width(), f32::max)
+            .max(empty.size().x + foundations::SPACE_3 * 2.0);
+        // The rows fill the panel, inside its border, which the frame
+        // draws outside them.
+        let inner = width - foundations::BORDER_WIDTH * 2.0;
+        // At most eight rows, so the count is exact as a float.
+        #[allow(clippy::cast_precision_loss)]
+        let shown = height * rows.len().min(SHOWN_OPTIONS) as f32;
         let area = egui::Area::new(self.id)
             .order(egui::Order::Foreground)
             .fixed_pos(self.under.left_bottom() + egui::vec2(0.0, foundations::SPACE_1))
@@ -554,18 +583,18 @@ impl<K> Popup<'_, K> {
                     .fill(p.paper)
                     .stroke(egui::Stroke::new(foundations::BORDER_WIDTH, p.line))
                     .corner_radius(foundations::RADIUS_PANEL)
-                    .inner_margin(foundations::margin(margin))
+                    .shadow(modal::shadow(p))
                     .show(ui, |ui| {
-                        ui.set_width(width);
+                        ui.set_width(inner);
                         let listbox = UiBuilder::new()
                             .accessibility_role(Role::ListBox)
                             .accessibility_label(self.label);
                         ui.scope_with_bounds(listbox, |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             if rows.is_empty() {
-                                let size = egui::vec2(width, empty_height);
+                                let size = egui::vec2(inner, row_height(ui, false));
                                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-                                paint_words(ui, rect, &empty_row, None);
+                                paint_lines(ui, rect, &empty, None);
                                 return (None, ui.unique_id());
                             }
                             let clicked = egui::ScrollArea::vertical()
@@ -575,7 +604,7 @@ impl<K> Popup<'_, K> {
                                     ui.spacing_mut().item_spacing.y = 0.0;
                                     let mut clicked = None;
                                     for (index, row) in rows.iter().enumerate() {
-                                        if self.option(ui, index, row, p) {
+                                        if self.option(ui, index, row, height, p) {
                                             clicked = Some(index);
                                         }
                                     }
@@ -592,9 +621,9 @@ impl<K> Popup<'_, K> {
     }
 
     /// Draw the option at `index`. Returns whether it was clicked.
-    fn option(&self, ui: &mut Ui, index: usize, row: &Row, p: Palette) -> bool {
+    fn option(&self, ui: &mut Ui, index: usize, row: &Row, height: f32, p: Palette) -> bool {
         let option = &self.options[index];
-        let size = egui::vec2(ui.available_width(), row.height);
+        let size = egui::vec2(ui.available_width(), height);
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         // The focus stays in the input: an option takes clicks but is never
         // a Tab stop.
@@ -608,52 +637,49 @@ impl<K> Popup<'_, K> {
             }
         });
         if active {
-            ui.painter().rect_filled(rect, foundations::RADIUS_BASE, p.selected);
+            ui.painter().rect_filled(rect, 0.0, p.selected);
             if self.reveal {
                 ui.scroll_to_rect(rect, None);
             }
         } else if response.hovered() {
-            ui.painter().rect_filled(rect, foundations::RADIUS_BASE, p.hover);
+            ui.painter().rect_filled(rect, 0.0, p.hover);
         }
-        paint_words(ui, rect, &row.words, row.detail.as_ref());
+        paint_lines(ui, rect, &row.words, row.detail.as_ref());
         response.clicked()
     }
 }
 
-/// An option's row, laid out to fit `width`.
-fn row<K>(ui: &Ui, option: &ComboboxOption<K>, width: f32, p: Palette) -> Row {
-    let inner = (width - foundations::SPACE_3 * 2.0).max(0.0);
-    let words = text_block(
-        ui,
-        &option.words,
-        FontId::proportional(foundations::TEXT_CONTROL),
-        p.ink,
-        inner,
-    );
-    let detail = option.detail.as_deref().map(|detail| {
-        text_block(ui, detail, FontId::proportional(foundations::TEXT_SMALL), p.muted, inner)
-    });
-    let text = words.height + detail.as_ref().map_or(0.0, |detail| detail.height);
-    Row {
-        words,
-        detail,
-        height: row_height(ui, text),
-    }
+/// `text` on one line at `size`, Armature's line height tall.
+fn line(ui: &Ui, text: &str, size: f32, colour: Color32) -> Arc<Galley> {
+    let format = egui::TextFormat {
+        font_id: FontId::proportional(size),
+        color: colour,
+        line_height: Some(size * foundations::LINE_HEIGHT),
+        ..Default::default()
+    };
+    ui.painter()
+        .layout_job(egui::text::LayoutJob::single_section(text.to_owned(), format))
 }
 
-/// A row's height for `text` of lines: at least the target size.
-fn row_height(ui: &Ui, text: f32) -> f32 {
+/// A row's height: a line of base text, and one of small text when the
+/// options have details, with space above and below, at least the target
+/// size.
+fn row_height(ui: &Ui, detailed: bool) -> f32 {
+    let mut text = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
+    if detailed {
+        text += foundations::TEXT_SMALL * foundations::LINE_HEIGHT;
+    }
     (text + foundations::SPACE_1 * 2.0).max(foundations::target_size(ui))
 }
 
 /// Paint `words`, and `detail` beneath them, centred down `rect` with the
 /// row's inline padding.
-fn paint_words(ui: &Ui, rect: Rect, words: &TextBlock, detail: Option<&TextBlock>) {
-    let text = words.height + detail.map_or(0.0, |detail| detail.height);
+fn paint_lines(ui: &Ui, rect: Rect, words: &Arc<Galley>, detail: Option<&Arc<Galley>>) {
+    let text = words.size().y + detail.map_or(0.0, |detail| detail.size().y);
     let at = egui::pos2(rect.left() + foundations::SPACE_3, rect.center().y - text / 2.0);
-    ui.painter().galley(at, words.galley.clone(), egui::Color32::PLACEHOLDER);
+    ui.painter().galley(at, words.clone(), Color32::PLACEHOLDER);
     if let Some(detail) = detail {
-        let below = at + egui::vec2(0.0, words.height);
-        ui.painter().galley(below, detail.galley.clone(), egui::Color32::PLACEHOLDER);
+        let below = at + egui::vec2(0.0, words.size().y);
+        ui.painter().galley(below, detail.clone(), Color32::PLACEHOLDER);
     }
 }

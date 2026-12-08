@@ -422,3 +422,31 @@ fn the_words_the_week_start_the_hint_and_the_error_carry_through() {
     let first = harness.query_all_by_role(Role::ColumnHeader).next().unwrap();
     assert_eq!(first.accesskit_node().label().as_deref(), Some("Monday"));
 }
+
+#[test]
+fn the_dialog_sits_space_1_below_the_input_and_casts_the_overlay_shadow() {
+    use armature_egui::foundations::{self, Theme};
+    use egui::epaint::Shape;
+    let mut harness = picker();
+    open(&mut harness, Key::Enter);
+    let p = Theme::default().palette(harness.ctx.theme());
+    let input = harness.get_by_role_and_label(Role::DateInput, "Due date").rect();
+    let shadow = harness
+        .output()
+        .shapes
+        .iter()
+        .flat_map(|clipped| match &clipped.shape {
+            Shape::Vec(shapes) => shapes.clone(),
+            shape => vec![shape.clone()],
+        })
+        .find_map(|shape| match shape {
+            Shape::Rect(rect) if rect.blur_width > 0.0 && rect.fill == p.shadow => Some(rect),
+            _ => None,
+        })
+        .expect("a shadow");
+    assert!((shadow.blur_width - foundations::SPACE_3).abs() < 0.01, "{shadow:?}");
+    // The panel is space-1 below the input, and its shadow space-1 below it.
+    let panel_top = input.bottom() + foundations::SPACE_1;
+    assert!((shadow.rect.top() - panel_top - foundations::SPACE_1).abs() < 0.5, "{shadow:?}");
+    assert!((shadow.rect.left() - input.left()).abs() < 0.5, "none across: {shadow:?}");
+}

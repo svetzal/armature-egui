@@ -521,14 +521,19 @@ fn the_input_shows_the_choice_the_application_sets() {
 // Appearance.
 
 #[test]
-fn the_popup_opens_below_the_input_at_least_as_wide_as_it() {
+fn the_popup_opens_below_the_input_as_wide_as_the_fields_row() {
     let harness = typed("a");
     let field = input(&harness).rect();
     let listbox = harness.get_by_role(Role::ListBox).rect();
     assert!(listbox.top() > field.bottom(), "{listbox:?} below {field:?}");
     let option = harness.get_by_role_and_label(Role::ListBoxOption, "Alder").rect();
     assert!((option.left() - field.left()).abs() <= foundations::SPACE_1 + 1.0);
-    assert!(listbox.width() + foundations::SPACE_1 * 2.0 >= field.width() - 0.5);
+    let clear = harness.get_by_role_and_label(Role::Button, "Clear").rect();
+    let border = foundations::BORDER_WIDTH;
+    assert!(
+        (listbox.right() + border - clear.right()).abs() < 0.5,
+        "{listbox:?} to {clear:?}"
+    );
 }
 
 #[test]
@@ -612,4 +617,138 @@ fn the_option_in_visual_focus_has_the_selected_background() {
         _ => false,
     });
     assert!(filled, "Ash has the selected surface");
+}
+
+/// A combobox of `TREES` with no details, and the state its choice.
+fn plain() -> Harness<'static, Option<ComboboxOption<usize>>> {
+    let mut harness = harness().build_ui_state(
+        |ui, chosen: &mut Option<ComboboxOption<usize>>| {
+            let field = ComboboxField::new("tree", "Tree", chosen, |words: &str| {
+                let words = words.to_lowercase();
+                TREES
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (name, _))| name.to_lowercase().starts_with(&words))
+                    .map(|(key, (name, _))| ComboboxOption::new(key, *name))
+                    .collect()
+            });
+            ui.add(field);
+        },
+        None,
+    );
+    harness.get_by_role_and_label(Role::ComboBox, "Tree").focus();
+    harness.run();
+    harness.event(Event::Text("a".to_owned()));
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_row_is_one_line_of_base_text_or_two_with_details_with_space_above_and_below() {
+    let line = |size: f32| size * foundations::LINE_HEIGHT;
+    let padding = foundations::SPACE_1 * 2.0;
+    let detailed = typed("a");
+    for option in detailed.query_all_by_role(Role::ListBoxOption) {
+        let height = option.rect().height();
+        let want = line(foundations::TEXT_BASE) + line(foundations::TEXT_SMALL) + padding;
+        assert!((height - want).abs() < 0.5, "{height} with details");
+    }
+    let plain = plain();
+    for option in plain.query_all_by_role(Role::ListBoxOption) {
+        let height = option.rect().height();
+        let want = (line(foundations::TEXT_BASE) + padding).max(foundations::TARGET_SIZE);
+        assert!((height - want).abs() < 0.5, "{height} without details");
+    }
+}
+
+#[test]
+fn the_option_words_are_base_text() {
+    let harness = typed("al");
+    let size = texts(&harness)
+        .into_iter()
+        .find(|(text, ..)| text == "Alder")
+        .map(|(_, _, size)| size);
+    assert_eq!(size, Some(foundations::TEXT_BASE));
+}
+
+#[test]
+fn the_popup_has_no_padding_and_sits_space_1_below_the_input() {
+    let harness = typed("a");
+    let field = input(&harness).rect();
+    let listbox = harness.get_by_role(Role::ListBox).rect();
+    let border = foundations::BORDER_WIDTH;
+    let gap = listbox.top() - border - field.bottom();
+    assert!((gap - foundations::SPACE_1).abs() < 0.5, "gap {gap}");
+    let first = harness.get_by_role_and_label(Role::ListBoxOption, "Alder").rect();
+    assert!((first.left() - field.left() - border).abs() < 0.5, "{first:?} {field:?}");
+    assert!((first.top() - listbox.top()).abs() < 0.5, "{first:?} {listbox:?}");
+}
+
+#[test]
+fn the_popup_casts_the_overlay_shadow() {
+    let harness = typed("a");
+    let p = Theme::default().palette(harness.ctx.theme());
+    let listbox = harness.get_by_role(Role::ListBox).rect();
+    let panel_top = listbox.top() - foundations::BORDER_WIDTH;
+    // A frame paints its shadow and its panel as one list of shapes.
+    let shadow = harness
+        .output()
+        .shapes
+        .iter()
+        .flat_map(|clipped| match &clipped.shape {
+            Shape::Vec(shapes) => shapes.clone(),
+            shape => vec![shape.clone()],
+        })
+        .find_map(|shape| match shape {
+            Shape::Rect(rect) if rect.blur_width > 0.0 && rect.fill == p.shadow => Some(rect),
+            _ => None,
+        })
+        .expect("a shadow");
+    assert!((shadow.blur_width - foundations::SPACE_3).abs() < 0.01, "{shadow:?}");
+    assert!(
+        (shadow.rect.top() - panel_top - foundations::SPACE_1).abs() < 0.5,
+        "down by space-1"
+    );
+    assert!(
+        (shadow.rect.left() - (listbox.left() - foundations::BORDER_WIDTH)).abs() < 0.5,
+        "none across"
+    );
+}
+
+/// A combobox in an open dialog; the state counts the dialog's close
+/// requests.
+fn in_dialog() -> Harness<'static, (Option<ComboboxOption<usize>>, usize)> {
+    let mut harness = harness().build_ui_state(
+        |ui, (chosen, closes): &mut (Option<ComboboxOption<usize>>, usize)| {
+            let shown =
+                armature_egui::organisms::Dialog::new("dialog", "Plant").show(ui, true, |ui| {
+                    ui.add(ComboboxField::new("tree", "Tree", chosen, |words: &str| {
+                        trees(words, false)
+                    }));
+                });
+            if shown.close {
+                *closes += 1;
+            }
+        },
+        (None, 0),
+    );
+    harness.run();
+    harness.get_by_role_and_label(Role::ComboBox, "Tree").focus();
+    harness.run();
+    harness
+}
+
+#[test]
+fn escape_is_the_comboboxs_only_while_it_closes_or_clears_and_then_passes_to_the_dialog() {
+    let mut harness = in_dialog();
+    harness.event(Event::Text("a".to_owned()));
+    harness.run();
+    let escape = |harness: &mut Harness<'_, (Option<ComboboxOption<usize>>, usize)>| {
+        harness.key_press(Key::Escape);
+        harness.run();
+        harness.state().1
+    };
+    assert_eq!(escape(&mut harness), 0, "the first closes the popup");
+    assert_eq!(escape(&mut harness), 0, "the second empties the input");
+    assert_eq!(escape(&mut harness), 1, "the third, with nothing to clear, closes the dialog");
 }
