@@ -500,9 +500,9 @@ contract:
   parts are always in the en-CA order (year, month, day) on a 24-hour
   clock; a browser follows the person's locale, and many locales have a
   12-hour clock with an AM/PM part.
-  Today's date, which an empty year steps to and a calendar marks, comes
-  from `dates::set_today`, or else the system clock in UTC: the standard
-  library has no time zone, and a browser uses the local date. A value out of range is
+  Today's date, which an empty year steps to, is the local date, from the
+  system clock and time zone through `jiff`, or the date
+  `dates::set_today` gave. A value out of range is
   reported invalid to assistive technology, as a browser reports it, with
   no error border, as in Armature. A browser also offers a time picker.
 - Icons: the application's own glyph (`icons::Glyph::Svg`) is SVG markup
