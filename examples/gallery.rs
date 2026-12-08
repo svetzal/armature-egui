@@ -149,6 +149,8 @@ struct Order {
     quantity: String,
     planted: String,
     delivery: String,
+    /// A date and time, as `datetime-local`.
+    pickup: String,
     email: String,
     /// The date picker's value.
     due: String,
@@ -242,6 +244,7 @@ impl Default for Gallery {
                 quantity: "3".to_owned(),
                 planted: "2026-04-15".to_owned(),
                 delivery: "09:30".to_owned(),
+                pickup: "2026-04-15T16:00".to_owned(),
                 email: String::new(),
                 due: String::new(),
                 kinds: [false, true, false, false, false, false],
@@ -361,6 +364,11 @@ impl Gallery {
                 Field::new("delivery", "Delivery time", &mut order.delivery)
                     .input_type(InputType::Time)
                     .hint("As 09:30."),
+            );
+            left.add(
+                Field::new("pickup", "Pickup", &mut order.pickup)
+                    .input_type(InputType::DateTime)
+                    .hint("A date, then a time, as 2026-04-15, 16:00."),
             );
             left.add(
                 Field::new("email", "Email", &mut order.email)

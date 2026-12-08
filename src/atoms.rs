@@ -958,8 +958,9 @@ struct Bounds<'a> {
 /// What an [`Input`] holds, as the `type` of Armature's native input: it sets
 /// the role assistive technology reports and, for some types, the keys.
 ///
-/// egui draws a date or a time in parts, as a browser does, and every other
-/// type as a text field. There is no calendar or clock picker.
+/// egui draws a date, a time or a date and time in parts, as a browser does,
+/// and every other type as a text field. A plain input has no calendar or
+/// clock picker; [`crate::organisms::DatePicker`] is a date with a calendar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum InputType {
     /// Plain text, the default.
@@ -990,6 +991,12 @@ pub enum InputType {
     /// value's seconds are not zero, or when [`Input::step`] is not a whole
     /// number of minutes.
     Time,
+    /// A date and a time of day, a browser's `datetime-local`, as
+    /// `2026-12-04T14:30` or `2026-12-04T14:30:05`, edited in its parts: the
+    /// date's, then the time's, as [`InputType::Date`] and
+    /// [`InputType::Time`] are. A part wraps without carrying into the next.
+    /// The value drops zero seconds.
+    DateTime,
 }
 
 impl InputType {
@@ -1005,12 +1012,14 @@ impl InputType {
             Self::Number => Role::NumberInput,
             Self::Date => Role::DateInput,
             Self::Time => Role::TimeInput,
+            Self::DateTime => Role::DateTimeInput,
         }
     }
 
     /// Whether `value` lies outside `min` and `max`, as a browser's range
     /// underflow and overflow: a number compared as a number, a date as
-    /// `YYYY-MM-DD` and a time as `HH:MM` or `HH:MM:SS`. An empty value, one
+    /// `YYYY-MM-DD`, a time as `HH:MM` or `HH:MM:SS` and a date and time as
+    /// the two joined by `T`, where no seconds means zero. An empty value, one
     /// that is not of this type, a bound that is not, and the other types
     /// are never out of range.
     ///
@@ -1020,6 +1029,8 @@ impl InputType {
     /// assert!(InputType::Number.out_of_range("12", Some("1"), Some("10")));
     /// assert!(InputType::Date.out_of_range("2026-01-05", Some("2026-02-01"), None));
     /// assert!(!InputType::Time.out_of_range("9:30", Some("10:00"), None), "not HH:MM");
+    /// assert!(!InputType::DateTime.out_of_range("2026-01-05T10:30", None, Some("2026-01-05T10:30:00")));
+    /// assert!(!InputType::Time.out_of_range("10:30:00", None, Some("10:30")), "no seconds is zero");
     /// ```
     #[must_use]
     pub fn out_of_range(self, value: &str, min: Option<&str>, max: Option<&str>) -> bool {
@@ -1033,25 +1044,39 @@ impl InputType {
                 min.and_then(parse).is_some_and(|min| number < min)
                     || max.and_then(parse).is_some_and(|max| number > max)
             }
-            Self::Date | Self::Time => {
-                // Well-formed dates and times order as their text does.
-                let formed = |text: &str| self.well_formed(text);
-                if !formed(value) {
+            Self::Date | Self::Time | Self::DateTime => {
+                // Well-formed dates and times order as their text does, once
+                // a time without seconds has its zero seconds.
+                let ordered = |text: &str| {
+                    let text = text.trim();
+                    self.well_formed(text).then(|| {
+                        let short = matches!(self, Self::Time if text.len() == 5)
+                            || matches!(self, Self::DateTime if text.len() == 16);
+                        if short {
+                            format!("{text}:00")
+                        } else {
+                            text.to_owned()
+                        }
+                    })
+                };
+                let Some(value) = ordered(value) else {
                     return false;
-                }
-                min.filter(|min| formed(min)).is_some_and(|min| value < min)
-                    || max.filter(|max| formed(max)).is_some_and(|max| value > max)
+                };
+                min.and_then(ordered).is_some_and(|min| value < min)
+                    || max.and_then(ordered).is_some_and(|max| value > max)
             }
             _ => false,
         }
     }
 
-    /// Whether `text` is a date as `YYYY-MM-DD` or a time as `HH:MM` or
-    /// `HH:MM:SS`, for those types.
+    /// Whether `text` is a date as `YYYY-MM-DD`, a time as `HH:MM` or
+    /// `HH:MM:SS`, or a date and time as the two joined by `T`, for those
+    /// types.
     fn well_formed(self, text: &str) -> bool {
         let pattern: &[&str] = match self {
             Self::Date => &["dddd-dd-dd"],
             Self::Time => &["dd:dd", "dd:dd:dd"],
+            Self::DateTime => &["dddd-dd-ddTdd:dd", "dddd-dd-ddTdd:dd:dd"],
             _ => &[],
         };
         pattern.iter().any(|pattern| {
@@ -1170,6 +1195,7 @@ impl egui::Widget for Input<'_> {
         let parts = match (input_type, self.rows) {
             (InputType::Date, None) => Some(crate::dates::Format::Date),
             (InputType::Time, None) => Some(crate::dates::Format::Time),
+            (InputType::DateTime, None) => Some(crate::dates::Format::DateTime),
             _ => None,
         };
         let response = if let Some(format) = parts.filter(|_| ui.is_enabled()) {

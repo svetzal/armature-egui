@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `InputType::out_of_range` compares a time without seconds as zero
+  seconds, so 10:30 and 10:30:00 are the same time. 10:30:00 was after
+  10:30.
 - An input's and a text area's placeholder is painted in Armature's muted
   colour, as the contract's "Text field and textarea" sets. It was egui's
   weak text colour.
@@ -69,6 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `InputType::DateTime`: a date and time, a browser's `datetime-local`,
+  edited in parts as a date and a time are: year, month and day, then hours
+  and minutes, with a comma and space between the date and the time. A part
+  wraps without carrying, and the value drops zero seconds.
 - `organisms::Calendar` and `CalendarWords`: Armature's calendar, as its
   contract section sets it. The application owns the month shown and the
   chosen day; the month buttons and the grid are three Tab stops; the
