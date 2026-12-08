@@ -93,11 +93,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `atoms::Paragraph`, body text: the base size in ink, or muted, wrapping
-  at Armature's 1.5 line height. egui's `ui.label` wraps at the font's
-  height, so use it for your own words in panels, dialogs, sheets and
-  notices. A page heading's description and a list inspector's empty words
-  use it.
+- `atoms::Paragraph`, body text: ink, or muted, wrapping at Armature's
+  1.5 line height, in the base size or a notice's control size. egui's
+  `ui.label` wraps at the font's height, so use it for your own words in
+  panels, dialogs, sheets and notices. A page heading's description, a
+  list inspector's empty words, and the words of result notices and toasts
+  use it, as do the gallery and the examples.
 
 - `layouts::ResizableSplit` and `SplitOutput`, Armature's split with a
   separator, as the contract's "Split with a separator" sets it: the APG

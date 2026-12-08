@@ -75,6 +75,7 @@ pub enum ListInspectorIntent<K> {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::templates::{ListInspector, ListInspectorIntent, ListItem};
 ///
 /// let records = [(1, "Alder"), (2, "Birch")];
@@ -93,7 +94,7 @@ pub enum ListInspectorIntent<K> {
 ///     &items,
 ///     selected.as_ref(),
 ///     |ui| {
-///         ui.label("Select a tree to see its details.");
+///         ui.add(Paragraph::new("Select a tree to see its details."));
 ///     },
 /// );
 /// match intent {
@@ -308,6 +309,7 @@ pub enum TableInspectorIntent<K> {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::molecules::Pagination;
 /// use armature_egui::organisms::{Column, cell_text};
 /// use armature_egui::templates::{TableInspector, TableInspectorIntent};
@@ -323,7 +325,7 @@ pub enum TableInspectorIntent<K> {
 ///     None,
 ///     |ui, key, _| cell_text(ui, names[*key]),
 ///     |ui| {
-///         ui.label("Select a tree to see its details.");
+///         ui.add(Paragraph::new("Select a tree to see its details."));
 ///     },
 /// );
 /// if let Some(TableInspectorIntent::Selected(key)) = intent {

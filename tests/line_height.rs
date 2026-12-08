@@ -144,3 +144,11 @@ fn a_muted_paragraph_is_in_the_muted_colour() {
     assert_line_height("muted paragraph", (words.size, words.pitch), foundations::TEXT_BASE);
     assert_eq!(words.colour, words.palette.muted);
 }
+
+#[test]
+fn a_paragraph_in_a_notice_is_control_text_at_the_line_height() {
+    let drawn = pitch(|ui| {
+        molecules::notice(ui, Tone::Neutral, None, |ui| ui.add(Paragraph::new(LONG)));
+    });
+    assert_line_height("paragraph in a notice", drawn, foundations::TEXT_CONTROL);
+}

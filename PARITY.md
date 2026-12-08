@@ -121,7 +121,7 @@ These are egui's, not a component's, so no row above carries them.
   component sets Armature's line height on the words it draws
   (`tests/line_height.rs`). The application's own words inside panels,
   dialogs, sheets and notices take it from `atoms::Paragraph`, Armature's
-  base prose: base size, ink or muted, 1.5 line height. Armature has no
+  base prose: ink or muted at a 1.5 line height, in the base size, or the control size inside a notice, as Armature's notice sets it. Armature has no
   prose component; the paragraph is the egui counterpart of its inherited
   styling. Text an application draws with `ui.label` stays at egui's font
   height.

@@ -599,12 +599,13 @@ impl<'a> Dialog<'a> {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::organisms::Sheet;
 ///
 /// let mut selected = Some("Alder");
 /// let shown = Sheet::new("tree", selected.unwrap_or("Tree"))
 ///     .modal(false)
-///     .show(ui, selected.is_some(), |ui| ui.label("One of three trees."));
+///     .show(ui, selected.is_some(), |ui| ui.add(Paragraph::new("One of three trees.")));
 /// if shown.close {
 ///     selected = None;
 /// }
@@ -923,11 +924,13 @@ fn trailing_row<A>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> A) -> A {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::organisms::Tabs;
 ///
 /// let mut selected = 0;
+/// let words = ["Refreshed 0 times.", "No notes yet."];
 /// let shown = Tabs::new("record", "Example record", &["Overview", "Notes"], selected)
-///     .show(ui, |ui, index| ui.label(["Refreshed 0 times.", "No notes yet."][index]));
+///     .show(ui, |ui, index| ui.add(Paragraph::new(words[index])));
 /// if let Some(chosen) = shown.chosen {
 ///     selected = chosen;
 /// }
@@ -1316,7 +1319,7 @@ impl<'a> ToastGroup<'a> {
                                 ui,
                                 atoms::Tone::Warning,
                                 Some(self.connection_title),
-                                |ui| crate::molecules::notice_words(ui, self.connection_label),
+                                |ui| ui.add(atoms::Paragraph::new(self.connection_label)),
                             );
                         });
                     }
@@ -1365,7 +1368,7 @@ impl<'a> ToastGroup<'a> {
                     - ui.spacing().item_spacing.x;
                 ui.allocate_ui(egui::vec2(words, 0.0), |ui| {
                     crate::molecules::notice(ui, kind.tone(), None, |ui| {
-                        crate::molecules::notice_words(ui, message)
+                        ui.add(atoms::Paragraph::new(message))
                     });
                 });
                 let dismiss = atoms::Button::new(self.dismiss_label)
@@ -1454,7 +1457,7 @@ fn toast_frame<R>(ui: &mut Ui, p: Palette, contents: impl FnOnce(&mut Ui) -> R) 
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
-/// use armature_egui::atoms::{self, ButtonVariant};
+/// use armature_egui::atoms::{self, ButtonVariant, Paragraph};
 /// use armature_egui::organisms::panel;
 ///
 /// let (refresh, ()) = panel(
@@ -1462,7 +1465,7 @@ fn toast_frame<R>(ui: &mut Ui, p: Palette, contents: impl FnOnce(&mut Ui) -> R) 
 ///     "Usage",
 ///     |ui| atoms::button(ui, "Refresh", ButtonVariant::Secondary).clicked(),
 ///     |ui| {
-///         ui.label("Nothing used yet.");
+///         ui.add(Paragraph::new("Nothing used yet."));
 ///     },
 /// );
 /// # });
@@ -2274,10 +2277,11 @@ fn line(ui: &mut Ui, text: &str, font: FontId, colour: Color32) {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// use armature_egui::atoms::Paragraph;
 /// use armature_egui::organisms::Inspector;
 ///
 /// Inspector::new("details", "Tree details").show(ui, |ui| {
-///     ui.label("Select a tree to see its details.");
+///     ui.add(Paragraph::new("Select a tree to see its details."));
 /// });
 /// # });
 /// ```
