@@ -128,6 +128,11 @@ fn a_start_message_is_paper_at_the_inline_start_and_an_end_message_recessed_at_t
     assert_eq!(area.left(), 8.0, "the start at the inline start");
     assert_eq!(articles[1].right(), 8.0 + WIDTH, "the end at the inline end");
     assert!(articles[0].width() < WIDTH / 2.0, "no wider than its words");
+    assert!(articles[1].width() < WIDTH / 2.0, "an end message too");
+    let (_, words) = text(&harness, "Hello, Ada.");
+    let inside = foundations::SPACE_3 + foundations::BORDER_WIDTH;
+    let fitted = words.galley.size().x + 2.0 * inside;
+    assert!((articles[1].width() - fitted).abs() < 1.0, "as wide as its words");
 }
 
 #[test]
