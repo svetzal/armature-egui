@@ -572,13 +572,16 @@ words. Behaviour not listed here follows the APG pattern.
   - **Ctrl+End:** moves focus to the first focusable element after the
     feed. **Ctrl+Home:** moves focus to the focusable element just before
     the feed. Both leave a long feed without moving through it.
-  - A control inside an article that uses these keys itself, such as a
-    text area, keeps them while it has focus.
+  - A text-entry control inside an article (a text area, a text input, a
+    select or an editable element) keeps Page Up, Page Down, Ctrl+Home and
+    Ctrl+End while it has focus.
 - **Behaviour:**
   - The application owns the articles and says whether it has more before
-    the first and after the last. Focus or scrolling that reaches the first
-    or last article asks for more in that direction; nothing loads on a
-    timer.
+    the first and after the last. Focus that reaches the first or last
+    article asks for more in that direction. So does a scroll that brings
+    the first or last article into view; a scroll while that article is
+    already in view does not, so a feed that opens with an end in view
+    loads nothing until the reader moves. Nothing loads on a timer.
   - While articles load or leave, the feed is busy, and a spinner with
     "Loading" shows at the end that is loading. Focus stays where it is.
     The feed stops being busy as soon as the change is complete.
