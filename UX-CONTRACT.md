@@ -262,7 +262,10 @@ words. Behaviour not listed here follows the APG pattern.
   icon, at the input's inline end, inside the field's row. The dialog is a
   panel with the `--armature-paper` surface, a `--armature-line` border,
   `--armature-radius-panel` corners and `--armature-space-3` padding,
-  aligned to the input's inline start, with no dimmed page. The input's
+  `--armature-space-1` below the input and aligned to its inline start,
+  with no dimmed page. It casts the overlay shadow: no offset across,
+  `--armature-space-1` down, a `--armature-space-3` blur, in
+  `--armature-shadow`. The input's
   label, hint and errors are as in every field.
 - **Words:** "Choose date" for the calendar button and the dialog. The
   calendar's words are as in "Calendar".
@@ -362,7 +365,10 @@ words. Behaviour not listed here follows the APG pattern.
     acts as Enter in a text input, so it can submit the form. Enter never
     submits the form while the popup is open.
   - **Escape:** with the popup open, closes it and keeps the words. With the
-    popup closed, empties the input and clears the choice.
+    popup closed, empties the input and clears the choice. Escape is
+    consumed only when it does one of these; otherwise it passes on. So in
+    a dialog, the first Escape closes the popup and not the dialog, and an
+    Escape on an empty combobox with no choice closes the dialog.
   - **Home, End, Left, Right:** move the text cursor in the input, as in a
     text input. Any visual focus on an option goes back to the input. They
     never move between options.
@@ -409,13 +415,21 @@ words. Behaviour not listed here follows the APG pattern.
   - The input is the text input. The clear button is an icon button with an
     x icon at the input's inline end, inside the field's row. The label, hint
     and errors are as in every field.
-  - The popup opens below the input over the page, aligned to the input's
-    inline start and at least as wide as it. It is a panel with the
-    `--armature-paper` surface, a `--armature-line` border and
-    `--armature-radius-panel` corners. It shows up to eight options, then
-    scrolls, and keeps the option in visual focus in view.
-  - Each option is a row at least `--armature-target-size` tall, with
-    `--armature-space-3` inline padding: its words in `--armature-ink`, and
+  - The popup opens over the page, `--armature-space-1` below the input,
+    aligned to the input's inline start and at least as wide as it. It is a
+    panel with the `--armature-paper` surface, a `--armature-line` border,
+    `--armature-radius-panel` corners and no padding, and it casts the
+    overlay shadow, as the date picker's dialog does: no offset across,
+    `--armature-space-1` down, a `--armature-space-3` blur, in
+    `--armature-shadow`.
+  - A row is one line tall, or two when the options have details: one line
+    of `--armature-text-base`, plus one of `--armature-text-small` when the
+    options have details, at the line height, with `--armature-space-1`
+    padding above and below, and never less than `--armature-target-size`.
+    The list grows to eight rows; with more than eight options it scrolls,
+    and keeps the option in visual focus in view.
+  - Each option is such a row, with `--armature-space-3` inline padding: its
+    words in `--armature-ink`, and
     an optional detail below them in `--armature-muted` at
     `--armature-text-small`. The option in visual focus has the
     `--armature-selected` background.
@@ -605,8 +619,10 @@ words. Behaviour not listed here follows the APG pattern.
   reads only the pages and the list's count.
 - **Appearance:** one line of items at `--armature-text-base`, in Barlow
   400. Each ancestor is a link as the link atom draws it: `--armature-accent`
-  words, underlined, at least `--armature-target-size` tall. The current page
-  is `--armature-ink` words at `--armature-weight-emphasis`, not underlined.
+  words, underlined, at least `--armature-target-size` tall and as wide as
+  its words, with no minimum width, so the gaps between items are equal on
+  every pointer. The current page is `--armature-ink` words at
+  `--armature-weight-emphasis`, not underlined.
   Between items, a chevron pointing toward the inline end, at
   `--armature-text-small` square in `--armature-muted`, with
   `--armature-space-1` on each side; it points the other way in a
