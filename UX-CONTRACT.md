@@ -788,9 +788,11 @@ words. Behaviour not listed here follows the APG pattern.
     such as in the person's preferences or their session, and renders it
     back, so a redraw keeps the position and focus. A position the
     application does not keep returns to its default on the next visit.
-  - When the split is too narrow for both panes side by side, it stacks
-    them, as a split without a separator does. The separator is then
-    hidden and not a Tab stop.
+  - When the split is narrower than two `--armature-layout-min-width` plus
+    `--armature-space-4`, it stacks the panes, the primary pane first and
+    the gap `--armature-space-4` between them. The separator is then hidden
+    and not a Tab stop. As wide as that or wider, the panes are side by
+    side.
 - **Semantics:** a focusable separator with a vertical orientation, named by
   the application's label, with its value, minimum and maximum, and
   controlling the primary pane.
