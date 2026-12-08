@@ -941,6 +941,34 @@ words. Behaviour not listed here follows the APG pattern.
   as "40%". The application can give its own, such as "3 of 8 files". The
   label is required.
 
+### Meter
+
+- **Pattern:** the meter role, on the native meter element: a value in a
+  known range, such as disk use or a score. It is not progress: nothing is
+  under way and it does not move on its own. Not focusable; no keys.
+- **Behaviour:** the application owns the value, the minimum and the
+  maximum, 0 and 100 unless it sets them, and optionally a low and a high
+  threshold and an optimum. A meter is not a live region: a change of value
+  is not announced.
+- **Tones:** with no thresholds and no optimum, the meter is neutral.
+  Otherwise its tone follows HTML's meter element: the thresholds divide
+  the range into a low, a middle and a high region. The region that holds
+  the optimum is good, the region next to it is fair, and the region
+  furthest from it is poor. The tone is never the only cue: the value words
+  say what the colour says, such as "18 GB free, low".
+- **Semantics:** a meter named by its visible label, with its value, minimum
+  and maximum, and the value words as its value text.
+- **Appearance:** the label above a bar the full width of its container,
+  `--armature-space-2` tall with fully round ends and no border, so it does
+  not look like progress. The track is `--armature-line`. The fill runs from
+  the inline start to the value: `--armature-ink` when neutral,
+  `--armature-success-emphasis` when good, `--armature-warning-emphasis`
+  when fair and `--armature-error-emphasis` when poor. The value words sit
+  at the inline end of the label row, in tabular figures. Nothing moves.
+- **Words:** the value words default to the rounded percentage of the
+  range, such as "72%". The application can give its own. The label is
+  required.
+
 ### Spinner and busy button
 
 - **Pattern:** none in the APG. A spinner is a polite status; a busy button
