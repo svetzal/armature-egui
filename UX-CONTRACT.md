@@ -103,8 +103,28 @@ words. Behaviour not listed here follows the APG pattern.
     outside them, Up goes to the year of `min` and Down to the year of
     `max`. The other parts are not held
     within the bounds, so a stepped date or time can be outside them.
-- **Behaviour:** a value outside `min` and `max` stays as entered. The
-  application shows its own error if it wants one, with `field`'s `errors`.
+  - **Up, Down on an empty part:** a month, day, hour or minute goes to its
+    least value on Up and its greatest on Down: month 1 and 12, day 1 and
+    31, minute 00 and 59, and hour 1 and 12 on a 12-hour clock or 0 and 23
+    on a 24-hour clock. An empty year on Up goes to the year of `min`; with
+    no `min`, to the current year, or to year 1 if the current year is after
+    `max`. On Down it goes to the year of `max`; with no `max`, to the
+    current year, or to year 275760 if the current year is before `min`.
+  - **Digits:** type into the focused part. The part moves on to the next
+    part when it is complete, that is when no further digit can give a value
+    in its range: a month after 2 to 9 or after two digits, an hour after 2
+    to 9 or two digits on a 12-hour clock. A year takes up to six digits,
+    so a four-digit year stays in the year until Tab.
+  - **Backspace, Delete:** empty the whole focused part, and with it the
+    value.
+- **Behaviour:** the day wraps from 31 to 1 whatever the month. Changing the
+  month never changes the day, so 2028-01-31 with Up on the month shows 02
+  and 31, and the value is empty. Any part left empty, or a day the month
+  does not have, makes the value empty. A time shows a seconds part when the
+  value's seconds are not zero, or when `step` is not a whole number of
+  minutes; 10:30:00 shows no seconds. A value outside `min` and `max` stays
+  as entered. The application shows its own error if it wants one, with
+  `field`'s `errors`.
 - **Semantics:** a number, date or time outside its bounds is invalid for
   assistive technology, as the browser reports a range underflow or
   overflow, with no `aria-invalid` from Armature.
