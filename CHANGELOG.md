@@ -13,10 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Number, date and time fields", sets it: year, month and day, or hours
   and minutes (and seconds when the value has them). Each part is a Tab
   stop and a spin button for assistive technology. Up and Down change the
-  focused part and wrap, the year within the years of `min` and `max`;
-  digits type into it; Backspace and Delete empty it. While a part is empty
-  or the parts make no real date, the value is empty. A date or time was
-  typed as text.
+  focused part and wrap, the year within the years of `min` and `max` and
+  the day from 31 to 1 whatever the month; digits type into it and move on
+  when no further digit fits, a year taking up to six; Backspace and
+  Delete empty it. While a part is empty or the parts make no real date,
+  the value is empty. A time shows seconds when they are not zero or the
+  step is not whole minutes. A date or time was typed as text.
 - A single-line `Input`'s text sits in the middle of its box, as a
   browser's does. It sat 3 points high in a box one control tall, and
   higher in an enlarged target's.

@@ -304,8 +304,10 @@ pub(crate) struct Segment {
     pub(crate) name: &'static str,
     /// The words shown while the part is empty.
     pub(crate) placeholder: &'static str,
-    /// How many digits the part shows.
+    /// How many digits the part shows, with leading zeros.
     pub(crate) width: usize,
+    /// How many digits can be typed into it.
+    pub(crate) digits: usize,
     pub(crate) min: u32,
     pub(crate) max: u32,
 }
@@ -320,6 +322,18 @@ pub(crate) struct Years {
 }
 
 impl Years {
+    /// The year an empty year goes to on Up or Down, where the years wrap
+    /// within `least` and `most`.
+    fn empty_year(self, up: bool, least: u32, most: u32) -> u32 {
+        match (up, self.min, self.max) {
+            (true, Some(min), _) => min,
+            (true, None, Some(max)) if self.current > max => least,
+            (false, _, Some(max)) => max,
+            (false, Some(min), None) if self.current < min => most,
+            _ => self.current,
+        }
+    }
+
     /// The years of the dates `min` and `max`, where each is a date as
     /// `YYYY-MM-DD`, and the `current` year.
     pub(crate) fn of(min: Option<&str>, max: Option<&str>, current: u32) -> Self {
@@ -333,6 +347,9 @@ impl Years {
         }
     }
 }
+
+/// The greatest year a year part takes, as a browser's.
+const PART_YEAR_MAX: u32 = 275_760;
 
 /// A date or time as its parts, each of which may be empty while the person
 /// fills it in.
@@ -348,7 +365,7 @@ impl Parts {
     /// parts: three for a date, hours and minutes for a time.
     pub(crate) fn parse(format: Format, text: &str) -> Self {
         let (shapes, empty): (&[&[usize]], usize) = match format {
-            Format::Date => (&[&[4, 2, 2]], 3),
+            Format::Date => (&[&[4, 2, 2], &[5, 2, 2], &[6, 2, 2]], 3),
             Format::Time => (&[&[2, 2], &[2, 2, 2]], 2),
         };
         let separator = match format {
@@ -371,6 +388,23 @@ impl Parts {
         Self { format, values }
     }
 
+    /// A time's parts with a seconds part when a browser shows one: when
+    /// the seconds are not zero, or when `by_step`, because the input's step
+    /// is not a whole number of minutes. A date's parts are unchanged.
+    pub(crate) fn with_seconds(mut self, by_step: bool) -> Self {
+        if self.format == Format::Time {
+            match (self.values.len(), self.get(2)) {
+                (3, Some(0)) if !by_step => self.values.truncate(2),
+                (2, _) if by_step => {
+                    let seconds = self.get(0).map(|_| 0);
+                    self.values.push(seconds);
+                }
+                _ => {}
+            }
+        }
+        self
+    }
+
     /// How many parts there are.
     pub(crate) fn len(&self) -> usize {
         self.values.len()
@@ -389,13 +423,14 @@ impl Parts {
         self.values.get(index).copied().flatten()
     }
 
-    /// What part `index` is, and the values it takes as the other parts
-    /// stand: a day takes the days of its month.
+    /// What part `index` is, and the values it takes. A day takes 1 to 31
+    /// whatever the month, as a browser's.
     pub(crate) fn segment(&self, index: usize) -> Segment {
         let two = |name, placeholder, max| Segment {
             name,
             placeholder,
             width: 2,
+            digits: 2,
             min: 0,
             max,
         };
@@ -404,8 +439,9 @@ impl Parts {
                 name: "Year",
                 placeholder: "yyyy",
                 width: 4,
-                min: YEAR_RANGE.0,
-                max: YEAR_RANGE.1,
+                digits: 6,
+                min: 1,
+                max: PART_YEAR_MAX,
             },
             (Format::Date, 1) => Segment {
                 min: 1,
@@ -413,7 +449,7 @@ impl Parts {
             },
             (Format::Date, _) => Segment {
                 min: 1,
-                ..two("Day", "dd", days_in_month(self.get(0), self.get(1)))
+                ..two("Day", "dd", 31)
             },
             (Format::Time, 0) => two("Hours", "--", 23),
             (Format::Time, 1) => two("Minutes", "--", 59),
@@ -442,19 +478,21 @@ impl Parts {
     /// it. A part wraps from its greatest value to its least and back. An
     /// empty part goes to its least value on Up and its greatest on Down.
     /// The year wraps within `years`, and from a year outside them Up goes
-    /// to the least and Down to the greatest; an empty year goes to the year
-    /// of `min` on Up and of `max` on Down, or to the current year without
-    /// it, as a browser's.
+    /// to the least and Down to the greatest. An empty year goes to the year
+    /// of `min` on Up; with no `min`, to the current year, or to year 1 if
+    /// the current year is after `max`. On Down it goes to the year of
+    /// `max`; with no `max`, to the current year, or to the greatest year if
+    /// the current year is before `min`. So a browser does.
     pub(crate) fn step(&mut self, index: usize, up: bool, years: Years) {
         let segment = self.segment(index);
         let year = self.format == Format::Date && index == 0;
         let (least, most) = if year {
-            (years.min.unwrap_or(YEAR_RANGE.0), years.max.unwrap_or(YEAR_RANGE.1))
+            (years.min.unwrap_or(segment.min), years.max.unwrap_or(segment.max))
         } else {
             (segment.min, segment.max)
         };
         let next = match self.get(index) {
-            None if year => Some(if up { years.min } else { years.max }.unwrap_or(years.current)),
+            None if year => Some(years.empty_year(up, least, most)),
             None => Some(if up { least } else { most }),
             Some(value) if value < least || value > most => Some(if up { least } else { most }),
             Some(value) if up => Some(if value >= most { least } else { value + 1 }),
@@ -469,13 +507,12 @@ impl Parts {
     /// person has typed into it since it took the focus; `typed` gains it.
     /// When the digits would make more than the part's greatest value, the
     /// part starts again from this digit. Returns whether the part is
-    /// complete: it has all its digits, or another digit would make too
-    /// much.
+    /// complete: no further digit can give a value in its range.
     pub(crate) fn type_digit(&mut self, index: usize, typed: &mut String, digit: char) -> bool {
         let segment = self.segment(index);
         typed.push(digit);
         let parse = |text: &str| text.parse::<u32>().unwrap_or(0);
-        if typed.len() > segment.width || parse(typed) > segment.max {
+        if typed.len() > segment.digits || parse(typed) > segment.max {
             typed.clear();
             typed.push(digit);
         }
@@ -483,7 +520,7 @@ impl Parts {
         if let Some(slot) = self.values.get_mut(index) {
             *slot = Some(value);
         }
-        typed.len() >= segment.width || value * 10 > segment.max
+        typed.len() >= segment.digits || value * 10 > segment.max
     }
 
     /// The value the parts make: a date as `YYYY-MM-DD` or a time as
@@ -491,11 +528,14 @@ impl Parts {
     /// real date or time, such as 31 April, the value is empty, as a
     /// browser's.
     pub(crate) fn value(&self) -> String {
-        let real = (0..self.len()).all(|index| {
+        let in_range = (0..self.len()).all(|index| {
             let segment = self.segment(index);
             self.get(index)
                 .is_some_and(|value| (segment.min..=segment.max).contains(&value))
         });
+        let real = in_range
+            && (self.format == Format::Time
+                || self.get(2) <= Some(days_in_month(self.get(0), self.get(1))));
         if !real {
             return String::new();
         }
@@ -602,26 +642,28 @@ mod tests {
         assert_eq!(clock.value(), "00:59", "the hour is not carried");
     }
 
+    // Armature's browser test: the day wraps from 31 to 1 whatever the
+    // month, and a day the month lacks empties the value.
     #[test]
-    fn a_day_wraps_within_the_days_of_its_month() {
-        let mut parts = date("2026-02-28");
-        parts.step(2, true, UNBOUNDED);
-        assert_eq!(parts.value(), "2026-02-01");
-        let mut leap = date("2028-02-01");
-        leap.step(2, false, UNBOUNDED);
-        assert_eq!(leap.value(), "2028-02-29");
+    fn a_day_wraps_from_31_to_1_whatever_the_month() {
+        let mut parts = date("2028-02-28");
+        let mut seen = vec![];
+        for up in [true, true, true, true, false] {
+            parts.step(2, up, UNBOUNDED);
+            seen.push((parts.get(2).unwrap(), parts.value()));
+        }
+        let expected = [
+            (29, "2028-02-29"),
+            (30, ""),
+            (31, ""),
+            (1, "2028-02-01"),
+            (31, ""),
+        ];
+        let expected: Vec<_> =
+            expected.iter().map(|(day, value)| (*day, (*value).to_owned())).collect();
+        assert_eq!(seen, expected);
     }
 
-    #[test]
-    fn a_month_that_cannot_hold_the_day_leaves_no_value() {
-        let mut parts = date("2028-01-31");
-        parts.step(1, true, UNBOUNDED);
-        assert_eq!(parts.words(1), "02");
-        assert_eq!(parts.words(2), "31", "the day is not changed");
-        assert_eq!(parts.value(), "", "31 February is no date");
-    }
-
-    // The contract's examples, as Armature's browser tests state them.
     #[test]
     fn the_year_wraps_within_the_years_of_min_and_max() {
         let bounds = years(2027, 2029);
@@ -649,18 +691,55 @@ mod tests {
         }
     }
 
+    // Armature's browser test, with the current year 2031.
     #[test]
-    fn an_empty_year_goes_to_a_bound_year_or_else_the_current_year() {
-        for (up, bounds, to) in [
-            (true, years(2027, 2029), 2027),
-            (false, years(2027, 2029), 2029),
-            (true, UNBOUNDED, 2026),
-            (false, UNBOUNDED, 2026),
+    fn an_empty_year_goes_to_a_bound_year_or_the_current_year() {
+        let bounds = |min, max| Years {
+            min,
+            max,
+            current: 2031,
+        };
+        for (case, years, up, down) in [
+            ("no bounds", bounds(None, None), 2031, 2031),
+            ("both bounds", bounds(Some(2027), Some(2029)), 2027, 2029),
+            ("min before now", bounds(Some(2027), None), 2027, 2031),
+            ("min after now", bounds(Some(2035), None), 2035, 275_760),
+            ("max after now", bounds(None, Some(2035)), 2031, 2035),
+            ("max before now", bounds(None, Some(2029)), 1, 2029),
         ] {
-            let mut parts = date("");
-            parts.step(0, up, bounds);
-            assert_eq!(parts.get(0), Some(to), "up {up} {bounds:?}");
+            let stepped = |key_up| {
+                let mut parts = date("");
+                parts.step(0, key_up, years);
+                parts.get(0)
+            };
+            assert_eq!((stepped(true), stepped(false)), (Some(up), Some(down)), "{case}");
         }
+    }
+
+    // Armature's browser test: which values and steps show seconds.
+    #[test]
+    fn a_time_shows_seconds_when_they_are_not_zero_or_the_step_needs_them() {
+        for (value, by_step, shown) in [
+            ("10:30:15", false, true),
+            ("10:30", false, false),
+            ("10:30:00", false, false),
+            ("10:30", true, true),
+            ("", true, true),
+        ] {
+            let parts = time(value).with_seconds(by_step);
+            assert_eq!(parts.len() == 3, shown, "{value} by step {by_step}");
+        }
+        assert_eq!(time("10:30").with_seconds(true).value(), "10:30:00");
+        assert_eq!(date("2028-03-15").with_seconds(true).len(), 3);
+    }
+
+    #[test]
+    fn changing_the_month_never_changes_the_day() {
+        let mut parts = date("2028-01-31");
+        parts.step(1, true, UNBOUNDED);
+        assert_eq!((parts.get(1), parts.get(2), parts.value()), (Some(2), Some(31), String::new()));
+        parts.step(1, true, UNBOUNDED);
+        assert_eq!(parts.value(), "2028-03-31");
     }
 
     #[test]
@@ -681,22 +760,32 @@ mod tests {
     }
 
     #[test]
-    fn typing_fills_a_part_and_says_when_it_is_complete() {
+    fn a_year_takes_up_to_six_digits_and_is_complete_at_the_sixth() {
         let mut parts = date("");
         let mut typed = String::new();
         let complete: Vec<_> =
-            "2028".chars().map(|digit| parts.type_digit(0, &mut typed, digit)).collect();
-        assert_eq!(complete, [false, false, false, true]);
-        assert_eq!(parts.get(0), Some(2028));
+            "202810".chars().map(|digit| parts.type_digit(0, &mut typed, digit)).collect();
+        assert_eq!(complete, [false, false, false, false, false, true]);
+        assert_eq!(parts.get(0), Some(202_810));
+        assert_eq!(parts.words(0), "202810");
+        assert_eq!(date("0002-01-01").words(0), "0002");
+    }
 
+    #[test]
+    fn a_month_is_complete_after_2_to_9_or_after_two_digits() {
+        let mut parts = date("");
         let mut typed = String::new();
         assert!(!parts.type_digit(1, &mut typed, '1'), "10 to 12 may follow");
         assert!(parts.type_digit(1, &mut typed, '1'));
         assert_eq!(parts.get(1), Some(11));
-
+        for digit in '2'..='9' {
+            let mut typed = String::new();
+            assert!(parts.type_digit(1, &mut typed, digit), "{digit}");
+        }
+        let mut clock = time("");
         let mut typed = String::new();
-        assert!(parts.type_digit(1, &mut typed, '4'), "no month is 40 or more");
-        assert_eq!(parts.get(1), Some(4));
+        assert!(clock.type_digit(0, &mut typed, '9'), "no hour is 90 or more");
+        assert!(!clock.type_digit(1, &mut String::new(), '4'), "40 to 49 may follow");
     }
 
     #[test]

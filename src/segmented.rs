@@ -19,16 +19,18 @@ struct Kept {
 }
 
 /// Draw a date or time input that edits `value` part by part: year, month and
-/// day, or hours and minutes (and seconds, when the value has them). Each
+/// day, or hours and minutes, with seconds when the value's seconds are not
+/// zero or `seconds_by_step`, because the step is not whole minutes. Each
 /// part is a Tab stop. Up and Down change the focused part, digits type into
 /// it and move on when it is complete, and Backspace or Delete empty it.
-/// `value` is the date or time the parts make, or empty while they make
-/// none. Returns the response of the whole input, whose id is `id`.
+/// An edit sets `value` to the date or time the parts make, or empty while
+/// they make none; until then it stays as the application gave it. Returns the response of the whole input, whose id is `id`.
 pub(crate) fn show(
     ui: &mut Ui,
     id: egui::Id,
     value: &mut String,
     format: Format,
+    seconds_by_step: bool,
     years: Years,
     p: Palette,
 ) -> Response {
@@ -37,10 +39,11 @@ pub(crate) fn show(
         .data(|data| data.get_temp::<Kept>(kept_id))
         .filter(|kept| kept.made == *value)
         .unwrap_or_else(|| Kept {
-            parts: Parts::parse(format, value),
+            parts: Parts::parse(format, value).with_seconds(seconds_by_step),
             made: value.clone(),
             typed: None,
         });
+    let before = kept.parts.clone();
     let part_id = |index: usize| id.with(("part", index));
     let focused = (0..kept.parts.len()).find(|index| ui.memory(|m| m.has_focus(part_id(*index))));
     if kept.typed.as_ref().map(|(index, _)| *index) != focused {
@@ -75,15 +78,15 @@ pub(crate) fn show(
         focus_outline(ui, rect, foundations::RADIUS_BASE, p.focus);
     }
     let made = kept.parts.value();
-    if made != *value {
-        value.clone_from(&made);
+    if kept.parts != before && made != *value {
+        *value = made;
         response.mark_changed();
     }
     ui.ctx().accesskit_node_builder(id, |node| {
         node.set_bounds(crate::a11y::bounds(rect));
-        node.set_value(made.as_str());
+        node.set_value(value.as_str());
     });
-    kept.made = made;
+    kept.made.clone_from(value);
     ui.data_mut(|data| data.insert_temp(kept_id, kept));
     response
 }

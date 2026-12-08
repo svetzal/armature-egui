@@ -496,8 +496,10 @@ contract:
   password is hidden, and Up and Down step a number by its `step` within
   its `min` and `max`. A date or time is edited in parts, as a browser's:
   Tab moves between them, Up and Down change the focused part and wrap,
-  and digits type into it. The parts are always in the en-CA order (year,
-  month, day) on a 24-hour clock; a browser follows the person's locale.
+  and digits type into it, as the contract writes down Chrome's rules. The
+  parts are always in the en-CA order (year, month, day) on a 24-hour
+  clock; a browser follows the person's locale, and many locales have a
+  12-hour clock with an AM/PM part.
   Today's date, which an empty year steps to and a calendar marks, comes
   from `dates::set_today`, or else the system clock in UTC: the standard
   library has no time zone, and a browser uses the local date. A value out of range is
