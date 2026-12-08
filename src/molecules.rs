@@ -187,7 +187,10 @@ pub(crate) fn page_heading_title<R>(
                     atoms::focus_outline(ui, title.rect, 0.0, p.focus);
                 }
                 if let Some(description) = heading.description {
-                    ui.add(egui::Label::new(RichText::new(description).color(p.muted)).wrap());
+                    let words = RichText::new(description)
+                        .color(p.muted)
+                        .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT));
+                    ui.add(egui::Label::new(words).wrap());
                 }
                 title
             })
@@ -1306,6 +1309,12 @@ pub fn notice<R>(
     shown.inner
 }
 
+/// Words in a [`notice`], wrapping at Armature's line height.
+pub(crate) fn notice_words(ui: &mut Ui, words: &str) -> Response {
+    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+    ui.add(egui::Label::new(RichText::new(words).line_height(Some(line))).wrap())
+}
+
 /// A [`notice`] that reports the result of something the person did, such
 /// as "Record saved": Armature's notice with `result` set.
 ///
@@ -1347,7 +1356,7 @@ pub fn result_notice<R>(
             node.set_live_atomic();
         });
         notice(ui, tone, title, |ui| {
-            ui.label(message);
+            notice_words(ui, message);
             actions(ui)
         })
     })
@@ -2062,7 +2071,9 @@ impl Facts<'_> {
     /// A fact whose value is words.
     pub fn text(&mut self, label: &str, value: &str) {
         self.fact(label, |ui| {
-            ui.add(egui::Label::new(value).wrap());
+            let words = RichText::new(value)
+                .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT));
+            ui.add(egui::Label::new(words).wrap());
         });
     }
 

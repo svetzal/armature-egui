@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Words that wrap in a page heading's description, a fact, a result
+  notice, a toast and the lost-connection toast are Armature's 1.5 line
+  height apart, as in a browser. They were egui's font height apart: 17
+  points at 14 and 16 at 13, where a browser draws 21 and 19.5.
+- A toast's message wraps in the toast. A long message ran past the toast's
+  edge on one line.
+
 - A control in a data table's cell keeps its focus when a sort or an
   update moves its row: the cell's contents are keyed by the row. The
   control's id changed with the row's position, and the focus was lost.
