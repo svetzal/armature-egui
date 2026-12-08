@@ -668,6 +668,50 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** "Loading", "Empty" and the grid's empty words, "No records to
   display.", each a parameter. The label is required.
 
+### Split with a separator
+
+- **Pattern:** the APG Window Splitter, a variable splitter between the two
+  panes of `split`, side by side. It is optional: a split without one
+  arranges its panes as before. The first pane, at the inline start, is the
+  primary pane.
+- **Value:** the primary pane's share of the split's inline size, a whole
+  percentage between a minimum and a maximum, 20 and 80 unless the
+  application sets them. The step is 5 unless the application sets it.
+- **Keys:**
+  - **Tab, Shift+Tab:** the separator is one Tab stop, between the panes'
+    contents in Tab order.
+  - **Left, Right:** move the separator one step in the arrow's direction,
+    and stop at the minimum and the maximum. In a right-to-left page the
+    primary pane is on the right, so Right makes it smaller.
+  - **Home, End:** move the separator to the minimum or the maximum.
+  - **Up, Down, Page Up, Page Down, Enter:** not used. Collapsing a pane is
+    left out for now; Enter does nothing.
+- **Pointer:** a drag on the separator moves it with the pointer, held
+  between the minimum and the maximum. On release it settles on the nearest
+  whole percentage. A drag does not move focus.
+- **Behaviour:**
+  - The application owns the position. The separator reports each settled
+    position: after each key that moves it, and on release after a drag,
+    not during one. The application keeps the position where it chooses,
+    such as in the person's preferences or their session, and renders it
+    back, so a redraw keeps the position and focus. A position the
+    application does not keep returns to its default on the next visit.
+  - When the split is too narrow for both panes side by side, it stacks
+    them, as a split without a separator does. The separator is then
+    hidden and not a Tab stop.
+- **Semantics:** a focusable separator with a vertical orientation, named by
+  the application's label, with its value, minimum and maximum, and
+  controlling the primary pane.
+- **Appearance:**
+  - The separator is a line `--armature-border-width` wide in
+    `--armature-line`, centred in the split's `--armature-space-4` gap and
+    as tall as the split. Its hit area is `--armature-target-size` wide,
+    centred on the line, and shows the resize cursor.
+  - On hover and during a drag the line is `--armature-cue-width` wide in
+    `--armature-accent`. The focus ring is drawn around the hit area.
+- **Words:** the label is required, such as "Resize the list". The
+  application supplies it.
+
 ### data_table and table_inspector
 
 - **Pattern:** a grid when the table sorts or selects. Otherwise a plain
