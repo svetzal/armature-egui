@@ -1,6 +1,10 @@
 //! Armature's trace, as its contract section "Trace" sets it: the APG
 //! Disclosure twice over, on an ordered list of steps.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -70,11 +74,7 @@ fn expanded(harness: &Harness<'_, Bench>, words: &str) -> bool {
 }
 
 fn focused(harness: &Harness<'_, Bench>) -> String {
-    harness
-        .query_all(egui_kittest::kittest::by())
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
-        .unwrap_or_default()
+    focus::focused_label(harness).unwrap_or_default()
 }
 
 fn colour(harness: &Harness<'_, Bench>, words: &str) -> Option<Color32> {
@@ -101,8 +101,7 @@ fn enter_and_space_show_and_hide_the_steps_and_the_focus_stays() {
     let mut harness = bench(false);
     harness.get_by_role_and_label(Role::Button, "Worked through 3 steps").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert!(harness.state().open, "the application's state changes");
     assert!(expanded(&harness, "Worked through 3 steps"));
     let list = harness.get_by_role(Role::List).accesskit_node().id();
@@ -110,8 +109,7 @@ fn enter_and_space_show_and_hide_the_steps_and_the_focus_stays() {
     let controls: Vec<_> = button.accesskit_node().controls().map(|node| node.id()).collect();
     assert_eq!(controls, [list], "the button controls the steps");
     assert_eq!(focused(&harness), "Worked through 3 steps");
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(!harness.state().open);
     assert_eq!(focused(&harness), "Worked through 3 steps");
 }
@@ -182,8 +180,7 @@ fn a_step_with_details_is_a_disclosure_and_its_details_are_small_ink_words() {
     assert!(harness.query_by_label("Found 14 invoices; 2 are unpaid.").is_none());
     harness.get_by_role_and_label(Role::Button, "Searched the invoices").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().steps, [true, false], "only that step opens");
     let p = harness.state().palette.expect("drawn");
     assert_eq!(colour(&harness, "Found 14 invoices; 2 are unpaid."), Some(p.ink));
@@ -201,8 +198,7 @@ fn tab_reaches_the_trace_then_each_step_button() {
     harness.run();
     let mut order = Vec::new();
     for _ in 0..4 {
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         order.push(focused(&harness));
     }
     assert_eq!(
@@ -224,11 +220,9 @@ fn tab_goes_into_an_open_steps_details_and_the_trace_keeps_its_place() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Searched the invoices").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused(&harness), "Checked the bank feed", "the details hold no control");
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert_eq!(harness.state().steps, [true, true], "the application's state");
     assert!(harness.state().open, "opening a step leaves the trace open");
 }

@@ -1,6 +1,8 @@
 //! The table inspector, observed through the accessibility tree and driven
 //! as a person would: search, sort, select, page.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::molecules::Pagination;
@@ -131,8 +133,7 @@ fn tab_moves_from_the_search_to_the_grid_and_then_to_the_page_controls() {
     let mut harness = bench_harness(Bench::default());
     search(&harness).focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     let alder = harness.get_by_role_and_label(Role::Label, "Alder").accesskit_node();
     let button = alder.parent().expect("the row-label button");
     assert_eq!(button.role(), Role::Button);
@@ -146,22 +147,18 @@ fn tab_moves_from_the_search_to_the_grid_and_then_to_the_page_controls() {
             .any(|node| node.is_focused() && node.accesskit_node().id() == button)
     };
     assert!(button_focused(&harness), "the first data cell's row-label button");
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(
         harness.get_by_role(Role::ComboBox).is_focused(),
         "past the grid, to the page size"
     );
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(
         harness.get_by_role_and_label(Role::Button, "Next").is_focused(),
         "Previous is disabled"
     );
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(button_focused(&harness), "Shift+Tab returns to the grid's Tab stop");
 }
 
@@ -170,19 +167,14 @@ fn arrows_select_rows_and_the_selection_status_follows() {
     let mut harness = bench_harness(Bench::default());
     search(&harness).focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
+    keys::press(&mut harness, Key::ArrowDown);
     assert_eq!(harness.state().selected, Some(1));
     harness.get_by_role_and_label(Role::Status, "Birch selected.");
-    harness.key_press(Key::ArrowUp);
-    harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
+    keys::press(&mut harness, Key::ArrowUp);
     assert!(harness.get_by_label("Sort by Name").is_focused());
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().sort, SortDirection::Descending);
     assert!(
         harness.get_by_label("Sort by Name").is_focused(),
@@ -196,11 +188,9 @@ fn next_pages_through_the_records_and_keeps_the_focus_on_the_last_page() {
     let mut harness = bench_harness(Bench::default());
     harness.get_by_role_and_label(Role::Button, "Next").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     harness.get_by_role_and_label(Role::Status, "6–10 of 12");
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     harness.get_by_role_and_label(Role::Status, "11–12 of 12");
     let next = harness.get_by_role_and_label(Role::Button, "Next");
     assert!(next.is_focused());
@@ -237,12 +227,9 @@ fn choosing_a_page_size_reports_it() {
     let mut harness = bench_harness(Bench::default());
     harness.get_by_role(Role::ComboBox).focus();
     harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
+    keys::press(&mut harness, Key::ArrowDown);
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().intents, vec![TableInspectorIntent::PageSize(10)]);
     harness.get_by_role_and_label(Role::Status, "1–10 of 12");
 }
@@ -311,11 +298,9 @@ fn the_toolbar_clear_button_clears_the_search() {
 #[test]
 fn the_skip_link_comes_first_and_moves_the_focus_to_the_details_region() {
     let mut harness = bench_harness(Bench::default());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::Link, "Skip to Record details").is_focused());
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert!(harness.get_by_role(Role::Complementary).is_focused());
 }
 
@@ -348,8 +333,7 @@ fn toolbar_actions_sit_on_the_search_line_and_come_after_it_in_the_tab_order() {
     assert!((add.center().y - search.center().y).abs() < 1.0);
     harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Add tree").is_focused());
 }
 
@@ -362,8 +346,7 @@ fn a_focused_body_cell_keeps_the_focus_when_a_sort_moves_its_row() {
     search(&harness).focus();
     harness.run();
     for key in [Key::Tab, Key::ArrowDown, Key::ArrowDown] {
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
     }
     assert!(harness.get_by_role_and_label(Role::Button, "Cedar").is_focused());
     harness.state_mut().sort = SortDirection::Descending;
@@ -373,7 +356,6 @@ fn a_focused_body_cell_keeps_the_focus_when_a_sort_moves_its_row() {
         harness.get_by_role_and_label(Role::Button, "Cedar").is_focused(),
         "Cedar, now the last row, keeps the focus"
     );
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert!(harness.get_by_role_and_label(Role::Button, "Douglas fir").is_focused());
 }

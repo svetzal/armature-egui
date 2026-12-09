@@ -1,5 +1,9 @@
 //! Armature's breadcrumb, as its contract section "Breadcrumb" sets it.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::foundations::{self, Theme};
@@ -8,6 +12,7 @@ use egui::epaint::Shape;
 use egui::{Key, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 const TRAIL: [&str; 3] = ["Orders", "Order 1042", "Delivery"];
@@ -34,15 +39,7 @@ fn breadcrumb() -> Harness<'static, Bench> {
 }
 
 fn focused_link(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::Link)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|link| link.accesskit_node().label())
-}
-
-fn press(harness: &mut Harness<'_, Bench>, key: Key) {
-    harness.key_press(key);
-    harness.run();
+    focus::focused_label_with_role(harness, Role::Link)
 }
 
 /// The colours of the chevrons the last frame drew: every stroked line that

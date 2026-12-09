@@ -1,6 +1,10 @@
 //! The data table, observed through the accessibility tree and driven by
 //! keys and clicks as a person would.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -11,6 +15,7 @@ use egui::accesskit;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 #[derive(Clone)]
@@ -170,10 +175,7 @@ fn bench_harness(bench: Bench) -> Harness<'static, Bench> {
 /// The grid position of the focused cell: its row index (0 for the header
 /// row) and column index.
 fn focused_cell(harness: &Harness<'_, Bench>) -> Option<(usize, usize)> {
-    let focused = harness
-        .root()
-        .query_all(egui_kittest::kittest::By::new())
-        .find(egui_kittest::Node::is_focused)?;
+    let focused = focus::focused(harness)?;
     let mut node = Some(focused.accesskit_node());
     while let Some(current) = node {
         if matches!(current.role(), Role::GridCell | Role::ColumnHeader) {
@@ -182,11 +184,6 @@ fn focused_cell(harness: &Harness<'_, Bench>) -> Option<(usize, usize)> {
         node = current.parent();
     }
     None
-}
-
-fn press(harness: &mut Harness<'_, Bench>, key: Key) {
-    harness.key_press(key);
-    harness.run();
 }
 
 fn tab_into_the_grid(harness: &mut Harness<'_, Bench>) {
@@ -242,11 +239,9 @@ fn the_grid_is_one_tab_stop_that_lands_on_the_first_data_cell() {
     assert_eq!(focused_cell(&harness), Some((1, 0)));
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_cell(&harness), Some((1, 0)));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Before").is_focused());
 }
 
@@ -261,8 +256,7 @@ fn tab_lands_on_the_selected_rows_label_and_then_the_cell_focused_last() {
     assert_eq!(focused_cell(&harness), Some((3, 2)));
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_cell(&harness), Some((3, 2)), "the cell focused last");
 }
 
@@ -344,12 +338,10 @@ fn enter_or_space_on_a_sort_heading_asks_to_sort_and_keeps_the_focus_there() {
 fn control_home_and_end_go_to_the_first_and_last_cell_in_the_grid() {
     let mut harness = bench_harness(Bench::grid());
     tab_into_the_grid(&mut harness);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::End);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::End);
     assert_eq!(focused_cell(&harness), Some((4, 2)));
     assert_eq!(harness.state().selected, Some(4), "Ctrl+End selects the last row");
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::Home);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::Home);
     assert_eq!(focused_cell(&harness), Some((0, 0)));
     assert_eq!(harness.state().selected, Some(4), "the header row leaves the selection");
 }
@@ -420,8 +412,7 @@ fn the_focused_cell_scrolls_into_view() {
         .collect();
     let mut harness = bench_harness(bench);
     tab_into_the_grid(&mut harness);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::End);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::End);
     let last = harness.get_by_label("40 m").rect();
     assert!(last.bottom() < 520.0, "the last row is in view, at {}", last.bottom());
 }
@@ -488,8 +479,7 @@ fn a_cell_whose_only_content_is_a_control_focuses_the_control() {
     assert_eq!(focused_cell(&harness), Some((2, 2)));
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab leaves past the controls");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_cell(&harness), Some((2, 2)), "Shift+Tab returns to the Tab stop");
 }
 
@@ -614,11 +604,7 @@ fn every_cell_and_heading_sits_inside_its_row_where_it_is_drawn() {
 
 /// The role of the node that has the focus.
 fn focused_role<State>(harness: &Harness<'_, State>) -> Option<Role> {
-    harness
-        .root()
-        .query_all(egui_kittest::kittest::By::new())
-        .find(egui_kittest::Node::is_focused)
-        .map(|node| node.accesskit_node().role())
+    focus::focused(harness).map(|node| node.accesskit_node().role())
 }
 
 #[test]
@@ -764,8 +750,7 @@ fn the_headings_scroll_with_the_rows_while_the_focus_is_in_the_table() {
     let stuck = heading(&harness).top();
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::ScrollView, "Numbers").is_focused());
     let scrolled = heading(&harness).top();
     assert!(scrolled < stuck - 100.0, "the headings scrolled away: {stuck} to {scrolled}");
@@ -777,10 +762,8 @@ fn the_headings_scroll_with_the_rows_while_a_grid_cell_has_the_focus() {
     let top = heading(&harness).top();
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::ArrowRight);
-    harness.run();
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::ArrowRight);
     assert_eq!(focused_role(&harness), Some(Role::GridCell), "the first row's square");
     wheel(&mut harness, 200.0);
     let scrolled = heading(&harness).top();

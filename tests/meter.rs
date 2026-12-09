@@ -1,5 +1,7 @@
 //! Armature's meter, as its contract section "Meter" sets it.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Meter};
@@ -90,8 +92,7 @@ fn a_meter_is_not_focusable_and_not_a_live_region() {
     let mut harness = meters(18.0);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes every meter");
     assert_eq!(
         meter(&harness, "Storage free").accesskit_node().live(),

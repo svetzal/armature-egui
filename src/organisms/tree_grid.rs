@@ -2,7 +2,8 @@
 //! with rows and cells that both take the focus.
 
 use super::grid::{
-    self, Clicked, Geometry, GridFocus, GridIds, Pos, paint_row, place, ring_inside, sticky_lift,
+    self, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds, Placement, Pos, cell_padding,
+    paint_row, place, ring_inside,
 };
 use super::tree::{self, Row, TreeNode, TreeState, node_id};
 use super::{Column, Density, SortDirection, SortLabel};
@@ -11,8 +12,8 @@ use crate::atoms::paint_ring;
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use egui::{
-    Align, AsIdSalt, FontId, Id, IdSalt, Key, Layout, Modifiers, Rect, Response, RichText, Role,
-    Sense, Stroke, Ui, Vec2,
+    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Stroke,
+    Ui, Vec2,
 };
 use std::hash::Hash;
 
@@ -194,7 +195,7 @@ impl<'a> TreeGrid<'a> {
         let ids = GridIds {
             base,
             rows: rows.iter().map(|row| node_id(base, row.key())).collect(),
-            controls: ui.data(|data| data.get_temp(base.with("controls"))).unwrap_or_default(),
+            controls: GridIds::stored_controls(ui, base),
             columns: self.columns,
             row_focus: true,
         };
@@ -303,44 +304,24 @@ impl<'a> TreeGrid<'a> {
         let p = foundations::palette(ui);
         let columns = self.columns.len();
         let ids = &shown.ids;
-        let sizes_id = ids.base.with("sizes");
-        let stored: Vec<Vec2> = ui.data(|data| data.get_temp(sizes_id)).unwrap_or_default();
         let count = (shown.rows.len() + 1) * columns;
-        let sizes = if stored.len() == count {
-            stored
-        } else {
-            vec![Vec2::ZERO; count]
-        };
+        let mut sizes = CellSizes::read(ui, ids.base, count);
         let geometry = Geometry::measure(
-            &sizes,
+            sizes.stored(),
             shown.rows.len(),
             columns,
             ui.available_width(),
             Density::Default,
         );
         let (rect, _) = ui.allocate_exact_size(geometry.size(), Sense::hover());
-        let mut measured = vec![Vec2::ZERO; count];
         let mut controls = Vec::new();
-        let heading_rect = geometry.row_rect(rect, 0);
-        let lift = sticky_lift(ui, rect, heading_rect.height(), focus.within);
-        let mut body_clip = ui.clip_rect();
-        body_clip.min.y = body_clip.min.y.max(heading_rect.bottom() + lift);
-        let place_cell = |row: usize, col: usize| {
-            let cell_rect = geometry.cell_rect(rect, Pos { row, col });
-            if row == 0 {
-                cell_rect.translate(egui::vec2(0.0, lift))
-            } else {
-                cell_rect
-            }
-        };
-
-        let header = heading_rect.translate(egui::vec2(0.0, lift));
-        let mut clicked =
-            self.header_row(ui, ids, header, (&sizes, &mut measured), focus, &place_cell, p);
+        let placement = Placement::new(ui, &geometry, rect, focus.within);
+        let mut clicked = self.header_row(ui, ids, &placement, &mut sizes, focus, p);
 
         for (index, row) in shown.rows.iter().enumerate() {
             let number = index + 1;
-            let row_rect = geometry.row_rect(rect, number);
+            let row_rect = placement.row_rect(number);
+            let body_clip = placement.clip(number);
             let painter = ui.painter().with_clip_rect(body_clip);
             let selected = state.selected.contains(row.key());
             let active = ui.rect_contains_pointer(row_rect) || focus.involves(number);
@@ -349,23 +330,17 @@ impl<'a> TreeGrid<'a> {
                 ui,
                 shown,
                 (row, number),
-                (selected, row_rect, body_clip),
+                (selected, &placement),
                 focus,
-                (&sizes, &mut measured, &mut controls),
-                &place_cell,
+                (&mut sizes, &mut controls),
                 cell,
             );
             if drawn.is_some() {
                 clicked = drawn;
             }
         }
-        let changed =
-            measured.iter().zip(&sizes).any(|(now, before)| (*now - *before).length() > 0.5);
-        if changed {
-            ui.data_mut(|data| data.insert_temp(sizes_id, measured));
-            ui.ctx().request_discard("treegrid cells measured");
-        }
-        ui.data_mut(|data| data.insert_temp(ids.base.with("controls"), controls));
+        sizes.finish(ui, "treegrid cells measured");
+        ids.store_controls(ui, controls);
         clicked
     }
 
@@ -375,13 +350,13 @@ impl<'a> TreeGrid<'a> {
         &self,
         ui: &mut Ui,
         ids: &GridIds<'_>,
-        header: Rect,
-        (sizes, measured): (&[Vec2], &mut [Vec2]),
+        placement: &Placement<'_>,
+        sizes: &mut CellSizes,
         focus: &mut GridFocus,
-        place_cell: &dyn Fn(usize, usize) -> Rect,
         p: Palette,
     ) -> Option<GridClick<'a>> {
         let columns = self.columns.len();
+        let header = placement.row_rect(0);
         let mut clicked = None;
         paint_row(ui.painter(), header, 0, (false, false, false), p);
         let builder = egui::UiBuilder::new()
@@ -410,12 +385,12 @@ impl<'a> TreeGrid<'a> {
                     (column, sorted),
                     &self.sort_label,
                     pos,
-                    place_cell(0, col),
-                    sizes[col],
+                    placement.cell_rect(0, col),
+                    sizes.stored()[col],
                     focus,
                     p,
                 );
-                measured[col] = drawn.size;
+                sizes.record(col, drawn.size);
                 if let Some(Clicked::Sort(key)) = drawn.clicked {
                     clicked = Some(GridClick::Sort(key));
                 }
@@ -432,15 +407,16 @@ impl<'a> TreeGrid<'a> {
         ui: &mut Ui,
         shown: &Shown<'_, '_, K>,
         (row, number): (&Row<'_, K>, usize),
-        (selected, row_rect, clip): (bool, Rect, Rect),
+        (selected, placement): (bool, &Placement<'_>),
         focus: &mut GridFocus,
-        (sizes, measured, controls): (&[Vec2], &mut [Vec2], &mut Controls),
-        place_cell: &dyn Fn(usize, usize) -> Rect,
+        (sizes, controls): (&mut CellSizes, &mut Controls),
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> Option<GridClick<'a>> {
         let p = foundations::palette(ui);
         let ids = &shown.ids;
         let columns = self.columns.len();
+        let row_rect = placement.row_rect(number);
+        let clip = placement.clip(number);
         let at = Pos {
             row: number,
             col: 0,
@@ -485,8 +461,8 @@ impl<'a> TreeGrid<'a> {
                     row: number,
                     col: col + 1,
                 };
-                let rect = place_cell(number, col);
-                let size = sizes[number * columns + col];
+                let rect = placement.cell_rect(number, col);
+                let size = sizes.stored()[number * columns + col];
                 let (size, click) = if col == 0 {
                     self.row_header(ui, ids, row, (pos, rect, size), focus, p)
                 } else {
@@ -497,7 +473,7 @@ impl<'a> TreeGrid<'a> {
                     }
                     (size, click)
                 };
-                measured[number * columns + col] = size;
+                sizes.record(number * columns + col, size);
                 if click.is_some() {
                     clicked = click;
                 }
@@ -546,7 +522,7 @@ impl<'a> TreeGrid<'a> {
         let words_at = words_start(row.level);
         let measured =
             egui::vec2(words_at + galley.size().x, if empty { line + small } else { line });
-        let strip = place(rect, Self::padding(), size);
+        let strip = place(rect, cell_padding(Density::Default), size);
         let painter = ui.painter().clone();
         let glyph = Rect::from_center_size(
             egui::pos2(
@@ -624,28 +600,9 @@ impl<'a> TreeGrid<'a> {
             node.set_column_index(col);
             node.set_row_index(pos.row);
         });
-        let layout = if column.numeric {
-            Layout::top_down(Align::Max)
-        } else {
-            Layout::top_down(Align::Min)
-        };
-        // Keyed by the row, so the application's widgets keep their ids,
-        // and their focus, when rows above them open or close.
-        let builder = egui::UiBuilder::new()
-            .scope_id(cell_id.with("content"))
-            .max_rect(place(rect, Self::padding(), size))
-            .layout(layout)
-            .accessibility_parent(cell_id);
-        let mut content = ui.new_child(builder);
-        content.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        content.style_mut().interaction.selectable_labels = false;
-        content.spacing_mut().item_spacing.y = 0.0;
+        let strip = place(rect, cell_padding(Density::Default), size);
         let font = FontId::proportional(foundations::TEXT_CONTROL);
-        content.style_mut().override_font_id = Some(if column.numeric {
-            foundations::tabular(ui, font)
-        } else {
-            font
-        });
+        let mut content = grid::content_ui(ui, cell_id, strip, column.numeric, font);
         let control = cell(&mut content, key, col);
         let size = content.min_rect().size();
         if let Some(control) = &control {
@@ -669,12 +626,6 @@ impl<'a> TreeGrid<'a> {
         });
         (size, click, control.map(|control| control.id))
     }
-
-    /// The padding inside a body cell, by density.
-    /// The cells' padding: the data table's at its default density.
-    fn padding() -> Vec2 {
-        egui::vec2(foundations::SPACE_4, foundations::SPACE_3)
-    }
 }
 
 /// How the first cell's contents indent at `level`: one
@@ -690,10 +641,6 @@ fn indent(level: usize) -> f32 {
 fn words_start(level: usize) -> f32 {
     indent(level) + foundations::TEXT_SMALL + foundations::SPACE_2
 }
-
-/// The control that fills a cell, by row id and grid column, as
-/// [`GridIds::controls`] holds them.
-type Controls = Vec<(Option<Id>, usize, Id)>;
 
 /// What a click on the treegrid asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

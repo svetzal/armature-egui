@@ -1,5 +1,7 @@
 //! The application shell, observed through the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -11,6 +13,7 @@ use armature_egui::templates::{AppShell, ShellPart};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 const SECTIONS: [&str; 2] = ["Overview", "Guidance"];
@@ -69,11 +72,6 @@ fn shell(width: f32) -> Harness<'static, Page> {
     )
 }
 
-fn press(harness: &mut Harness<'_, Page>, key: Key) {
-    harness.key_press(key);
-    harness.run();
-}
-
 /// The rail's link to `section`; the page heading and the grouped
 /// navigation name sections too.
 fn rail_link(harness: &Harness<'_, Page>, section: &str) -> egui::Rect {
@@ -112,8 +110,7 @@ fn the_skip_link_comes_first_and_moves_the_focus_to_the_page_heading() {
     assert!(harness.get_by_role(Role::Heading).is_focused(), "the heading takes the focus");
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Add record").is_focused(), "Tab moves on from the heading");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Activate").is_focused(), "the heading is left behind");
 }
 
@@ -122,8 +119,7 @@ fn shift_tab_from_the_focused_heading_goes_back_to_the_top_bar() {
     let mut harness = shell(1024.0);
     press(&mut harness, Key::Tab);
     press(&mut harness, Key::Enter);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Activate").is_focused());
 }
 

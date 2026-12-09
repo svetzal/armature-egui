@@ -282,19 +282,16 @@ fn show_details(ui: &mut Ui, content: Id, p: Palette, details: &str) {
 /// A step's title without details: control-size words at the normal
 /// weight, lined up with the words of a step's button.
 fn plain_title(ui: &mut Ui, title: &str, p: Palette) {
-    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-    let format = egui::TextFormat {
-        font_id: FontId::proportional(foundations::TEXT_CONTROL),
-        color: p.ink,
-        line_height: Some(line),
-        ..Default::default()
-    };
-    let mut job = egui::text::LayoutJob::single_section(title.to_owned(), format);
-    job.wrap.max_width = (ui.available_width() - atoms::DISCLOSURE_INDENT).max(0.0);
-    let galley = ui.painter().layout_job(job);
-    // A row count is small, so it is exact as a float.
-    #[allow(clippy::cast_precision_loss)]
-    let lines = galley.rows.len() as f32 * line;
+    let foundations::TextBlock {
+        galley,
+        height: lines,
+    } = foundations::text_block(
+        ui,
+        title,
+        FontId::proportional(foundations::TEXT_CONTROL),
+        p.ink,
+        (ui.available_width() - atoms::DISCLOSURE_INDENT).max(0.0),
+    );
     let height = lines.max(foundations::target_size(ui));
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());

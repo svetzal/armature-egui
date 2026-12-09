@@ -1,5 +1,9 @@
 //! Armature's feed, as its contract section "Feed" sets it: the APG Feed.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Paragraph};
@@ -10,6 +14,7 @@ use egui::epaint::Shape;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// The application: entries `first` to `last` of `latest`, less the
@@ -136,17 +141,7 @@ fn article<'h>(harness: &'h Harness<'_, Bench>, n: u32) -> egui_kittest::Node<'h
 }
 
 fn focused_article(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .get_all_by_role(Role::Article)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
-}
-
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
+    focus::focused_label_with_role(harness, Role::Article)
 }
 
 /// Turns the mouse wheel over the feed by `delta` points: a negative delta
@@ -276,13 +271,11 @@ fn the_feed_asks_once_while_it_is_busy() {
 fn ctrl_end_and_ctrl_home_leave_the_feed() {
     let mut harness = bench(1, 3, 3, 600.0);
     focus(&mut harness, 2);
-    harness.key_press_modifiers(Modifiers::CTRL, Key::End);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::CTRL, Key::End);
     assert!(harness.get_by_label("After").is_focused());
     focus(&mut harness, 2);
     press(&mut harness, &[Key::Tab]);
-    harness.key_press_modifiers(Modifiers::CTRL, Key::Home);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::CTRL, Key::Home);
     assert!(harness.get_by_label("Before").is_focused(), "from a control in an article too");
 }
 
@@ -315,8 +308,7 @@ fn a_text_input_a_select_and_a_multiple_select_in_an_article_keep_the_feed_keys(
         assert!(holds_focus(&harness, role, name), "{name} has the focus");
         press(&mut harness, &[Key::PageDown, Key::PageUp]);
         for key in [Key::End, Key::Home] {
-            harness.key_press_modifiers(Modifiers::CTRL, key);
-            harness.run();
+            keys::press_with(&mut harness, Modifiers::CTRL, key);
         }
         assert!(holds_focus(&harness, role, name), "{name} keeps the focus");
     }

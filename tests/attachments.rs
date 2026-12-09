@@ -1,5 +1,9 @@
 //! Armature's attachments, as its contract section "Attachments" sets it.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -111,13 +115,10 @@ fn remove_asked(harness: &mut Harness<'_, Bench>) {
 }
 
 fn focused(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .query_all(egui_kittest::kittest::by())
-        .find(egui_kittest::Node::is_focused)
-        .map(|node| {
-            let node = node.accesskit_node();
-            format!("{:?} {}", node.role(), node.label().or(node.value()).unwrap_or_default())
-        })
+    focus::focused(harness).map(|node| {
+        let node = node.accesskit_node();
+        format!("{:?} {}", node.role(), node.label().or(node.value()).unwrap_or_default())
+    })
 }
 
 fn tab_order(harness: &mut Harness<'_, Bench>, stops: usize) -> Vec<String> {
@@ -125,8 +126,7 @@ fn tab_order(harness: &mut Harness<'_, Bench>, stops: usize) -> Vec<String> {
     harness.run();
     (0..stops)
         .map(|_| {
-            harness.key_press(Key::Tab);
-            harness.run();
+            keys::press(harness, Key::Tab);
             focused(harness).unwrap_or_default()
         })
         .collect()
@@ -204,11 +204,9 @@ fn a_ready_file_that_opens_names_a_link_and_one_that_does_not_plain_words() {
     assert!(harness.query_by_role_and_label(Role::Link, "b.pdf").is_none());
     harness.get_by_role_and_label(Role::Link, "a.pdf").focus();
     harness.run();
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(harness.state().opened.is_empty(), "Space does not follow a link");
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().opened, [1], "Enter opens the file");
 }
 
@@ -265,24 +263,21 @@ fn removing_the_focused_file_moves_the_focus_to_the_same_control_in_its_place() 
     let mut harness = bench(three(), true);
     harness.get_by_label("Remove b.pdf").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     remove_asked(&mut harness);
     assert_eq!(
         focused(&harness).as_deref(),
         Some("Button Remove c.pdf"),
         "the file in its place"
     );
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     remove_asked(&mut harness);
     assert_eq!(
         focused(&harness).as_deref(),
         Some("Button Remove a.pdf"),
         "the file before the last"
     );
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     remove_asked(&mut harness);
     assert_eq!(focused(&harness).as_deref(), Some("Group Files to send"), "no file is left");
     assert!(harness.query_by_label("No files attached.").is_some());
@@ -338,11 +333,9 @@ fn the_focused_group_is_left_by_tab_and_not_reached_again() {
     harness.state_mut().files.clear();
     harness.run();
     assert_eq!(focused(&harness).as_deref(), Some("Group Files to send"));
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Button After"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(
         focused(&harness).as_deref(),
         Some("Button Before"),

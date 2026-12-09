@@ -1,6 +1,8 @@
 //! The side navigation, grouped navigation and top bar, observed through
 //! the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -10,6 +12,7 @@ use egui::accesskit::AriaCurrent;
 use egui::{Key, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 const SECTIONS: [&str; 2] = ["Overview", "Guidance"];
@@ -51,11 +54,6 @@ fn rail() -> Harness<'static, Rail> {
         },
         Rail::default(),
     )
-}
-
-fn press(harness: &mut Harness<'_, Rail>, key: Key) {
-    harness.key_press(key);
-    harness.run();
 }
 
 #[test]
@@ -150,8 +148,7 @@ fn without_a_home_link_the_title_is_text_and_no_tab_stop() {
     });
     let title = harness.get_by_label("Library");
     assert_eq!(title.accesskit_node().role(), Role::Label);
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Overview").is_focused(), "the first Tab stop is a link");
 }
 
@@ -380,16 +377,12 @@ fn grouped_links_sit_under_their_caption_with_groups_16_apart() {
 #[test]
 fn a_grouped_link_is_a_tab_stop_that_enter_or_a_click_follows_and_space_does_not() {
     let mut harness = grouped(None);
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Guidance").is_focused());
-    harness.key_press(Key::Space);
-    harness.run();
+    press(&mut harness, Key::Space);
     assert_eq!(harness.state().chosen, NOWHERE, "Space does not follow a link");
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Enter);
     harness.get_by_label("Tokens").click();
     harness.run();
     assert_eq!(
@@ -429,8 +422,7 @@ fn a_narrow_nav_layout_gives_a_labelled_described_picker_with_go() {
 #[test]
 fn changing_the_select_does_not_navigate_and_go_does() {
     let mut harness = picker();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     harness.key_press(Key::ArrowDown);
     harness.key_press(Key::ArrowDown);
     harness.key_press(Key::Enter);
@@ -438,10 +430,8 @@ fn changing_the_select_does_not_navigate_and_go_does() {
     let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
     assert_eq!(select.accesskit_node().data().value(), Some("Guidance"));
     assert_eq!(harness.state().chosen, NOWHERE, "choosing in the select does not navigate");
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::Enter);
     assert_eq!(harness.state().chosen, [Destination { group: 0, link: 1 }]);
     assert!(harness.get_by_label("Go").is_focused(), "the focus stays on Go");
 }
@@ -449,14 +439,12 @@ fn changing_the_select_does_not_navigate_and_go_does() {
 #[test]
 fn enter_on_the_closed_select_submits_and_keeps_the_focus() {
     let mut harness = picker();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     harness.key_press(Key::End);
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state().chosen, NOWHERE);
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Enter);
     assert_eq!(harness.state().chosen, [Destination { group: 1, link: 0 }]);
     let select = harness.get_by_role_and_label(Role::ComboBox, "Example components");
     assert!(select.is_focused(), "the focus stays on the select");
@@ -470,8 +458,7 @@ fn enter_on_the_closed_select_submits_and_keeps_the_focus() {
 #[test]
 fn the_prompt_goes_nowhere() {
     let mut harness = picker();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     harness.key_press(Key::Home);
     harness.key_press(Key::Enter);
     harness.run();

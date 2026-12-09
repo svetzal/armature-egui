@@ -1,6 +1,8 @@
 //! Armature's slider field, as its contract section "Slider field" sets it:
 //! the APG Slider with one thumb.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -11,6 +13,7 @@ use egui::epaint::{CircleShape, RectShape, Shape};
 use egui::{Event, Key, Modifiers, PointerButton};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// The application: its three values and the changes each slider reported.
@@ -62,13 +65,6 @@ fn slider<'h>(harness: &'h Harness<'_, Settings>, label: &'h str) -> egui_kittes
 
 fn value(harness: &Harness<'_, Settings>, label: &str) -> Option<f64> {
     slider(harness, label).accesskit_node().numeric_value()
-}
-
-fn press(harness: &mut Harness<'_, Settings>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
 }
 
 fn focus(harness: &mut Harness<'_, Settings>, label: &str) {
@@ -246,10 +242,8 @@ fn every_key_stops_at_the_ends_and_reports_nothing_there() {
 fn a_key_with_a_modifier_does_not_move_the_slider() {
     let mut harness = sliders(40.0, None);
     focus(&mut harness, "Brightness");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowRight);
-    harness.run();
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::End);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowRight);
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::End);
     assert_eq!(value(&harness, "Brightness"), Some(40.0));
 }
 

@@ -2,13 +2,18 @@
 //! them, as in a browser: between plain buttons, collapsibles and trace
 //! steps they do nothing, and a text input keeps them for its caret.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, Input};
 use armature_egui::molecules::{self, StepState, Trace};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
+use focus::focused_label as focused;
 use support::harness;
 
 const ARROWS: [Key; 4] = [
@@ -18,13 +23,6 @@ const ARROWS: [Key; 4] = [
     Key::ArrowLeft,
 ];
 
-fn focused<State>(harness: &Harness<'_, State>) -> Option<String> {
-    harness
-        .query_all(egui_kittest::kittest::by())
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
-}
-
 /// Focus the button named `words`, then press each arrow and say where the
 /// focus is after each.
 fn after_arrows<State>(harness: &mut Harness<'_, State>, words: &str) -> Vec<Option<String>> {
@@ -33,8 +31,7 @@ fn after_arrows<State>(harness: &mut Harness<'_, State>, words: &str) -> Vec<Opt
     ARROWS
         .iter()
         .map(|key| {
-            harness.key_press(*key);
-            harness.run();
+            keys::press(harness, *key);
             focused(harness)
         })
         .collect()
@@ -110,21 +107,18 @@ fn a_text_input_keeps_its_arrows_for_the_caret_and_keeps_the_focus() {
     harness.run();
     harness.get_by_label("Name").type_text("ab");
     harness.run();
-    harness.key_press(Key::ArrowLeft);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowLeft);
     harness.get_by_label("Name").type_text("X");
     harness.run();
     assert_eq!(harness.state().0, "aXb", "Left moved the caret");
     for key in ARROWS {
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
     }
     assert_eq!(focused(&harness).as_deref(), Some("Name"), "no arrow leaves a line");
     harness.get_by_label("Notes").focus();
     harness.run();
     for key in ARROWS {
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
     }
     assert_eq!(focused(&harness).as_deref(), Some("Notes"), "no arrow leaves a text area");
 }
@@ -138,10 +132,8 @@ fn tab_and_shift_tab_still_move_the_focus() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "First").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Second"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("First"));
 }

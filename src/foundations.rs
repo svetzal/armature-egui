@@ -540,6 +540,37 @@ pub fn emphasis(ui: &Ui, size: f32) -> FontId {
     }
 }
 
+/// Laid-out text and the height Armature's line height gives it.
+pub(crate) struct TextBlock {
+    pub(crate) galley: Arc<egui::Galley>,
+    pub(crate) height: f32,
+}
+
+/// Wrapping text at Armature's line height. The height is exact, where the
+/// galley's own height is rounded to whole pixels.
+pub(crate) fn text_block(
+    ui: &Ui,
+    text: &str,
+    font_id: FontId,
+    colour: Color32,
+    width: f32,
+) -> TextBlock {
+    let line_height = font_id.size * LINE_HEIGHT;
+    let format = egui::TextFormat {
+        line_height: Some(line_height),
+        font_id,
+        color: colour,
+        ..Default::default()
+    };
+    let mut job = egui::text::LayoutJob::single_section(text.into(), format);
+    job.wrap.max_width = width;
+    let galley = ui.painter().layout_job(job);
+    // A row count is small, so it is exact as a float.
+    #[allow(clippy::cast_precision_loss)]
+    let height = galley.rows.len() as f32 * line_height;
+    TextBlock { galley, height }
+}
+
 /// `font` with tabular figures, as CSS `font-variant-numeric: tabular-nums`
 /// gives: every digit is as wide as every other, so figures line up in
 /// columns and a changing number keeps its width. The weight stays:

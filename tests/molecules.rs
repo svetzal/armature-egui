@@ -1,5 +1,9 @@
 //! Atoms and molecules, observed through the accessibility tree.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -14,6 +18,7 @@ use armature_egui::molecules::{
 use egui::accesskit::{Invalid, Toggled};
 use egui::{Key, Modifiers, Role, ThemePreference};
 use egui_kittest::kittest::{NodeT, Queryable};
+use focus::focused_label as focused_name;
 use support::harness;
 
 #[test]
@@ -243,12 +248,10 @@ fn theme_switch_arrow_keys_move_the_choice_and_the_focus() {
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
     harness.get_by_label("Light").focus();
     harness.run();
-    harness.key_press(Key::ArrowRight);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowRight);
     assert_eq!(harness.state().current, ThemePreference::Dark);
     assert!(harness.get_by_label("Dark").is_focused());
-    harness.key_press(Key::ArrowLeft);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowLeft);
     assert_eq!(harness.state().current, ThemePreference::Light);
 }
 
@@ -258,12 +261,10 @@ fn theme_switch_up_and_down_move_too_and_the_ends_wrap() {
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Dark));
     harness.get_by_label("Dark").focus();
     harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     assert_eq!(harness.state().current, ThemePreference::System, "Down wraps to the first");
     assert!(harness.get_by_label("System").is_focused());
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state().current, ThemePreference::Dark, "Up wraps to the last");
     assert!(harness.get_by_label("Dark").is_focused());
 }
@@ -284,17 +285,13 @@ fn theme_switch_is_one_tab_stop_that_lands_on_the_checked_choice() {
     );
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Dark").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Dark").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Before").is_focused());
 }
 
@@ -304,8 +301,7 @@ fn theme_switch_space_keeps_the_focused_choice_checked_without_reporting_again()
         harness().build_ui_state(draw_theme_switch, theme_bench(ThemePreference::Light));
     harness.get_by_label("Light").focus();
     harness.run();
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert_eq!(harness.state().current, ThemePreference::Light);
     assert!(harness.state().chosen.iter().all(|choice| *choice == ThemePreference::Light));
     assert!(harness.get_by_label("Light").is_focused());
@@ -443,11 +439,9 @@ fn buttons_are_tab_stops_that_enter_and_space_activate() {
         });
         harness.get_by_label("Before").focus();
         harness.run();
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         assert!(harness.get_by_label("Save").is_focused());
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
         drop(harness);
         assert_eq!(presses, 1, "{key:?}");
     }
@@ -469,8 +463,7 @@ fn a_disabled_button_is_named_but_skipped_by_tab_and_cannot_be_activated() {
     assert!(save.accesskit_node().is_disabled());
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
     harness.get_by_label("Save").click();
     harness.run();
@@ -486,13 +479,11 @@ fn field_is_one_tab_stop_that_takes_typing() {
     );
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::TextInput, "Name").is_focused());
     harness.get_by_role_and_label(Role::TextInput, "Name").type_text("Alder");
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
     assert_eq!(harness.state().value, "Alder");
 }
@@ -510,8 +501,7 @@ fn empty_state_actions_are_tab_stops_in_reading_order() {
     harness.get_by_label("Before").focus();
     harness.run();
     for expected in ["Add record", "Import", "After"] {
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         assert!(harness.get_by_label(expected).is_focused(), "{expected}");
     }
 }
@@ -618,8 +608,7 @@ fn pagination_spreads_its_controls_across_the_row_and_tabs_in_reading_order() {
     harness.get_by_label("Before").focus();
     harness.run();
     for expected in ["Records per page", "Previous", "Next", "After"] {
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         let focused = harness.query_all_by_label(expected).any(|node| node.is_focused());
         assert!(focused, "{expected}");
     }
@@ -652,22 +641,18 @@ fn pagination_page_size_opens_at_the_chosen_size_and_enter_chooses_the_active_on
     let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
     focus_page_size(&mut harness);
     assert!(!expanded(&harness));
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     assert!(expanded(&harness));
     let select = harness.get_by_role(Role::ComboBox);
     let active = select.accesskit_node().active_descendant().expect("an active option");
     assert_eq!(active.label().as_deref(), Some("25"), "opens at the chosen size");
-    harness.key_press(Key::ArrowDown);
-    harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
+    keys::press(&mut harness, Key::ArrowDown);
     let select = harness.get_by_role(Role::ComboBox);
     let active = select.accesskit_node().active_descendant().expect("an active option");
     assert_eq!(active.label().as_deref(), Some("50"), "Down stops at the last option");
     assert_eq!(harness.state().intents, vec![], "moving does not choose");
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert!(!expanded(&harness));
     assert!(harness.get_by_role(Role::ComboBox).is_focused(), "focus stays on the select");
     assert_eq!(harness.state().intents, vec![PaginationIntent::PageSize(50)]);
@@ -677,21 +662,17 @@ fn pagination_page_size_opens_at_the_chosen_size_and_enter_chooses_the_active_on
 fn pagination_page_size_home_end_and_escape() {
     let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
     focus_page_size(&mut harness);
-    harness.key_press(Key::End);
-    harness.run();
+    keys::press(&mut harness, Key::End);
     let active = |harness: &egui_kittest::Harness<'_, PageBench>| {
         let select = harness.get_by_role(Role::ComboBox);
         select.accesskit_node().active_descendant().and_then(|node| node.label())
     };
     assert_eq!(active(&harness).as_deref(), Some("50"));
-    harness.key_press(Key::Home);
-    harness.run();
+    keys::press(&mut harness, Key::Home);
     assert_eq!(active(&harness).as_deref(), Some("10"));
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(active(&harness).as_deref(), Some("10"), "Up stops at the first option");
-    harness.key_press(Key::Escape);
-    harness.run();
+    keys::press(&mut harness, Key::Escape);
     assert!(!expanded(&harness));
     assert!(harness.get_by_role(Role::ComboBox).is_focused());
     assert_eq!(harness.state().intents, vec![], "Escape does not choose");
@@ -705,12 +686,9 @@ fn pagination_page_size_home_end_and_escape() {
 fn pagination_page_size_tab_chooses_the_active_option_and_moves_on() {
     let mut harness = harness().build_ui_state(draw_pagination, page_bench(3));
     focus_page_size(&mut harness);
-    harness.key_press(Key::Space);
-    harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
+    keys::press(&mut harness, Key::ArrowUp);
+    keys::press(&mut harness, Key::Tab);
     assert!(!expanded(&harness));
     assert_eq!(harness.state().intents, vec![PaginationIntent::PageSize(10)]);
     assert!(!harness.get_by_role(Role::ComboBox).is_focused());
@@ -738,24 +716,20 @@ fn pagination_next_keeps_the_focus_when_it_reaches_the_last_page() {
     let mut harness = harness().build_ui_state(draw_pagination, page_bench(79));
     harness.get_by_role_and_label(Role::Button, "Next").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().page, 80);
     let next = harness.get_by_role_and_label(Role::Button, "Next");
     assert!(next.is_focused(), "focus stays on Next");
     assert!(next.accesskit_node().is_disabled());
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(
         harness.state().intents,
         vec![PaginationIntent::Page(80)],
         "a disabled Next does nothing"
     );
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::Button, "Previous").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(
         !harness.get_by_role_and_label(Role::Button, "Next").is_focused(),
         "once left, it is no Tab stop"
@@ -790,18 +764,13 @@ fn pagination_page_size_home_and_end_open_the_options_at_the_ends() {
         let select = harness.get_by_role(Role::ComboBox);
         select.accesskit_node().active_descendant().and_then(|node| node.label())
     };
-    harness.key_press(Key::Home);
-    harness.run();
+    keys::press(&mut harness, Key::Home);
     assert_eq!(active(&harness).as_deref(), Some("10"));
-    harness.key_press(Key::Escape);
-    harness.run();
-    harness.key_press(Key::End);
-    harness.run();
+    keys::press(&mut harness, Key::Escape);
+    keys::press(&mut harness, Key::End);
     assert_eq!(active(&harness).as_deref(), Some("50"));
-    harness.key_press(Key::ArrowUp);
-    harness.run();
-    harness.key_press(Key::End);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
+    keys::press(&mut harness, Key::End);
     assert_eq!(active(&harness).as_deref(), Some("50"), "End goes to the last option");
 }
 
@@ -816,8 +785,7 @@ fn status_shows_its_words_as_a_label_that_is_not_a_tab_stop() {
     assert!(!label.accesskit_node().data().supports_action(egui::accesskit::Action::Focus));
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes over the status");
 }
 
@@ -852,14 +820,11 @@ fn link_is_a_named_tab_stop_that_enter_activates_and_space_does_not() {
     assert!(link.rect().height() >= 24.0 && link.rect().width() >= 24.0);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Billing history").is_focused());
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert_eq!(*harness.state(), 0, "Space does not follow a link");
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(*harness.state(), 1, "Enter follows a link");
     harness.get_by_label("Billing history").click();
     harness.run();
@@ -928,10 +893,8 @@ fn icon_button_is_a_square_button_named_by_its_label() {
     assert_eq!(add.accesskit_node().toggled(), None, "an ordinary action is no toggle");
     add.focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
+    keys::press(&mut harness, Key::Space);
     assert_eq!(*harness.state(), 2);
 }
 
@@ -1028,14 +991,11 @@ fn space_toggles_the_checkbox_and_enter_does_not() {
     let mut harness = checkbox_harness();
     harness.get_by_label("Accept terms").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert!(!harness.state().0, "Enter submits a form; it does not check");
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(harness.state().0);
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(!harness.state().0);
 }
 
@@ -1044,11 +1004,9 @@ fn checkbox_is_one_tab_stop_and_a_disabled_one_is_none() {
     let mut harness = checkbox_harness();
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::CheckBox, "Accept terms").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes the disabled box");
     let subscribe = harness.get_by_role_and_label(Role::CheckBox, "Subscribe");
     assert!(subscribe.accesskit_node().is_disabled());
@@ -1113,20 +1071,12 @@ fn toolbar_harness() -> egui_kittest::Harness<'static, Editing> {
     )
 }
 
-fn focused_name<State>(harness: &egui_kittest::Harness<'_, State>) -> Option<String> {
-    harness
-        .query_all(egui_kittest::kittest::By::new())
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
-}
-
 fn press<State>(
     harness: &mut egui_kittest::Harness<'_, State>,
     modifiers: Modifiers,
     key: Key,
 ) -> Option<String> {
-    harness.key_press_modifiers(modifiers, key);
-    harness.run();
+    keys::press_with(harness, modifiers, key);
     focused_name(harness)
 }
 
@@ -1158,12 +1108,10 @@ fn toolbar_is_one_tab_stop() {
     harness.run();
     assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("Add"));
     assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     harness.run();
     assert_eq!(focused_name(&harness).as_deref(), Some("Add"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     harness.run();
     assert_eq!(focused_name(&harness).as_deref(), Some("Before"));
 }
@@ -1210,8 +1158,7 @@ fn tab_returns_to_the_control_last_focused_and_enter_activates_it() {
     press(&mut harness, Modifiers::NONE, Key::End);
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     assert_eq!(press(&mut harness, Modifiers::NONE, Key::Tab).as_deref(), Some("After"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     harness.run();
     assert_eq!(focused_name(&harness).as_deref(), Some("Show hidden items"));
     press(&mut harness, Modifiers::NONE, Key::Enter);

@@ -1,5 +1,7 @@
 //! Atoms that take input, observed through the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -130,8 +132,7 @@ fn up_and_down_step_a_focused_number_input_by_one() {
     harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
     harness.run();
     for key in [Key::ArrowUp, Key::ArrowUp, Key::ArrowDown] {
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
     }
     assert_eq!(harness.state(), &("6".to_owned(), 3));
     let count = harness.get_by_role_and_label(Role::NumberInput, "Count");
@@ -144,8 +145,7 @@ fn up_and_down_leave_a_number_input_alone_until_it_holds_a_number() {
     let mut harness = number_input("five");
     harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
     harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state(), &("five".to_owned(), 0));
     let count = harness.get_by_role_and_label(Role::NumberInput, "Count");
     assert_eq!(count.accesskit_node().numeric_value(), None);
@@ -154,8 +154,7 @@ fn up_and_down_leave_a_number_input_alone_until_it_holds_a_number() {
 #[test]
 fn up_and_down_step_a_number_input_only_while_it_has_the_focus() {
     let mut harness = number_input("5");
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state(), &("5".to_owned(), 0));
 }
 
@@ -176,8 +175,7 @@ fn up_and_down_leave_a_number_input_alone_once_it_is_disabled() {
     harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
     harness.run();
     harness.state_mut().1 = false;
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state().0, "5");
 }
 
@@ -191,8 +189,7 @@ fn up_and_down_leave_a_text_input_holding_a_number_alone() {
     );
     harness.get_by_role_and_label(Role::TextInput, "Code").focus();
     harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state(), "5");
 }
 
@@ -213,8 +210,7 @@ fn disabled_input_is_reported_disabled_and_is_not_a_tab_stop() {
     assert!(input.rect().height() >= 36.0);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes over a disabled input");
 }
 
@@ -264,11 +260,9 @@ fn select_opens_with_down_moves_and_chooses_with_enter() {
     let mut harness = harness().build_ui_state(group_select, 0);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::ComboBox, "Group").is_focused());
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     let select = harness.get_by_role_and_label(Role::ComboBox, "Group");
     assert_eq!(select.accesskit_node().data().is_expanded(), Some(true));
     assert_eq!(harness.query_all_by_role(Role::ListBoxOption).count(), 3);
@@ -287,10 +281,8 @@ fn select_escape_closes_without_choosing_and_keeps_the_focus() {
     let mut harness = harness().build_ui_state(group_select, 0);
     harness.get_by_role_and_label(Role::ComboBox, "Group").focus();
     harness.run();
-    harness.key_press(Key::End);
-    harness.run();
-    harness.key_press(Key::Escape);
-    harness.run();
+    keys::press(&mut harness, Key::End);
+    keys::press(&mut harness, Key::Escape);
     assert_eq!(*harness.state(), 0);
     assert!(harness.get_by_role_and_label(Role::ComboBox, "Group").is_focused());
 }
@@ -355,12 +347,10 @@ fn a_submitting_select_submits_on_enter_while_closed_and_opens_on_down() {
     };
     harness.get_by_role_and_label(Role::ComboBox, "Tree").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().submitted, 1);
     assert_eq!(tree(&harness), Some(false), "Enter submits rather than opens");
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     assert_eq!(tree(&harness), Some(true));
     harness.key_press(Key::ArrowDown);
     harness.key_press(Key::Enter);
@@ -479,13 +469,11 @@ fn menu_item_is_a_menuitem_and_a_disabled_one_keeps_the_focus_but_does_nothing()
     harness.run();
     harness.get_by_label("Remove…").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     let archive = harness.get_by_role_and_label(Role::MenuItem, "Archive");
     assert!(archive.is_focused(), "a disabled item is still focusable");
     assert!(archive.accesskit_node().is_disabled());
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state(), &vec!["Remove…"]);
 }
 
@@ -512,11 +500,9 @@ fn tab_is_a_tab_with_a_selected_state_and_only_the_selected_one_is_a_tab_stop() 
     assert_eq!(second.accesskit_node().data().is_selected(), Some(false));
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("First").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Second is not a Tab stop");
 }
 
@@ -538,10 +524,8 @@ fn clicking_a_tab_reports_it_and_gives_it_the_focus() {
     harness.run();
     assert_eq!(*harness.state(), 1);
     assert!(harness.get_by_label("Second").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press_modifiers(egui::Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
+    keys::press_with(&mut harness, egui::Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Second").is_focused(), "the selected tab is the Tab stop");
 }
 
@@ -573,8 +557,7 @@ fn every_node_of_an_open_select_has_a_place_on_screen() {
     let mut harness = harness().build_ui_state(group_select, 0);
     harness.get_by_role_and_label(Role::ComboBox, "Group").focus();
     harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     let found = placeless::placeless(&harness);
     assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }

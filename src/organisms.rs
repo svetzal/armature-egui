@@ -11,7 +11,8 @@ use egui::{
     Role, Sense, Stroke, Ui, Vec2, accesskit,
 };
 use grid::{
-    Clicked, Drawn, Geometry, GridFocus, GridIds, Pos, paint_row, place, ring_inside, sticky_lift,
+    CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos, paint_row, place,
+    ring_inside,
 };
 
 mod attachments;
@@ -1887,7 +1888,7 @@ impl<'a> DataTable<'a> {
         let ids = GridIds {
             base,
             rows: row_ids,
-            controls: ui.data(|data| data.get_temp(base.with("controls"))).unwrap_or_default(),
+            controls: GridIds::stored_controls(ui, base),
             columns: self.columns,
             row_focus: false,
         };
@@ -1962,37 +1963,22 @@ impl<'a> DataTable<'a> {
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> Option<Clicked<'a>> {
         let p = foundations::palette(ui);
-        let sizes_id = ids.base.with("sizes");
-        let stored: Vec<Vec2> = ui.data(|data| data.get_temp(sizes_id)).unwrap_or_default();
         let count = (rows.len() + 1) * self.columns.len();
-        let sizes = if stored.len() == count {
-            stored
-        } else {
-            vec![Vec2::ZERO; count]
-        };
+        let mut sizes = CellSizes::read(ui, ids.base, count);
         let geometry = Geometry::measure(
-            &sizes,
+            sizes.stored(),
             rows.len(),
             self.columns.len(),
             ui.available_width(),
             self.density,
         );
         let (rect, _) = ui.allocate_exact_size(geometry.size(), Sense::hover());
-        let mut measured = vec![Vec2::ZERO; count];
         let mut controls = Vec::new();
         let mut clicked = None;
-        let heading_rect = geometry.row_rect(rect, 0);
-        let lift = sticky_lift(ui, rect, heading_rect.height(), focus.within);
-        // While the headings stay in view, the body rows draw and take
-        // pointer input only below them.
-        let mut body_clip = ui.clip_rect();
-        body_clip.min.y = body_clip.min.y.max(heading_rect.bottom() + lift);
+        let placement = Placement::new(ui, &geometry, rect, focus.within);
         for row in 0..=rows.len() {
-            let (row_rect, clip) = if row == 0 {
-                (heading_rect.translate(egui::vec2(0.0, lift)), ui.clip_rect())
-            } else {
-                (geometry.row_rect(rect, row), body_clip)
-            };
+            let row_rect = placement.row_rect(row);
+            let clip = placement.clip(row);
             let painter = ui.painter().with_clip_rect(clip);
             if clip.intersects(row_rect) || focus.involves(row) {
                 let selected = row > 0 && selected_row == Some(row - 1);
@@ -2017,20 +2003,15 @@ impl<'a> DataTable<'a> {
                 });
                 for col in 0..self.columns.len() {
                     let pos = Pos { row, col };
-                    let cell_rect = geometry.cell_rect(rect, pos);
-                    let cell_rect = if row == 0 {
-                        cell_rect.translate(egui::vec2(0.0, lift))
-                    } else {
-                        cell_rect
-                    };
+                    let cell_rect = placement.cell_rect(row, col);
                     let index = row * self.columns.len() + col;
-                    let size = sizes[index];
+                    let size = sizes.stored()[index];
                     let drawn = if row == 0 {
                         self.heading(ui, ids, pos, cell_rect, size, focus, p)
                     } else {
                         self.body_cell(ui, ids, &rows[row - 1], pos, cell_rect, size, focus, cell)
                     };
-                    measured[index] = drawn.size;
+                    sizes.record(index, drawn.size);
                     if let Some(control) = drawn.control {
                         controls.push((ids.row_key(row), col, control));
                     }
@@ -2050,13 +2031,8 @@ impl<'a> DataTable<'a> {
                 );
             }
         }
-        let changed =
-            measured.iter().zip(&sizes).any(|(now, before)| (*now - *before).length() > 0.5);
-        if changed {
-            ui.data_mut(|data| data.insert_temp(sizes_id, measured));
-            ui.ctx().request_discard("table cells measured");
-        }
-        ui.data_mut(|data| data.insert_temp(ids.base.with("controls"), controls));
+        sizes.finish(ui, "table cells measured");
+        ids.store_controls(ui, controls);
         clicked
     }
 
@@ -2119,42 +2095,13 @@ impl<'a> DataTable<'a> {
             node.set_row_index(pos.row);
         });
         let response = focus.grid.then_some(cell_response);
-        let pad = egui::vec2(
-            foundations::SPACE_4,
-            match self.density {
-                Density::Default => foundations::SPACE_3,
-                Density::Compact => foundations::SPACE_CONTROL,
-            },
-        );
-        let content = place(rect, pad, size);
-        let layout = if column.numeric {
-            Layout::top_down(Align::Max)
-        } else {
-            Layout::top_down(Align::Min)
-        };
-        // Keyed by the row, so the application's widgets keep their ids,
-        // and their focus, when a sort or an update moves the row.
-        let builder = egui::UiBuilder::new()
-            .scope_id(cell_id.with("content"))
-            .max_rect(content)
-            .layout(layout)
-            .accessibility_parent(cell_id);
-        let mut content_ui = ui.new_child(builder);
-        content_ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        // A click anywhere in a cell belongs to the cell, not to its words.
-        content_ui.style_mut().interaction.selectable_labels = false;
-        content_ui.spacing_mut().item_spacing.y = 0.0;
+        let strip = place(rect, grid::cell_padding(self.density), size);
         let font = if self.selectable && column.row_label {
             foundations::emphasis(ui, foundations::TEXT_CONTROL)
         } else {
             FontId::proportional(foundations::TEXT_CONTROL)
         };
-        let font = if column.numeric {
-            foundations::tabular(ui, font)
-        } else {
-            font
-        };
-        content_ui.style_mut().override_font_id = Some(font);
+        let mut content_ui = grid::content_ui(ui, cell_id, strip, column.numeric, font);
         // A selectable row's label is a button, as Armature's is: the grid
         // focuses the button, which is named by the words inside it.
         let row_button = self.selectable && column.row_label && focus.grid;

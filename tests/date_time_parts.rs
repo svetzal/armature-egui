@@ -2,6 +2,10 @@
 //! "Number, date and time fields", sets it. The examples are those of
 //! Armature's browser tests, in the en-CA part order.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{Input, InputType};
@@ -11,6 +15,7 @@ use egui::epaint::Shape;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::{press_each as press, press_with};
 use support::harness;
 
 /// A date or time input of `kind` with these bounds, and a button after it;
@@ -46,23 +51,8 @@ fn focus(harness: &mut Harness<'_, String>, part: &str) {
     harness.run();
 }
 
-fn press(harness: &mut Harness<'_, String>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
-fn shift_tab(harness: &mut Harness<'_, String>) {
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
-}
-
 fn focused_part(harness: &Harness<'_, String>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::SpinButton)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|part| part.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::SpinButton)
 }
 
 fn invalid(harness: &Harness<'_, String>, role: Role) -> Option<Invalid> {
@@ -82,7 +72,7 @@ fn up_and_down_change_the_focused_part_and_tab_moves_between_parts() {
     assert_eq!(harness.state(), "2028-04-15", "the month");
     press(&mut harness, &[Key::Tab, Key::ArrowUp]);
     assert_eq!(harness.state(), "2028-04-16", "the day");
-    shift_tab(&mut harness);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     press(&mut harness, &[Key::ArrowDown]);
     assert_eq!(harness.state(), "2028-03-16", "the month again");
 }
@@ -164,7 +154,7 @@ fn tab_leaves_after_the_last_part_and_shift_tab_before_the_first() {
     assert_eq!(focused_part(&harness), None);
     assert!(harness.get_by_label("After").is_focused());
     for _ in 0..3 {
-        shift_tab(&mut harness);
+        press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     }
     assert_eq!(focused_part(&harness).as_deref(), Some("Year"));
 }
@@ -220,7 +210,7 @@ fn typing_starts_again_after_an_arrow_a_backspace_or_leaving_the_part() {
     assert_eq!(month(&harness).as_deref(), Some("01"), "not 11");
 
     press(&mut harness, &[Key::Tab]);
-    shift_tab(&mut harness);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     type_digits(&mut harness, "2");
     assert_eq!(month(&harness).as_deref(), Some("02"), "not 12");
 }

@@ -1,5 +1,7 @@
 //! An input's `min`, `max` and `step`.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{Input, InputType};
@@ -8,6 +10,7 @@ use egui::accesskit::Invalid;
 use egui::{Key, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// A number input with these bounds; the state is its value.
@@ -38,13 +41,6 @@ fn number(
     harness.get_by_role_and_label(Role::NumberInput, "Count").focus();
     harness.run();
     harness
-}
-
-fn press(harness: &mut Harness<'_, String>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
 }
 
 #[test]
@@ -240,7 +236,6 @@ fn a_field_passes_its_bounds_and_step_to_its_input() {
     assert_eq!(count.accesskit_node().min_numeric_value(), Some(0.0));
     count.focus();
     harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(harness.state(), "5", "10 is past the maximum, and 5 is the last step under it");
 }

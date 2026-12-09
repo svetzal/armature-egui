@@ -1,6 +1,10 @@
 //! Armature's treegrid, as its contract section "Treegrid" sets it: the APG
 //! Treegrid, with rows and cells that both take the focus.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::foundations::{self, Theme};
@@ -9,6 +13,7 @@ use egui::epaint::Shape;
 use egui::{Event, Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::{press_each as press, press_with};
 use support::harness;
 
 /// The treegrid's state, what it reported, and whether archive's children
@@ -106,18 +111,6 @@ fn bench(expanded: &[&'static str], selected: &[&'static str]) -> Harness<'stati
     harness
 }
 
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
-fn press_with(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) {
-    harness.key_press_modifiers(modifiers, key);
-    harness.run();
-}
-
 fn tab_in(harness: &mut Harness<'_, Bench>) {
     harness.get_by_label("Before").focus();
     harness.run();
@@ -131,11 +124,7 @@ fn row<'h>(harness: &'h Harness<'_, Bench>, words: &'h str) -> egui_kittest::Nod
 /// What has the focus: `Row words`, `RowHeader words`, `GridCell row,col`,
 /// `ColumnHeader words` or another node's role and name.
 fn focused(harness: &Harness<'_, Bench>) -> String {
-    let node = harness
-        .root()
-        .query_all(egui_kittest::kittest::by())
-        .find(egui_kittest::Node::is_focused);
-    let Some(node) = node else {
+    let Some(node) = focus::focused(harness) else {
         return "nothing".to_owned();
     };
     let data = node.accesskit_node();

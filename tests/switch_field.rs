@@ -1,5 +1,7 @@
 //! The switch field, observed through the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -73,14 +75,11 @@ fn space_turns_the_switch_and_enter_does_not() {
     let mut harness = switches(None);
     harness.get_by_label("Email me updates").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert!(!harness.state().0, "Enter does nothing, as on the native checkbox");
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(harness.state().0);
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert!(!harness.state().0);
 }
 
@@ -89,11 +88,9 @@ fn the_switch_is_one_tab_stop_and_a_disabled_one_is_none() {
     let mut harness = switches(None);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::Switch, "Email me updates").is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes the disabled switch");
 }
 

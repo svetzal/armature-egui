@@ -1,5 +1,7 @@
 //! The radio group, observed through the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -8,6 +10,7 @@ use egui::accesskit::{Invalid, Role, Toggled};
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 const DELIVERY: [RadioOption<'static>; 4] = [
@@ -35,11 +38,6 @@ fn delivery(checked: Option<usize>, error: Option<&'static str>) -> Harness<'sta
         },
         (checked, 0),
     )
-}
-
-fn press(harness: &mut Harness<'_, Choice>, key: Key) {
-    harness.key_press(key);
-    harness.run();
 }
 
 fn radio<'h>(harness: &'h Harness<'_, Choice>, label: &'h str) -> egui_kittest::Node<'h> {
@@ -83,8 +81,7 @@ fn the_group_is_one_tab_stop_on_the_checked_radio() {
     assert!(radio(&harness, "Express").is_focused());
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(radio(&harness, "Express").is_focused(), "Shift+Tab comes back to the checked");
 }
 
@@ -97,11 +94,9 @@ fn with_none_checked_tab_lands_on_the_first_radio_and_shift_tab_on_the_last() {
     assert!(radio(&harness, "Standard").is_focused());
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "the group is one Tab stop");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(radio(&harness, "Overnight").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Before").is_focused());
     assert_eq!(harness.state().0, None, "moving the focus checks nothing");
 }

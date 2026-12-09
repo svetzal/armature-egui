@@ -1,6 +1,10 @@
 //! Armature's composer, as its contract section "Composer" sets it: a
 //! labelled text area, where Enter sends, and a send button.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -13,6 +17,8 @@ use egui::accesskit::{Invalid, Role};
 use egui::{Event, ImeEvent, Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use focus::focused_label as focused;
+use keys::press_with as press;
 use support::harness;
 
 const LABEL: &str = "Message to Ada Lovelace";
@@ -68,18 +74,6 @@ fn write(harness: &mut Harness<'_, Chat>, words: &str) {
     focus_box(harness);
     harness.get_by_role_and_label(Role::MultilineTextInput, LABEL).type_text(words);
     harness.run();
-}
-
-fn press(harness: &mut Harness<'_, Chat>, modifiers: Modifiers, key: Key) {
-    harness.key_press_modifiers(modifiers, key);
-    harness.run();
-}
-
-fn focused(harness: &Harness<'_, Chat>) -> Option<String> {
-    harness
-        .query_all(egui_kittest::kittest::by())
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
 }
 
 #[test]

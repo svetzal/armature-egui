@@ -2,6 +2,10 @@
 //! contract, "Number, date and time fields", sets it: the date's parts in
 //! the en-CA order, then the time's, on a 24-hour clock.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{Input, InputType};
@@ -11,6 +15,7 @@ use egui::epaint::Shape;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// A date and time input with these bounds and step, and a button after it;
@@ -43,13 +48,6 @@ fn focus(harness: &mut Harness<'_, String>, part: &str) {
     harness.run();
 }
 
-fn press(harness: &mut Harness<'_, String>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
 fn type_digits(harness: &mut Harness<'_, String>, digits: &str) {
     for digit in digits.chars() {
         harness.event(egui::Event::Text(digit.to_string()));
@@ -58,10 +56,7 @@ fn type_digits(harness: &mut Harness<'_, String>, digits: &str) {
 }
 
 fn focused_part(harness: &Harness<'_, String>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::SpinButton)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|part| part.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::SpinButton)
 }
 
 fn part_names(harness: &Harness<'_, String>) -> Vec<String> {
@@ -104,8 +99,7 @@ fn tab_moves_through_the_dates_parts_then_the_times_and_then_leaves() {
     press(&mut harness, &[Key::Tab]);
     assert!(harness.get_by_label("After").is_focused());
     for part in ["Minutes", "Hours", "Day", "Month", "Year"] {
-        harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-        harness.run();
+        keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
         assert_eq!(focused_part(&harness).as_deref(), Some(part));
     }
 }
