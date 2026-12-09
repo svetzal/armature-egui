@@ -263,8 +263,8 @@ impl<'a> Button<'a> {
         }
         let error = self.tone == Tone::Error;
         match (self.variant, error) {
-            (ButtonVariant::Primary, false) => (p.accent, p.on_accent, p.accent),
-            (ButtonVariant::Primary, true) => (p.error_emphasis, p.on_accent, p.error_emphasis),
+            (ButtonVariant::Primary, false) => (p.accent, p.on_accent, p.control_border),
+            (ButtonVariant::Primary, true) => (p.error_emphasis, p.on_accent, p.control_border),
             (ButtonVariant::Secondary, false) => (p.paper, p.ink, p.control_border),
             (ButtonVariant::Secondary, true) => (p.paper, p.error_emphasis, p.control_border),
         }
@@ -2650,11 +2650,15 @@ mod tests {
     fn error_tone_fills_a_primary_button_and_colours_a_secondary_one() {
         let p = Palette::LIGHT;
         let error = Button::new("Remove").tone(Tone::Error);
-        assert_eq!(error.colours(p), (p.error_emphasis, p.on_accent, p.error_emphasis));
+        assert_eq!(error.colours(p), (p.error_emphasis, p.on_accent, p.control_border));
         let secondary = error.variant(ButtonVariant::Secondary);
         assert_eq!(secondary.colours(p), (p.paper, p.error_emphasis, p.control_border));
         let plain = Button::new("Save").tone(Tone::Warning);
-        assert_eq!(plain.colours(p), (p.accent, p.on_accent, p.accent), "other tones look neutral");
+        assert_eq!(
+            plain.colours(p),
+            (p.accent, p.on_accent, p.control_border),
+            "other tones look neutral"
+        );
     }
 
     #[test]
