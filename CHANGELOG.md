@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The parts of a field, a select field, a multiple select field, a
+  checkbox field and a switch field are `--armature-space-2` apart, as
+  Armature's field grid sets, whatever the layout around them. They took
+  the spacing of their layout, so a field in a stack had 16 points between
+  its label, control, hint and error.
+
 - A text area's lines are Armature's 1.5 line height apart, and a text
   area of `rows` lines is as tall as a browser's: the lines, the input's
   inset and its border. Its lines were egui's font height apart, so a

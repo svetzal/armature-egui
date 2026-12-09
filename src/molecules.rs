@@ -394,6 +394,7 @@ impl Widget for Field<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
+            field_gaps(ui);
             let label = atoms::label(ui, self.label);
             let mut input = if let Some(rows) = self.rows {
                 atoms::Input::multiline(self.id_salt, self.value, rows)
@@ -420,6 +421,12 @@ impl Widget for Field<'_> {
         })
         .inner
     }
+}
+
+/// Armature's field is a grid with `--armature-space-2` between its parts,
+/// whatever the spacing of the layout it sits in.
+fn field_gaps(ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
 }
 
 /// A labelled select with an optional hint and error: Armature's `field` of
@@ -497,6 +504,7 @@ impl<'a> SelectField<'a> {
     pub fn show(self, ui: &mut Ui) -> egui::InnerResponse<Option<usize>> {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
+            field_gaps(ui);
             let label = atoms::label(ui, self.label);
             let shown = atoms::Select::new(self.id_salt, self.options, self.chosen)
                 .labelled_by(label.id)
@@ -587,6 +595,7 @@ impl Widget for MultiSelectField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
+            field_gaps(ui);
             let label = atoms::label(ui, self.label);
             let mut list = atoms::MultiSelect::new(self.id_salt, self.options, self.selected)
                 .labelled_by(label.id)
@@ -661,6 +670,7 @@ impl Widget for CheckboxField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
+            field_gaps(ui);
             let mut response =
                 check_row(ui, self.label, Mark::Checkbox, *self.checked, false, p, None);
             if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
@@ -744,6 +754,7 @@ impl Widget for SwitchField<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         ui.vertical(|ui| {
+            field_gaps(ui);
             let invalid = self.error.is_some();
             let mut response = check_row(ui, self.label, Mark::Switch, *self.on, invalid, p, None);
             if response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {

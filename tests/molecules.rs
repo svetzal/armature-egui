@@ -1371,3 +1371,26 @@ fn every_node_of_a_toolbar_has_a_place_on_screen() {
     let found = placeless::placeless(&harness);
     assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
 }
+
+#[test]
+fn a_fields_parts_are_space_2_apart_whatever_the_layout_around_it() {
+    let mut harness = harness().build_ui(|ui| {
+        ui.spacing_mut().item_spacing.y = armature_egui::foundations::SPACE_4;
+        let mut notes = String::new();
+        ui.add(
+            Field::new("notes", "Notes", &mut notes)
+                .textarea(3)
+                .hint("Shown on the invoice.")
+                .error(Some("Write a note.")),
+        );
+    });
+    harness.run();
+    let label = harness.get_by_role_and_label(Role::Label, "Notes").rect();
+    let text_box = harness.get_by_role_and_label(Role::MultilineTextInput, "Notes").rect();
+    let hint = harness.get_by_label("Shown on the invoice.").rect();
+    let error = harness.get_by_label("Write a note.").rect();
+    let space_2 = armature_egui::foundations::SPACE_2;
+    assert_eq!(text_box.top() - label.bottom(), space_2);
+    assert_eq!(hint.top() - text_box.bottom(), space_2);
+    assert_eq!(error.top() - hint.bottom(), space_2);
+}
