@@ -17,9 +17,9 @@ use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Identifier, Message,
-    MultiSelectField, PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField,
-    StepList, StepListState, StepState, SwitchField, ThemeSwitchLabels, Trace, collapsible, facts,
-    page_heading, record_header,
+    MultiSelectField, PageHeading, RadioGroup, RadioLayout, RadioOption, RecordHeader, SelectField,
+    SliderField, StepList, StepListState, StepState, SwitchField, ThemeSwitchLabels, Trace,
+    collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
@@ -302,6 +302,8 @@ struct Progressing {
     updates: bool,
     locked: bool,
     delivery: Option<usize>,
+    plan: Option<usize>,
+    reminder: Option<usize>,
     contact: Option<usize>,
     imported: u8,
     exporting: bool,
@@ -319,6 +321,15 @@ const DELIVERY: [RadioOption<'static>; 4] = [
     RadioOption::new("Overnight"),
 ];
 
+const PLANS: [RadioOption<'static>; 3] = [
+    RadioOption::new("Starter").description("One site and email support."),
+    RadioOption::new("Team").description("Five sites, shared logins and phone support."),
+    RadioOption::disabled("Enterprise").description("Talk to us first; it needs a contract."),
+];
+const REMINDERS: [RadioOption<'static>; 2] = [
+    RadioOption::new("A day before").description("Sent at 9:00 the day before."),
+    RadioOption::new("An hour before"),
+];
 const CONTACT: [RadioOption<'static>; 3] = [
     RadioOption::new("Email"),
     RadioOption::new("Phone"),
@@ -489,6 +500,8 @@ impl Default for Gallery {
                 updates: false,
                 locked: true,
                 delivery: Some(0),
+                plan: Some(0),
+                reminder: Some(0),
                 contact: None,
                 imported: 0,
                 exporting: false,
@@ -760,6 +773,8 @@ impl Gallery {
                 RadioGroup::new("Delivery", &DELIVERY, &mut state.delivery)
                     .hint("Express arrives the next working day."),
             );
+            left.add(RadioGroup::new("Plan", &PLANS, &mut state.plan).layout(RadioLayout::Cards));
+            left.add(RadioGroup::new("Reminders", &REMINDERS, &mut state.reminder));
             let error = state.contact.is_none().then_some("Choose how to contact you.");
             left.add(RadioGroup::new("Contact", &CONTACT, &mut state.contact).error(error));
             Self::sliders(left, state);

@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in words (`StepListState`, `StepListWords`), with optional numbers and a
   detail the application draws. The current step, or else the first
   running one, is marked as the current step.
+- A radio group's options can have a description, one small muted line
+  under the label that describes the radio (`RadioOption::description`),
+  and the group a cards layout (`RadioGroup::layout` with
+  `RadioLayout::Cards`): each option a card in equal columns at least the
+  layout min width, stacking when narrow, checked by a click anywhere on
+  it, with the focus ring around it. Groups that use neither draw as
+  before. `RadioOption` gains the public field `description`, so an option
+  written as a struct literal needs `description: None`; `RadioOption::new`
+  and `RadioOption::disabled` are unchanged.
 
 ### Changed
 
