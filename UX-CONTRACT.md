@@ -830,12 +830,15 @@ words. Behaviour not listed here follows the APG pattern.
   - **Enter, Space:** show or hide the steps, or a step's details. Focus
     stays on the button.
 - **States:** the application owns each step's state, and the words say it.
+  A trace's steps are Step list steps, in the running, done and error
+  states, with the same rows, icons and words.
   - **running:** the step is under way. A turning ring stands before the
     words, and stands still with reduced motion.
   - **done:** the step finished. The check icon.
   - **error:** the step failed. The circle-alert icon in
     `--armature-error-emphasis`.
-  The state is never shown by colour, icon or motion alone.
+  The state is never shown by colour, icon or motion alone. A trace marks no
+  step as current.
 - **Behaviour:**
   - The application owns whether the trace and each step are open, so a
     redraw never closes them. Hidden content takes no space and need not
@@ -1528,3 +1531,54 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** "Copy %{label}" for the button, where the label is what the
   identifier is, "Copied", and "Could not copy. Select the text to copy
   it.", each a parameter. The label is required when copy is on.
+
+### Step list
+
+- **Pattern:** none in the APG. A step list shows the stages of a piece of
+  work, or of a flow a person moves through, each with its state in words.
+  It is not interactive and has no keys. A Trace's steps are a step list's
+  steps.
+- **States:** the application owns each step's state, and the words say
+  it.
+  - **waiting:** not started. No icon.
+  - **current:** the step the reader is on, in a flow they move through.
+    No icon; the title is emphasised.
+  - **running:** under way. A turning ring stands before the words, and
+    stands still with reduced motion.
+  - **done:** finished. The check icon.
+  - **error:** failed. The circle-alert icon in `--armature-error-emphasis`.
+  The state is never shown by colour, icon, weight or motion alone.
+- **Behaviour:**
+  - Steps stay in the order the application gives.
+  - A step can have a detail, such as what it is waiting for or why it
+    failed.
+  - Numbers are optional. When shown, they count from 1 in order.
+  - A long title or detail wraps anywhere.
+- **Semantics:**
+  - An ordered list named by the application's label. Each step is a list
+    item that reads its number, its title, its state words, then its
+    detail.
+  - The current step is the step whose state is current, or else the first
+    running step. It is marked as the current step (`aria-current="step"`).
+  - A running step's state words are a polite status, so a step that
+    starts is announced. Nothing else in a step list is a live region.
+  - The icons are decorative.
+- **Appearance:**
+  - A step list has no surface of its own.
+  - A step is a row at least `--armature-target-size` tall: the number,
+    the title, then the state at the inline end, each `--armature-space-2`
+    from the next.
+  - The number is `--armature-text-control` in `--armature-muted` with
+    tabular figures, at the end of a column `--armature-text-large` wide.
+  - The title is `--armature-text-control` in `--armature-ink`. A current
+    step's title is `--armature-weight-emphasis`.
+  - The state is the icon, the icon size, then the state words,
+    `--armature-space-control` apart, as for the Spinner. A waiting or
+    current step keeps the icon's space empty, so the words line up. The
+    words are `--armature-text-small` in `--armature-muted`; a current
+    step's are `--armature-ink`, and an error's are
+    `--armature-error-emphasis`.
+  - The detail follows below the row, indented to the title, in
+    `--armature-text-small` and `--armature-muted`.
+- **Words:** "Not started", "Current", "Running", "Done" and "Failed", each
+  a parameter. The label and each step's title are required.
