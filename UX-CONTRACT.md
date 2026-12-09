@@ -367,19 +367,39 @@ words. Behaviour not listed here follows the APG pattern.
   - **Up, Left:** move to the previous radio and check it, and wrap.
   - **Space:** checks the focused radio when none is checked.
   - A disabled radio is skipped.
+  - The cards layout has the same keys.
 - **Behaviour:** one radio is checked at a time, and the application owns
   which. A click on a radio's label checks it. The radios stand one per
   row, in the order the application gives.
+  - An option can have a description: one line under its label that
+    explains the choice.
+  - **Cards:** a second layout, for choices that need their descriptions
+    to be compared. Each option is a card that holds its radio, its label
+    and its description, and a click anywhere on a card checks its radio.
+    The cards fill the row in equal columns at least
+    `--armature-layout-min-width` wide, in the order the application gives,
+    and stack one per row when the row is narrower.
 - **Semantics:** a group named by its visible legend and described by its
-  hint and errors; each radio named by its label; each radio invalid while
-  the group has errors.
+  hint and errors; each radio named by its label and described by its
+  description; each radio invalid while the group has errors.
 - **Appearance:** the legend in the field label's style above the radios.
   Each radio is a native circle, `--armature-space-4` across, in the accent
   colour, before its label in a row at least `--armature-target-size` tall.
   A disabled radio's label is muted. The hint and errors sit below the
   radios, as in every field.
+  - A description is `--armature-text-small` in `--armature-muted`, directly
+    below its label and aligned with it.
+  - A card is `--armature-paper` with a `--armature-border-width` border in
+    `--armature-line`, `--armature-radius-panel` corners and
+    `--armature-space-3` padding, `--armature-space-2` from the next card.
+    Its radio is at the inline start of the label's line. Under the pointer
+    a card is `--armature-hover`. A checked card is `--armature-selected`
+    in a `--armature-selected-cue` border, and its radio is checked, so the
+    state does not rest on colour. The focus ring of a focused radio is
+    drawn around its card. A disabled card is `--armature-canvas` with a
+    dashed border, and its words are muted.
 - **Words:** none by default. The legend and each radio's label are
-  required.
+  required; the descriptions come from the application.
 
 ### Combobox field
 
