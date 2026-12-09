@@ -145,6 +145,7 @@ egui counterpart.
 | Organisms | `conversation` | `organisms::Conversation` | A log of messages, oldest first, that opens at the newest and follows new messages while the reader is there; scrolled back, a jump control counts the new messages and goes back. "Nothing has been said yet." when it is empty. |
 | Organisms | `attachments` | `organisms::Attachments`, `AttachedFile`, `FileState` | A named group of files, each a row with its name (a link when it opens), kind and size; an upload shows its progress in place of the name and a failed file says why. With `removable`, each has a remove button; "No files attached." when it is empty. |
 | Organisms | `composer` | `organisms::Composer`, `ComposerOutput` | Where the reader writes their next message: a labelled text area, where Enter sends, and a primary "Send" button below it at the inline end. The application takes the message and clears it, or keeps it with an error. |
+| Organisms | `drop_zone` | `organisms::DropZone`, `DropZoneOutput` | Where a person drops files to upload, with "Choose files" for everyone who does not drag; it reports the dropped files and when to open the platform's file chooser, which is the application's. |
 | Organisms | `toast_group` | `organisms::ToastGroup` | One message per kind (error, warning, success, info) and a connection toast, stacked at the top trailing corner; returns the kind to clear. |
 | Organisms | `data_table` | `organisms::DataTable` | Columns, sort headings, selectable rows, density, empty words or content; a keyboard grid when it sorts or selects. `cell_text` and `cell_detail` draw cell text. |
 | Organisms | `inspector` | `organisms::Inspector` | A details region on the canvas: a complementary landmark named by its level 2 heading; takes the focus when a skip link asks. |
@@ -482,6 +483,7 @@ arrow's direction.
 | `organisms::Conversation` | Log, a polite live region | One: the log; then the controls inside its messages, in order, then the jump control while it shows | Up and Down scroll a line; Page Down and Space scroll a page, Page Up and Shift+Space back a page; Home and End go to the oldest and newest message. The jump control's Enter or Space goes to the newest and moves the focus to the log. |
 | `organisms::Attachments` | Group of a list of files; not a composite widget | Each file's link, then its remove button, in order; the group and the files are none | Enter on a link opens the file; Enter or Space on a remove button removes it. When a file leaves with the focus on one of its controls, the focus moves to the same control on the file in its place, or on the one before it when it was the last, else to that file's first control; with none left, to the group. |
 | `organisms::Composer` | Multi-line text box and a button; no APG pattern | The text box, then Send; none for Send while it is disabled | Enter, Ctrl+Enter and Cmd+Enter send; Shift+Enter and Alt+Enter start a new line. Enter while an input method composes is the input method's. While the message is only spaces, or Send is disabled, Enter does nothing. A send from Send moves the focus to the box. |
+| `organisms::DropZone` | Group with a button; no APG pattern | One: "Choose files"; the zone is none | Enter or Space reports `choose`, and the application opens the file chooser. Dropping is for a pointer only. |
 | `atoms::MultiSelect`, `molecules::MultiSelectField` | Listbox, multi-select, recommended selection model | One; none when disabled | The focus enters on the first chosen option, else the first. Up and Down move without wrapping; Home and End go to the ends. Space chooses or unchooses the focused option. Shift+Up and Shift+Down move and choose or unchoose the option they land on. A click chooses or unchooses an option. |
 | `molecules::CheckboxField` | Checkbox, dual-state | One: the row; none when disabled | Space checks or unchecks it; Enter does not. A click on the label checks or unchecks it. |
 | `molecules::SliderField` | Slider, one thumb | One; none when disabled | Right and Up increase the value by a step, Left and Down decrease it; Page Up and Page Down move a tenth of the range, and at least a step; Home and End go to the minimum and maximum. Every key stops at the ends, and a key with a modifier does nothing. A press on the track moves the thumb there and takes the focus; a drag follows the pointer on the steps. A click on the label focuses the slider. |
@@ -572,6 +574,11 @@ contract:
   `ui.add` always says "Copied"; `Identifier::show_with_clipboard` takes a
   clipboard that can refuse. A failed copy cannot select the value's text,
   because egui has no way to set a label's selection from code.
+- Drop zone: egui has no file chooser, so "Choose files" reports
+  `DropZoneOutput::choose` and the application opens the platform's
+  chooser, such as with the `rfd` crate. egui says only that files hover
+  over the window, so the zone uses the pointer's last position to decide
+  whether they are over it.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 
