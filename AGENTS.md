@@ -21,8 +21,9 @@ design system. Stacey's intent (2026-12-03 and 2026-12-04):
 - **Borrow from shadcn/ui.** Its catalogue is the inspiration for which
   components to add, composed through Armature's levels. Its code and styling
   are not.
-- **No release until Stacey calls it.** Do not publish either library or bump
-  a version for release on your own initiative.
+- **Releases happen when Stacey calls them.** Neither library publishes or
+  bumps its version for release on an agent's initiative. Each library's
+  AGENTS.md describes its release steps.
 
 `UX-CONTRACT.md` holds the shared contract: what must match, what may differ,
 where the truth lives, how to change the UX, and the contract for each
