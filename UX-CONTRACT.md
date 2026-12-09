@@ -715,6 +715,124 @@ words. Behaviour not listed here follows the APG pattern.
   arrived, "1 new message" for one, and "N new messages" for more, with
   digits grouped. Each is a parameter.
 
+### Attachments
+
+- **Pattern:** none in the APG. A named group that holds a list of files,
+  each a list item. A file is not interactive; its link and its remove
+  button are ordinary controls. It goes with a message in the message's
+  note, or beside a form that sends files.
+- **Keys:**
+  - **Tab, Shift+Tab:** each file's link and remove button are Tab stops,
+    in page order. The group and its items are not.
+  - **Enter on a link:** opens the file. **Enter, Space on a remove
+    button:** removes the file.
+- **States:** the application owns each file's state.
+  - **ready:** the file is there. Its name is a link when the application
+    gives where it opens, and plain words otherwise.
+  - **uploading:** the file is on its way. In place of the name it shows
+    progress named "Uploading" and the file's name, such as "Uploading
+    report.pdf", with the percentage, or a moving segment when the
+    application does not know how much is done (see Progress).
+  - **error:** the file did not arrive or cannot be used. Its name is plain
+    words, and the application's words say what went wrong.
+- **Behaviour:**
+  - Each file shows its name, and its kind and size when the application
+    gives them, as the application's words, such as "PDF" and "2.4 MB".
+  - When the application handles removal, every file has a remove button.
+    Removing a file is the application's, and it can be undone only by the
+    application.
+  - When a file leaves while focus is inside it, focus moves to the same
+    control on the file that takes its place, or on the file before it when
+    it was the last. When no file is left, focus moves to the group.
+  - With no files, the group shows "No files attached." It never shows as
+    a blank box.
+  - A long name wraps anywhere, so it never makes the list wider.
+  - Nothing here is a live region. The application reports the outcome of
+    an upload, such as with a toast, as for Progress.
+- **Semantics:**
+  - A group named by the application's label, focusable by script only.
+    Inside it, a list of the files.
+  - Each file reads in this order: its name or its progress, its kind, its
+    size, its error, its remove button.
+  - The remove button is named "Remove" and the file's name, such as
+    "Remove report.pdf".
+  - The icon is decorative.
+- **Appearance:**
+  - Files stack in one column with `--armature-space-2` between them.
+  - A file is a row on `--armature-paper`, with a `--armature-border-width`
+    border in `--armature-line`, `--armature-radius-panel` corners and
+    `--armature-space-2` by `--armature-space-3` padding, at least
+    `--armature-target-size` tall.
+  - The row holds the file icon (an error has the circle-alert icon in
+    `--armature-error-emphasis`), then the words, then the remove button as
+    an icon button with the x icon, at the inline end. The icon and the
+    button are `--armature-space-2` from the words.
+  - The name is `--armature-text-base` in `--armature-ink`; a link is a
+    link. The kind and the size follow on one line below it, in
+    `--armature-text-small` and `--armature-muted`, `--armature-space-2`
+    apart. An error's words are `--armature-text-small` in
+    `--armature-error-emphasis`.
+  - Uploading progress is the Progress appearance, filling the words'
+    width.
+  - "No files attached." is `--armature-muted`. The focus ring of the group
+    is drawn around it.
+- **Words:** the label is required. "Uploading %{name}" for the progress,
+  "Remove %{name}" for the remove button and "No files attached." for the
+  empty group, each a parameter. The name, kind, size and error words come
+  from the application.
+
+### Trace
+
+- **Pattern:** the APG Disclosure (Show/Hide), twice over, on an ordered
+  list. The trace shows the steps behind a reply, such as the tools an
+  agent called and its reasoning, and is collapsed by default. A step with
+  details is a disclosure of its own, collapsed by default. A trace is a
+  stack of disclosures, so there are no arrow keys between steps.
+- **Keys:**
+  - **Tab:** the trace's button is one Tab stop. While it is open, Tab
+    moves on to each step's button, and into a step's details while that
+    step is open.
+  - **Enter, Space:** show or hide the steps, or a step's details. Focus
+    stays on the button.
+- **States:** the application owns each step's state, and the words say it.
+  - **running:** the step is under way. A turning ring stands before the
+    words, and stands still with reduced motion.
+  - **done:** the step finished. The check icon.
+  - **error:** the step failed. The circle-alert icon in
+    `--armature-error-emphasis`.
+  The state is never shown by colour, icon or motion alone.
+- **Behaviour:**
+  - The application owns whether the trace and each step are open, so a
+    redraw never closes them. Hidden content takes no space and need not
+    exist.
+  - The application gives the trace's words, which can say how far it has
+    got, such as "Worked through 3 steps" or "Searching invoices".
+  - Steps stay in the order the application gives, oldest first. A step
+    without details is plain words, not a button.
+- **Semantics:**
+  - The trace's button is named by its words, expanded or collapsed, and
+    controls the steps: an ordered list.
+  - Each step is a list item. It reads its title (a button with an expanded
+    state when it has details), then its state words. A running step's state
+    words are a polite status, so a step that starts is announced while the
+    trace is open. The icons are decorative.
+- **Appearance:**
+  - The trace's button is the Collapsible's button. The steps follow below,
+    indented to its words, with no surface of their own.
+  - A step is a row at least `--armature-target-size` tall: the title, then
+    the state at the inline end, `--armature-space-2` from it. A step's
+    button is the Collapsible's button, at `--armature-weight-normal`. A
+    step without details is indented to the words of a step's button.
+  - The state is the icon, the icon size, then the state words,
+    `--armature-space-control` apart, as for the Spinner. The words are
+    `--armature-text-small` in `--armature-muted`; an error's words are
+    `--armature-error-emphasis`.
+  - A step's details follow below its row, indented to its words, in
+    `--armature-text-small` and `--armature-ink`. A long word wraps
+    anywhere.
+- **Words:** the trace's words and each step's title are required. The state
+  words are "Running", "Done" and "Failed", each a parameter.
+
 ### Tree view
 
 - **Pattern:** the APG Tree View, vertical, single-select or multi-select.
