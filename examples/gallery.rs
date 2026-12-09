@@ -22,7 +22,8 @@ use armature_egui::molecules::{
     collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
-    ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
+    ActionMenu, Calendar, Column, DatePicker, Density, DropZone, SortDirection, cell_detail,
+    cell_text, panel,
 };
 use armature_egui::organisms::{
     AttachedFile, Attachments, Children, ComboboxField, ComboboxOption, Composer, Conversation,
@@ -196,7 +197,7 @@ struct Traced {
 /// has got, in percent, or `None` once it is ready.
 struct Attached {
     key: u32,
-    name: &'static str,
+    name: String,
     done: Option<f32>,
 }
 
@@ -544,17 +545,17 @@ impl Default for Gallery {
             attached: vec![
                 Attached {
                     key: 1,
-                    name: "march-invoice.pdf",
+                    name: "march-invoice.pdf".to_owned(),
                     done: None,
                 },
                 Attached {
                     key: 2,
-                    name: "site-photos.jpg",
+                    name: "site-photos.jpg".to_owned(),
                     done: Some(40.0),
                 },
                 Attached {
                     key: 3,
-                    name: "panel-schedule.xlsx",
+                    name: "panel-schedule.xlsx".to_owned(),
                     done: Some(100.0),
                 },
             ],
@@ -1007,6 +1008,29 @@ impl Gallery {
             "Attachments",
             |_| (),
             |ui| {
+                // The gallery has no file chooser: "Choose files" attaches
+                // an example file, as a chooser would.
+                let zone = DropZone::new("attach")
+                    .title("Drop files to attach")
+                    .hint("PDF, image or text, up to 2 MB each and three files.")
+                    .show(ui);
+                let mut names: Vec<String> = zone
+                    .dropped
+                    .iter()
+                    .filter_map(|file| file.path().file_name())
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .collect();
+                if zone.choose {
+                    names.push("chosen-notes.txt".to_owned());
+                }
+                for name in names {
+                    let key = attached.iter().map(|file| file.key).max().unwrap_or(0) + 1;
+                    attached.push(Attached {
+                        key,
+                        name,
+                        done: Some(0.0),
+                    });
+                }
                 let files: Vec<AttachedFile<'_, u32>> = attached
                     .iter()
                     .map(|file| AttachedFile {
@@ -1020,7 +1044,7 @@ impl Gallery {
                             Some(done) => FileState::Uploading(Some(done)),
                         },
                         opens: file.done.is_none(),
-                        ..AttachedFile::new(file.key, file.name)
+                        ..AttachedFile::new(file.key, &file.name)
                     })
                     .collect();
                 let output = Attachments::new("attachments", "Files to send")

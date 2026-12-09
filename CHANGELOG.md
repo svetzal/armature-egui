@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in words (`StepListState`, `StepListWords`), with optional numbers and a
   detail the application draws. The current step, or else the first
   running one, is marked as the current step.
+- `organisms::DropZone`, Armature's `drop_zone` organism: a named group
+  where a person drops files, with a "Choose files" button, the hint and
+  the error. While files are dragged over it, it shows the selected
+  surface. `DropZoneOutput` gives the files dropped on it and `choose`,
+  when the application opens the platform's file chooser; egui has none.
 - A radio group's options can have a description, one small muted line
   under the label that describes the radio (`RadioOption::description`),
   and the group a cards layout (`RadioGroup::layout` with

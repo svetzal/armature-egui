@@ -1601,6 +1601,15 @@ pub(crate) fn dashed_rounded(
     radius: f32,
     colour: egui::Color32,
 ) {
+    painter.extend(dashed_rounded_shapes(rect, radius, colour));
+}
+
+/// The dashes of a boundary just inside `rect`, with corners of `radius`.
+pub(crate) fn dashed_rounded_shapes(
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+) -> Vec<egui::Shape> {
     const STEPS: u16 = 6;
     let edge = rect.shrink(foundations::BORDER_WIDTH / 2.0);
     let round = radius.min(edge.width() / 2.0).min(edge.height() / 2.0).max(0.0);
@@ -1623,12 +1632,7 @@ pub(crate) fn dashed_rounded(
         })
         .collect();
     outline.push(outline[0]);
-    painter.extend(egui::Shape::dashed_line(
-        &outline,
-        Stroke::new(foundations::BORDER_WIDTH, colour),
-        DASH,
-        DASH,
-    ));
+    egui::Shape::dashed_line(&outline, Stroke::new(foundations::BORDER_WIDTH, colour), DASH, DASH)
 }
 
 /// A dashed boundary just inside `rect`.
