@@ -3,6 +3,7 @@
 
 use crate::a11y::BoundedScope as _;
 use crate::foundations::{self, Palette};
+use crate::layouts;
 use egui::{Align, Color32, FontId, Layout, Response, RichText, Role, Stroke, Ui, UiBuilder};
 
 /// Whose a [`Message`] is, which sets its side and surface.
@@ -150,13 +151,14 @@ impl<'a> Message<'a> {
                             ui.set_max_width(inside);
                             // As in a browser, a surface whose contents
                             // wrap is as wide as it may be.
-                            if self.natural_width(ui) > inside {
+                            let natural = self.natural_width(ui);
+                            if natural > inside {
                                 ui.set_min_width(inside);
                             }
                             // Rows as tall as their words, not as a control.
                             ui.spacing_mut().interact_size.y = 0.0;
                             ui.spacing_mut().item_spacing = egui::vec2(foundations::SPACE_2, 0.0);
-                            self.contents(ui, p, add);
+                            self.contents(ui, p, natural.min(inside), add);
                         });
                     })
                     .response;
@@ -190,7 +192,8 @@ impl<'a> Message<'a> {
     }
 
     /// The speaker and time, the words, the status and the note.
-    fn contents(self, ui: &mut Ui, p: Palette, add: Option<impl FnOnce(&mut Ui)>) {
+    /// The note's box is at least `wide`, as wide as the rest.
+    fn contents(self, ui: &mut Ui, p: Palette, wide: f32, add: Option<impl FnOnce(&mut Ui)>) {
         let small = FontId::proportional(foundations::TEXT_SMALL);
         ui.horizontal_wrapped(|ui| {
             let speaker = foundations::emphasis(ui, foundations::TEXT_SMALL);
@@ -212,13 +215,17 @@ impl<'a> Message<'a> {
             return;
         }
         ui.add_space(foundations::SPACE_1);
-        ui.horizontal_wrapped(|ui| {
-            if let Some(note) = self.note {
-                ui.add(words(note, small, p.muted));
-            }
-            if let Some(add) = add {
-                add(ui);
-            }
+        // The surface is as wide as its contents, the note's among them.
+        let fits = egui::UiStackInfo::default().with_tag_value(layouts::FITS_CONTENT, wide);
+        ui.scope_builder(UiBuilder::new().ui_stack_info(fits), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if let Some(note) = self.note {
+                    ui.add(words(note, small, p.muted));
+                }
+                if let Some(add) = add {
+                    add(ui);
+                }
+            });
         });
     }
 }

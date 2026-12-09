@@ -10,6 +10,21 @@
 //! child inherit; set the spacing inside a child to change it there.
 
 use crate::foundations::{self, Palette};
+
+/// The tag of a [`Ui`] whose width its contents set, as a CSS box sized to
+/// fit its contents, such as a message's note. Its value is the width, an
+/// `f32`, the box takes for its other contents. A child that would fill the
+/// width it is given takes only the width its contents need inside one, or
+/// that width when it is wider.
+pub(crate) const FITS_CONTENT: &str = "armature_egui::fits_content";
+
+/// The width the nearest [`Ui`] tagged [`FITS_CONTENT`] around `ui` takes
+/// for its other contents, if `ui` is inside one.
+pub(crate) fn fits_content(ui: &Ui) -> Option<f32> {
+    ui.stack()
+        .iter()
+        .find_map(|frame| frame.tags().get_downcast::<f32>(FITS_CONTENT).copied())
+}
 use crate::keys;
 use egui::{Align, AsIdSalt, Id, IdSalt, Key, Layout, Rect, Role, Sense, Stroke, Ui, accesskit};
 

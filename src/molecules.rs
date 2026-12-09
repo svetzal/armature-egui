@@ -93,6 +93,11 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    /// The size the button takes.
+    pub(crate) fn size(&self, ui: &Ui) -> egui::Vec2 {
+        self.button.size(ui)
+    }
+
     /// Whether Tab can reach the button, as [`atoms::Button`]'s.
     pub(crate) fn tab_stop(mut self, tab_stop: bool) -> Self {
         self.button = self.button.tab_stop(tab_stop);

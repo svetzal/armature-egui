@@ -20,7 +20,7 @@
 //!   messages and empty states.
 //! - [`organisms`]: side and grouped navigation, the top bar, menus, dialogs,
 //!   sheets, tabs, toasts, the data table, the tree view, the treegrid, the
-//!   feed and the conversation.
+//!   feed, the conversation and attachments.
 //! - [`templates`]: the application shell, and complete workflows, such as a
 //!   searchable list with details.
 //!

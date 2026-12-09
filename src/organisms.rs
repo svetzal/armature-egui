@@ -14,6 +14,7 @@ use grid::{
     Clicked, Drawn, Geometry, GridFocus, GridIds, Pos, paint_row, place, ring_inside, sticky_lift,
 };
 
+mod attachments;
 mod calendar;
 mod combobox;
 mod conversation;
@@ -25,6 +26,7 @@ mod top_bar;
 mod tree;
 mod tree_grid;
 
+pub use attachments::{AttachedFile, Attachments, AttachmentsOutput, FileState};
 pub use calendar::{Calendar, CalendarWords};
 pub use combobox::{ComboboxField, ComboboxOption, ComboboxOutput};
 pub use conversation::Conversation;
