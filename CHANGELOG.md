@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `atoms::Timestamp`, Armature's `timestamp` atom: a moment in words, in
+  UTC, as a date, a date and time (the default) or a precise time
+  (`TimestampFormat`), or relative words such as "5 minutes ago" that keep
+  current by egui's input time, with the exact moment beside them in muted
+  words in parentheses. It takes a `SystemTime`, a `dates::Date`, or ISO
+  8601 text through `Timestamp::parse`, which shifts an offset to UTC and
+  takes a moment without one as UTC; a label, the application's own
+  words, recorded words that are not a moment, and "Not recorded" for no
+  moment. Every word is a parameter in `TimestampWords`.
+
+### Changed
+
+- A message's time is drawn as a timestamp in the application's words, in
+  tabular figures, as Armature's message now draws it.
+
 ## [0.1.0] - 2026-12-08
 
 ### Changed

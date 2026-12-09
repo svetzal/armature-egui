@@ -5,8 +5,8 @@
 //! application does, and applies what each component reports.
 
 use armature_egui::atoms::{
-    self, Button, ButtonVariant, InputType, MenuItem, Meter, Paragraph, Progress, Spinner, Tone,
-    link, status,
+    self, Button, ButtonVariant, InputType, MenuItem, Meter, Paragraph, Progress, Spinner,
+    Timestamp, TimestampFormat, TimestampWords, Tone, link, status,
 };
 use armature_egui::dates::{self, Date, Month};
 use armature_egui::foundations;
@@ -31,6 +31,12 @@ use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
 };
 use egui::ThemePreference;
+use std::time::{Duration, SystemTime};
+
+/// 2026-09-26T14:05:09Z, the catalogue's moment, `seconds` later.
+fn catalogue_moment(seconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_431_509 + seconds)
+}
 
 struct Record {
     id: u32,
@@ -159,6 +165,8 @@ struct Gallery {
     attached: Vec<Attached>,
     traced: Traced,
     composing: Composing,
+    /// When the first relative timestamp's record was observed.
+    observed_at: SystemTime,
 }
 
 /// A composer's message, the messages taken, why the last one was refused,
@@ -538,6 +546,7 @@ impl Default for Gallery {
                 drafted: false,
             },
             composing: Composing::default(),
+            observed_at: catalogue_moment(0),
         }
     }
 }
@@ -1016,6 +1025,50 @@ impl Gallery {
         );
     }
 
+    /// The catalogue's timestamps: one moment in each form, with a label,
+    /// in the application's own words, recorded words, missing, and
+    /// relative ones counting from the catalogue's fixed now, 14:10:30 UTC.
+    /// "Observe again" moves the first relative one's moment.
+    fn timestamps(&mut self, ui: &mut egui::Ui) {
+        let observed_at = &mut self.observed_at;
+        panel(
+            ui,
+            "Timestamps",
+            |_| (),
+            |ui| {
+                let at = catalogue_moment(0);
+                let now = catalogue_moment(321);
+                let row = |ui: &mut egui::Ui, words: &str, timestamp: Timestamp<'_>| {
+                    ui.horizontal_wrapped(|ui| {
+                        if !words.is_empty() {
+                            ui.label(words);
+                        }
+                        ui.add(timestamp);
+                    });
+                };
+                row(ui, "Date:", Timestamp::new(at).format(TimestampFormat::Date));
+                row(ui, "Date and time:", Timestamp::new(at));
+                row(ui, "Precise:", Timestamp::new(at).format(TimestampFormat::Precise));
+                row(ui, "", Timestamp::parse("2026-09-26T10:05:09-04:00").label("Observed"));
+                row(ui, "Own words:", Timestamp::new(at).own_words("Sep 26, 14:05 UTC"));
+                let recorded = Timestamp::parse("at boot, before the clock was set");
+                row(ui, "Recorded:", recorded.label("Observed"));
+                let never = TimestampWords {
+                    missing: "Never published",
+                    ..TimestampWords::ENGLISH
+                };
+                row(ui, "Published:", Timestamp::missing().words(never));
+                row(ui, "Last seen:", Timestamp::new(*observed_at).relative(now));
+                let ahead = Timestamp::new(catalogue_moment(9_321)).relative(now);
+                row(ui, "Next check:", ahead.format(TimestampFormat::Date));
+                row(ui, "Saved:", Timestamp::new(catalogue_moment(291)).relative(now));
+                if atoms::button(ui, "Observe again", ButtonVariant::Secondary).clicked() {
+                    *observed_at = catalogue_moment(291);
+                }
+            },
+        );
+    }
+
     /// The steps behind a reply: one done with details, one that failed
     /// with details, and one under way, with a button that finishes it.
     fn trace(&mut self, ui: &mut egui::Ui) {
@@ -1374,6 +1427,8 @@ impl Gallery {
                 self.controls(ui);
                 ui.separator();
                 self.progressing(ui);
+                ui.separator();
+                self.timestamps(ui);
                 ui.separator();
                 self.order(ui);
                 ui.separator();

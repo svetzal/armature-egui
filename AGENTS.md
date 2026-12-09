@@ -91,7 +91,7 @@ counts in the commit that adds or changes a component.
 | Module | Armature level | Holds |
 | --- | --- | --- |
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
-| `atoms` | atoms | `button`, `eyebrow`, `label`, `Input`, `Select`, `link`, `icon`, `status`, `Tone` |
+| `atoms` | atoms | `button`, `eyebrow`, `label`, `Input`, `Select`, `link`, `icon`, `status`, `Timestamp`, `Tone` |
 | `icons` | (icon set) | `Icon`, the Lucide glyph data and its SVG outline reader |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination`, `facts`, `record_header` |
 | `keys` | (private) | The key presses composite widgets read |
