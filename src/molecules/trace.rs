@@ -4,8 +4,8 @@
 use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
-use crate::icons::{self, Icon};
-use egui::{AsIdSalt, FontId, Id, IdSalt, Rect, Response, Role, Sense, Ui, UiBuilder, accesskit};
+use crate::molecules::step_list::{self, StepListState, StepListWords, StepRow};
+use egui::{AsIdSalt, FontId, Id, IdSalt, Response, Role, Ui, UiBuilder};
 
 /// Where a step of a [`Trace`] is. The words say it, never the icon,
 /// colour or motion alone.
@@ -57,15 +57,7 @@ pub enum StepState {
 pub struct Trace<'a> {
     id_salt: IdSalt,
     label: &'a str,
-    words: StateWords<'a>,
-}
-
-/// The words of each step state.
-#[derive(Clone, Copy, Debug)]
-struct StateWords<'a> {
-    running: &'a str,
-    done: &'a str,
-    failed: &'a str,
+    words: StepListWords<'a>,
 }
 
 impl<'a> Trace<'a> {
@@ -74,11 +66,7 @@ impl<'a> Trace<'a> {
         Self {
             id_salt: IdSalt::new(id_salt),
             label,
-            words: StateWords {
-                running: "Running",
-                done: "Done",
-                failed: "Failed",
-            },
+            words: StepListWords::ENGLISH,
         }
     }
 
@@ -150,7 +138,7 @@ impl<'a> Trace<'a> {
 pub struct TraceSteps<'u, 'a> {
     ui: &'u mut Ui,
     id: Id,
-    words: StateWords<'a>,
+    words: StepListWords<'a>,
     at: usize,
 }
 
@@ -176,7 +164,8 @@ impl TraceSteps<'_, '_> {
     fn add(&mut self, title: &str, state: StepState, details: Option<(&mut bool, &str)>) {
         let id = self.id.with(("step", self.at));
         self.at += 1;
-        let words = self.words;
+        let state = StepListState::from(state);
+        let words = self.words.of(state);
         let (open, draw) = details.map_or((None, None), |(open, words)| (Some(open), Some(words)));
         let item = UiBuilder::new()
             .layout(egui::Layout::top_down(egui::Align::Min))
@@ -184,70 +173,27 @@ impl TraceSteps<'_, '_> {
         self.ui.scope_with_bounds(item, |ui| {
             let p = foundations::palette(ui);
             let content = id.with("details");
-            let state_words = match state {
-                StepState::Running => words.running,
-                StepState::Done => words.done,
-                StepState::Error => words.failed,
+            let mut opened = false;
+            let row = StepRow {
+                id,
+                number: None,
+                state,
+                words,
             };
-            let colour = match state {
-                StepState::Error => p.error_emphasis,
-                _ => p.muted,
-            };
-            let small = FontId::proportional(foundations::TEXT_SMALL);
-            let galley = ui.painter().layout_no_wrap(state_words.to_owned(), small, colour);
-            let glyph = foundations::TEXT_LARGE;
-            let state_width = glyph + foundations::SPACE_CONTROL + galley.size().x;
-            let width = ui.available_width();
-            let title_width = (width - state_width - foundations::SPACE_2).max(0.0);
-            let top = ui.cursor().min;
-            let title_rect = Rect::from_min_size(top, egui::vec2(title_width, 0.0));
-            let mut title_ui = ui.new_child(
-                UiBuilder::new()
-                    .max_rect(title_rect.with_max_y(f32::INFINITY))
-                    .layout(egui::Layout::top_down(egui::Align::Min)),
-            );
-            let opened = if let Some(open) = open {
-                let font = FontId::proportional(foundations::TEXT_CONTROL);
-                let button = atoms::disclosure_in(&mut title_ui, title, *open, content, font);
-                if button.clicked() {
-                    *open = !*open;
-                }
-                *open
-            } else {
-                plain_title(&mut title_ui, title, p);
-                false
-            };
-            let height = title_ui.min_rect().height().max(foundations::target_size(ui));
-            let row = Rect::from_min_size(top, egui::vec2(width, height));
-            let state_rect = Rect::from_min_size(
-                egui::pos2(row.right() - state_width, row.center().y - glyph / 2.0),
-                egui::vec2(state_width, glyph),
-            );
-            let painter = ui.painter();
-            let mark = Rect::from_min_size(state_rect.min, egui::Vec2::splat(glyph));
-            match state {
-                StepState::Running => atoms::paint_ring(ui, painter, mark.center(), glyph, colour),
-                StepState::Done => icons::paint(painter, mark, Icon::Check, colour),
-                StepState::Error => icons::paint(painter, mark, Icon::CircleAlert, colour),
-            }
-            let at = egui::pos2(
-                mark.right() + foundations::SPACE_CONTROL,
-                row.center().y - galley.size().y / 2.0,
-            );
-            painter.galley(at, galley, colour);
-            let said = ui.interact(state_rect, id.with("state"), Sense::hover());
-            let role = if state == StepState::Running {
-                Role::Status
-            } else {
-                Role::Label
-            };
-            said.widget_info(|| egui::WidgetInfo::labeled(role, true, state_words));
-            ui.ctx().accesskit_node_builder(said.id, |node| {
-                if state == StepState::Running {
-                    node.set_live(accesskit::Live::Polite);
+            step_list::draw_row(ui, &row, |title_ui| {
+                if let Some(open) = open {
+                    let font = FontId::proportional(foundations::TEXT_CONTROL);
+                    let button = atoms::disclosure_in(title_ui, title, *open, content, font);
+                    if button.clicked() {
+                        *open = !*open;
+                    }
+                    opened = *open;
+                } else {
+                    // A plain title lines up with the words of a step's
+                    // button.
+                    step_list::plain_title(title_ui, title, state, atoms::DISCLOSURE_INDENT, p);
                 }
             });
-            ui.allocate_rect(row, Sense::hover());
             if let (true, Some(draw)) = (opened, draw) {
                 show_details(ui, content, p, draw);
             }
@@ -277,25 +223,4 @@ fn show_details(ui: &mut Ui, content: Id, p: Palette, details: &str) {
             ui.add(egui::Label::new(words).wrap_mode(egui::TextWrapMode::Wrap));
         });
     });
-}
-
-/// A step's title without details: control-size words at the normal
-/// weight, lined up with the words of a step's button.
-fn plain_title(ui: &mut Ui, title: &str, p: Palette) {
-    let foundations::TextBlock {
-        galley,
-        height: lines,
-    } = foundations::text_block(
-        ui,
-        title,
-        FontId::proportional(foundations::TEXT_CONTROL),
-        p.ink,
-        (ui.available_width() - atoms::DISCLOSURE_INDENT).max(0.0),
-    );
-    let height = lines.max(foundations::target_size(ui));
-    let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, title));
-    let at = egui::pos2(rect.left() + atoms::DISCLOSURE_INDENT, rect.center().y - lines / 2.0);
-    ui.painter().galley(at, galley, p.ink);
 }

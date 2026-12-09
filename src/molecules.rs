@@ -24,6 +24,8 @@ mod message;
 pub use message::{Message, message_marker};
 mod slider;
 pub use slider::SliderField;
+mod step_list;
+pub use step_list::{StepList, StepListState, StepListSteps, StepListWords};
 mod trace;
 pub use trace::{StepState, Trace, TraceSteps};
 
