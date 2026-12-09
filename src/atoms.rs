@@ -1594,6 +1594,43 @@ fn textarea_height(rows: usize) -> f32 {
         + (foundations::SPACE_INPUT + foundations::BORDER_WIDTH) * 2.0
 }
 
+/// A dashed boundary just inside `rect`, with corners of `radius`.
+pub(crate) fn dashed_rounded(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+) {
+    const STEPS: u16 = 6;
+    let edge = rect.shrink(foundations::BORDER_WIDTH / 2.0);
+    let round = radius.min(edge.width() / 2.0).min(edge.height() / 2.0).max(0.0);
+    let quarter = std::f32::consts::FRAC_PI_2;
+    // Each corner's centre and the angle its arc starts at, clockwise from
+    // the top left.
+    let corners = [
+        (egui::pos2(edge.left() + round, edge.top() + round), 2.0 * quarter),
+        (egui::pos2(edge.right() - round, edge.top() + round), 3.0 * quarter),
+        (egui::pos2(edge.right() - round, edge.bottom() - round), 0.0),
+        (egui::pos2(edge.left() + round, edge.bottom() - round), quarter),
+    ];
+    let mut outline: Vec<egui::Pos2> = corners
+        .iter()
+        .flat_map(|(centre, from)| {
+            (0..=STEPS).map(move |step| {
+                let angle = from + quarter * f32::from(step) / f32::from(STEPS);
+                *centre + round * egui::vec2(angle.cos(), angle.sin())
+            })
+        })
+        .collect();
+    outline.push(outline[0]);
+    painter.extend(egui::Shape::dashed_line(
+        &outline,
+        Stroke::new(foundations::BORDER_WIDTH, colour),
+        DASH,
+        DASH,
+    ));
+}
+
 /// A dashed boundary just inside `rect`.
 fn dashed_outline(painter: &egui::Painter, rect: Rect, colour: egui::Color32) {
     let edge = rect.shrink(foundations::BORDER_WIDTH / 2.0);
