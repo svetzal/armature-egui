@@ -627,7 +627,7 @@ words. Behaviour not listed here follows the APG pattern.
     speaker, the time, the words, the status, the note.
   - The speaker is always in words. The side never says who spoke on its
     own, so a start or end message without a speaker is an error.
-  - The time is a machine-readable time, shown in the application's words.
+  - The time is a Timestamp in the application's words.
   - A marker is a paragraph, not an article.
   - A message is never a live region of its own. The conversation's log
     announces it.
@@ -1436,3 +1436,54 @@ words. Behaviour not listed here follows the APG pattern.
   explanation.
 - **Words:** "Cancel". The confirm button's words name the action, such as
   "Remove".
+
+### Timestamp
+
+- **Pattern:** none in the APG. A timestamp is a moment in words, with the
+  exact moment for machines. It is not interactive and has no keys.
+- **Forms:** the application chooses one. Each shows the moment in UTC; a
+  moment without a zone is taken as UTC.
+  - **date:** the day, such as "September 26, 2026".
+  - **datetime:** the day and the minute, such as "September 26, 2026,
+    14:05 UTC". This is the default.
+  - **precise:** the day and the second, such as "September 26, 2026,
+    14:05:09 UTC".
+  - **relative:** how long ago or how far ahead, such as "5 minutes ago" or
+    "in 3 hours", then the exact moment in one of the forms above, in
+    parentheses: "5 minutes ago (September 26, 2026, 14:05 UTC)". A day
+    without a time has no relative form.
+  - **the application's own words**, in place of any form, such as a
+    shorter form or a translation the forms cannot give. The exact moment
+    still goes to machines.
+- **Behaviour:**
+  - The relative words count whole units from the moment the application
+    gives as now, and drop any part unit: less than a minute either way is
+    "just now"; less than an hour is minutes; less than a day is hours;
+    after that, days.
+  - The relative words stay current on their own while they show. They
+    change within a second of the next whole unit passing, with no redraw
+    from the application.
+  - The exact moment always shows in words beside the relative words, so
+    every reader has it. It never rests on hover, a tooltip or a `title`.
+  - A label can come before the words, such as "Observed September 26,
+    2026, 14:05 UTC".
+  - With no moment, the timestamp shows its missing words, "Not recorded".
+    The label does not show then.
+  - Recorded words that are not a moment, such as a malformed value from
+    stored evidence, show as they were recorded.
+- **Semantics:**
+  - The words are a machine-readable time whose value is the exact moment:
+    an ISO 8601 date and time in UTC, or a date for a day.
+  - The missing words and recorded words that are not a moment are plain
+    words, not a time.
+  - A timestamp is never a live region. Relative words that change are not
+    announced.
+- **Appearance:**
+  - It takes the size and colour of the words around it, with tabular
+    figures.
+  - The exact moment after relative words, and the missing words, are
+    `--armature-muted`.
+- **Words:** "just now", "%{amount} ago", "in %{amount}", "1 minute",
+  "%{count} minutes", "1 hour", "%{count} hours", "1 day", "%{count} days",
+  "UTC", the month names "January" to "December", and "Not recorded", each a
+  parameter. The label comes from the application.
