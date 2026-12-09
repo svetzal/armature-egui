@@ -925,7 +925,9 @@ words. Behaviour not listed here follows the APG pattern.
     `--armature-text-small` and `--armature-ink`. A long word wraps
     anywhere.
 - **Words:** the trace's words and each step's title are required. The state
-  words are "Running", "Done" and "Failed", each a parameter.
+  words are "Running", "Done" and "Failed", each a parameter. Every trace
+  step has one of those three states; a trace has no steps without a state
+  and no per-step words.
 
 ### Tree view
 
@@ -1612,6 +1614,15 @@ words. Behaviour not listed here follows the APG pattern.
   - **done:** finished. The check icon.
   - **error:** failed. The circle-alert icon in `--armature-error-emphasis`.
   The state is never shown by colour, icon, weight or motion alone.
+- **Steps with no state:** a step can have no state, for a list that is
+  only ordered stages. It shows no state words and no icon, and keeps no
+  space for them: its title runs to the inline end. It is never the current
+  step.
+- **A step's own words:** a step can say its state in its own words, such as
+  "Waiting for attention" or "Not yet verified", in place of the list's
+  word for that state. Its state still sets the icon, the emphasis, the
+  colour, the current step and the polite status; only the words change.
+  Words need a state: a step with no state has no state words.
 - **Behaviour:**
   - Steps stay in the order the application gives.
   - A step can have a detail, such as what it is waiting for or why it
@@ -1645,7 +1656,8 @@ words. Behaviour not listed here follows the APG pattern.
   - The detail follows below the row, indented to the title, in
     `--armature-text-small` and `--armature-muted`.
 - **Words:** "Not started", "Current", "Running", "Done" and "Failed", each
-  a parameter. The label and each step's title are required.
+  a parameter, and each replaceable for one step by that step's own words.
+  The label and each step's title are required.
 
 ### Drop zone
 
