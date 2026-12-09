@@ -574,6 +574,10 @@ words. Behaviour not listed here follows the APG pattern.
 - **Pattern:** none. It is not interactive. Its actions are buttons.
 - **Appearance:** the title is bold text, not a heading. It has no surface or
   border of its own and takes the host's surface.
+- **Title:** optional. With a title, the explanation follows it in
+  `--armature-muted`. Without one, the explanation is the one message and
+  reads in `--armature-ink`. Neither is a heading, so an empty state never
+  changes the page's heading outline, with or without a title.
 - **Semantics:** it is never a live region. The change that emptied the
   region announces itself.
 
