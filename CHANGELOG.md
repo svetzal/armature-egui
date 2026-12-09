@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `icons::Icon::GripVertical`, Lucide's `grip-vertical` from
+  `lucide-static` 1.58.0, as Armature draws it.
 - `atoms::Timestamp`, Armature's `timestamp` atom: a moment in words, in
   UTC, as a date, a date and time (the default) or a precise time
   (`TimestampFormat`), or relative words such as "5 minutes ago" that keep

@@ -87,7 +87,7 @@ egui counterpart.
 | Atoms | `textarea` | `atoms::Input::multiline` | Multiline text of a given number of rows. |
 | Atoms | `select` | `atoms::Select` | Select-only combobox; returns the chosen index. Options can sit in named `OptionGroup`s, as `optgroup`s; `fill` takes the given width; `submits` makes Enter on the closed select submit, read from `show_output`; `invalid` draws the error border. |
 | Atoms | `select` (multiple) | `atoms::MultiSelect` | A multi-selectable list box of options the application flags as chosen; `rows` sets how many show, four unless set; `invalid` draws the error border. |
-| Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 34 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
+| Atoms | `icon` | `atoms::icon`, `icons::Icon`, `icons::Glyph` | Armature's 36 Lucide glyphs, or the application's own SVG markup, as vectors; hidden from assistive technology. |
 | Atoms | `link` | `atoms::link` | Accent, underlined words; Enter follows it, Space does not. |
 | Atoms | `menu_item` | `atoms::MenuItem` | One action in a menu; error tone; a disabled item stays focusable. |
 | Atoms | `tab` | `atoms::Tab` | One tab in a tab list: muted words, or ink with the selected cue bar when selected. |
