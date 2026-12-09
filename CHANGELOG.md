@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Changed
 
 - The arrow keys no longer move the focus between widgets, as in a
@@ -606,3 +608,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each data table heading and cell is a child of its row in the
   accessibility tree. A heading or cell that could not take the focus hung
   from the root of the tree, so macOS showed it outside the table.
+
+[Unreleased]: https://github.com/svetzal/armature-egui/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/svetzal/armature-egui/releases/tag/v0.1.0

@@ -125,12 +125,29 @@ deny warnings). Do not add `#[allow]` without a comment that says why.
 The Barlow font files in `assets/fonts/` are under the SIL Open Font License
 1.1. Keep `OFL.txt` beside them and `assets` in the package's `include` list.
 
-## Publishing
+## Releasing
 
-The crate is not yet published to crates.io. Its repository is
+Releases happen when Stacey calls them. The repository is
 `github.com/svetzal/armature-egui`; push each commit to `origin/main` after
-the gates pass. Stacey decides when to release and publish to crates.io. Do not run
-`cargo publish` without her instruction; `cargo publish --dry-run` is fine.
+the gates pass. A release publishes the crate to crates.io from GitHub
+Actions, never from a workstation:
+
+1. Run every gate in `.hone-gates.json` on the tip of `main`.
+2. In `CHANGELOG.md`, move the `[Unreleased]` entries into a new
+   `## [X.Y.Z] - YYYY-MM-DD` section, leave an empty `[Unreleased]` above
+   it, and update the compare links at the foot.
+3. Set `version` in `Cargo.toml` to `X.Y.Z` and run `cargo publish
+   --dry-run`. Commit the changelog, `Cargo.toml` and `Cargo.lock` together
+   as the version bump, and push it.
+4. Tag that commit `vX.Y.Z` and push the tag.
+5. Run `gh release create vX.Y.Z --title vX.Y.Z --notes-file <file>`, where
+   the file holds the version's changelog section.
+
+Publishing the GitHub release starts the `publish-crate` job in `ci.yml`.
+It runs after the quality gate, checks that the tag matches the version,
+and runs `cargo publish` with the `CARGO_REGISTRY_TOKEN` repository secret
+from the environment. A crate version cannot be replaced once published;
+fix a bad release with a new patch version.
 
 ## Branching
 
