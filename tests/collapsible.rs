@@ -1,6 +1,8 @@
 //! The collapsible and its disclosure button, observed through the
 //! accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -71,13 +73,11 @@ fn enter_and_space_show_and_hide_the_content_and_the_focus_stays() {
     let mut harness = accordion([false; 3]);
     button(&harness, "Returns").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(*harness.state(), [false, true, false]);
     harness.get_by_label("Return an unused item within thirty days for a refund.");
     assert!(button(&harness, "Returns").is_focused());
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Space);
     assert_eq!(*harness.state(), [false; 3]);
     assert!(button(&harness, "Returns").is_focused());
 }
@@ -105,8 +105,7 @@ fn each_button_is_a_tab_stop_and_tab_moves_into_open_content() {
         "After",
     ];
     for label in order {
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         assert!(harness.get_by_label(label).is_focused(), "Tab reaches {label}");
     }
 }

@@ -6,7 +6,10 @@ use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
-use egui::{Id, Key, Modifiers, Rect, Response, Role, Sense, Stroke, Ui, Vec2, accesskit};
+use egui::{
+    Align, FontId, Id, Key, Layout, Modifiers, Rect, Response, Role, Sense, Stroke, Ui, Vec2,
+    accesskit,
+};
 
 /// The strip a cell's content takes: inside the padding, as tall as the
 /// content and centred vertically, as Armature's cells centre theirs.
@@ -44,6 +47,48 @@ pub(super) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) 
     }
 }
 
+/// The padding inside a body cell at `density`.
+pub(super) fn cell_padding(density: Density) -> Vec2 {
+    egui::vec2(
+        foundations::SPACE_4,
+        match density {
+            Density::Default => foundations::SPACE_3,
+            Density::Compact => foundations::SPACE_CONTROL,
+        },
+    )
+}
+
+/// The `Ui` the application draws a body cell's content in: inside `strip`,
+/// a child of the cell `cell_id` in the accessibility tree, at the trailing
+/// edge for numbers, with words that neither wrap nor take clicks, in
+/// `font` (with tabular figures for numbers).
+pub(super) fn content_ui(ui: &mut Ui, cell_id: Id, strip: Rect, numeric: bool, font: FontId) -> Ui {
+    let layout = if numeric {
+        Layout::top_down(Align::Max)
+    } else {
+        Layout::top_down(Align::Min)
+    };
+    // Keyed by the row, so the application's widgets keep their ids, and
+    // their focus, when a sort, an update or rows above them opening or
+    // closing move the row.
+    let builder = egui::UiBuilder::new()
+        .scope_id(cell_id.with("content"))
+        .max_rect(strip)
+        .layout(layout)
+        .accessibility_parent(cell_id);
+    let mut content = ui.new_child(builder);
+    content.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    // A click anywhere in a cell belongs to the cell, not to its words.
+    content.style_mut().interaction.selectable_labels = false;
+    content.spacing_mut().item_spacing.y = 0.0;
+    content.style_mut().override_font_id = Some(if numeric {
+        foundations::tabular(ui, font)
+    } else {
+        font
+    });
+    content
+}
+
 /// How far the heading row of a table drawn in `table` moves down to stay
 /// in view at the top of the scroll region, as Armature's sticky headings
 /// do: as far as the table has scrolled up out of view, but not past its
@@ -54,12 +99,120 @@ pub(super) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) 
 /// egui for the focused widget's response: `Context::read_response` runs that
 /// widget's interaction, which drops its focus when a click this frame landed
 /// elsewhere, even when the click asked to focus it.
-pub(super) fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32, focus_within: bool) -> f32 {
+fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32, focus_within: bool) -> f32 {
     if focus_within {
         return 0.0;
     }
     let clip = ui.clip_rect();
     (clip.top() - table.top()).clamp(0.0, (table.height() - heading_height).max(0.0))
+}
+
+/// Where a grid's rows and cells draw this frame, with its heading row
+/// lifted to stay in view (see [`sticky_lift`]).
+pub(super) struct Placement<'g> {
+    geometry: &'g Geometry,
+    table: Rect,
+    lift: f32,
+    /// The clip of the `Ui` the table draws in, for the heading row.
+    clip: Rect,
+    /// While the headings stay in view, the body rows draw and take pointer
+    /// input only below them.
+    body_clip: Rect,
+}
+
+impl<'g> Placement<'g> {
+    /// The placement of a table laid out by `geometry` in `table`, whose
+    /// headings scroll with its rows while `focus_within`.
+    pub(super) fn new(ui: &Ui, geometry: &'g Geometry, table: Rect, focus_within: bool) -> Self {
+        let heading = geometry.row_rect(table, 0);
+        let lift = sticky_lift(ui, table, heading.height(), focus_within);
+        let clip = ui.clip_rect();
+        let mut body_clip = clip;
+        body_clip.min.y = body_clip.min.y.max(heading.bottom() + lift);
+        Self {
+            geometry,
+            table,
+            lift,
+            clip,
+            body_clip,
+        }
+    }
+
+    /// Row `row`'s rectangle; row 0, the heading row, lifted.
+    pub(super) fn row_rect(&self, row: usize) -> Rect {
+        self.lifted(row, self.geometry.row_rect(self.table, row))
+    }
+
+    /// The rectangle of row `row`'s cell in column `column` (the column's
+    /// index, not its grid column); row 0's lifted.
+    pub(super) fn cell_rect(&self, row: usize, column: usize) -> Rect {
+        let pos = Pos { row, col: column };
+        self.lifted(row, self.geometry.cell_rect(self.table, pos))
+    }
+
+    /// The clip row `row` draws in.
+    pub(super) fn clip(&self, row: usize) -> Rect {
+        if row == 0 { self.clip } else { self.body_clip }
+    }
+
+    fn lifted(&self, row: usize, rect: Rect) -> Rect {
+        if row == 0 {
+            rect.translate(egui::vec2(0.0, self.lift))
+        } else {
+            rect
+        }
+    }
+}
+
+/// The measured content sizes of a grid's cells, row by row: those the
+/// previous frame measured, which lay out this frame, and this frame's.
+pub(super) struct CellSizes {
+    id: Id,
+    stored: Vec<Vec2>,
+    measured: Vec<Vec2>,
+}
+
+impl CellSizes {
+    /// The sizes the grid `base` stored for its `count` cells, or zeros when
+    /// it has a different number of cells now.
+    pub(super) fn read(ui: &Ui, base: Id, count: usize) -> Self {
+        let id = base.with("sizes");
+        let stored: Vec<Vec2> = ui.data(|data| data.get_temp(id)).unwrap_or_default();
+        let stored = if stored.len() == count {
+            stored
+        } else {
+            vec![Vec2::ZERO; count]
+        };
+        Self {
+            id,
+            stored,
+            measured: vec![Vec2::ZERO; count],
+        }
+    }
+
+    /// The sizes the previous frame measured.
+    pub(super) fn stored(&self) -> &[Vec2] {
+        &self.stored
+    }
+
+    /// Record the size cell `index` measured this frame.
+    pub(super) fn record(&mut self, index: usize, size: Vec2) {
+        self.measured[index] = size;
+    }
+
+    /// Store this frame's sizes and, when a cell's changed, discard the
+    /// frame for `reason` so the next lays out with them.
+    pub(super) fn finish(self, ui: &Ui, reason: &'static str) {
+        let changed = self
+            .measured
+            .iter()
+            .zip(&self.stored)
+            .any(|(now, before)| (*now - *before).length() > 0.5);
+        if changed {
+            ui.data_mut(|data| data.insert_temp(self.id, self.measured));
+            ui.ctx().request_discard(reason);
+        }
+    }
 }
 
 /// Column widths and row heights, with row 0 the header row.
@@ -79,7 +232,8 @@ impl Geometry {
         available: f32,
         density: Density,
     ) -> Self {
-        let pad_x = foundations::SPACE_4 * 2.0;
+        let pad = cell_padding(density);
+        let pad_x = pad.x * 2.0;
         let mut widths: Vec<f32> = (0..columns)
             .map(|col| {
                 (0..=rows).map(|row| sizes[row * columns + col].x).fold(0.0, f32::max) + pad_x
@@ -92,9 +246,10 @@ impl Geometry {
                 *width *= scale;
             }
         }
-        let (pad_y, min_height) = match density {
-            Density::Default => (foundations::SPACE_3, foundations::ROW_HEIGHT),
-            Density::Compact => (foundations::SPACE_CONTROL, foundations::ROW_HEIGHT_COMPACT),
+        let pad_y = pad.y;
+        let min_height = match density {
+            Density::Default => foundations::ROW_HEIGHT,
+            Density::Compact => foundations::ROW_HEIGHT_COMPACT,
         };
         let heights = (0..=rows)
             .map(|row| {
@@ -180,13 +335,17 @@ pub(super) fn navigate(from: Pos, key: Key, modifiers: Modifiers, last: Pos) -> 
     }
 }
 
+/// The control that fills a cell, by row id (`None` for the header row)
+/// and column.
+pub(super) type Controls = Vec<(Option<Id>, usize, Id)>;
+
 /// The ids of a grid's cells and their focus targets.
 pub(super) struct GridIds<'a> {
     pub(super) base: Id,
     pub(super) rows: Vec<Id>,
     /// The control that fills a cell, by row id (`None` for the header row)
     /// and column, from the previous frame.
-    pub(super) controls: Vec<(Option<Id>, usize, Id)>,
+    pub(super) controls: Controls,
     pub(super) columns: &'a [Column<'a>],
     /// Whether grid column 0 is the row itself, as in a treegrid, so the
     /// columns start at grid column 1.
@@ -194,6 +353,17 @@ pub(super) struct GridIds<'a> {
 }
 
 impl GridIds<'_> {
+    /// The controls that filled the cells of the grid `base` in the
+    /// previous frame.
+    pub(super) fn stored_controls(ui: &Ui, base: Id) -> Controls {
+        ui.data(|data| data.get_temp(base.with("controls"))).unwrap_or_default()
+    }
+
+    /// Store the controls that filled the cells this frame.
+    pub(super) fn store_controls(&self, ui: &Ui, controls: Controls) {
+        ui.data_mut(|data| data.insert_temp(self.base.with("controls"), controls));
+    }
+
     pub(super) fn row_key(&self, row: usize) -> Option<Id> {
         row.checked_sub(1).map(|index| self.rows[index])
     }

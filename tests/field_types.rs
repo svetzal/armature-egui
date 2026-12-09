@@ -1,6 +1,8 @@
 //! A field's types: text-like inputs, a text area and a select, each named
 //! by its label and described by its hint and error.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, InputType};
@@ -89,8 +91,7 @@ fn choosing_in_a_select_field_returns_the_choice_and_clears_the_error() {
     let mut harness = harness().build_ui_state(size_field, 0);
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     for key in [Key::ArrowDown, Key::ArrowDown, Key::ArrowDown, Key::Enter] {
         harness.key_press(key);
     }

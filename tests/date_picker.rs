@@ -3,6 +3,10 @@
 //! a "Due date" field whose changes the application counts, today 18 March
 //! 2027, and the days from 5 March to 20 June 2027 enabled.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -12,6 +16,7 @@ use armature_egui::organisms::DatePicker;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::{press, press_with};
 use support::harness;
 
 /// The field's value and how many times the field reported a change.
@@ -55,10 +60,7 @@ fn heading(harness: &Harness<'_, Bench>) -> String {
 /// The label of the focused button: a day's number, a month button's name
 /// or "Choose date".
 fn focused(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::Button)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|button| button.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::Button)
 }
 
 fn day<'h>(harness: &'h Harness<'_, Bench>, number: u32) -> egui_kittest::Node<'h> {
@@ -67,16 +69,6 @@ fn day<'h>(harness: &'h Harness<'_, Bench>, number: u32) -> egui_kittest::Node<'
         .query_all_by_role(Role::Button)
         .find(|button| button.accesskit_node().label().as_deref() == Some(words.as_str()))
         .unwrap_or_else(|| panic!("day {number} is a button"))
-}
-
-fn press(harness: &mut Harness<'_, Bench>, key: Key) {
-    harness.key_press(key);
-    harness.run();
-}
-
-fn shift(harness: &mut Harness<'_, Bench>, key: Key) {
-    harness.key_press_modifiers(Modifiers::SHIFT, key);
-    harness.run();
 }
 
 /// Focus the calendar button and open the dialog with `key`.
@@ -214,7 +206,7 @@ fn an_input_date_before_min_opens_the_month_of_min_with_focus_on_min() {
 fn shift_page_down_in_the_dialog_stops_at_max() {
     let mut harness = picker();
     open(&mut harness, Key::Enter);
-    shift(&mut harness, Key::PageDown);
+    press_with(&mut harness, Modifiers::SHIFT, Key::PageDown);
     assert_eq!(heading(&harness), "June 2027");
     assert_eq!(focused(&harness).as_deref(), Some("20"));
 }
@@ -355,11 +347,11 @@ fn tab_and_shift_tab_wrap_inside_the_dialog() {
     assert_eq!(focused(&harness).as_deref(), Some("Next month"));
     press(&mut harness, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("18"));
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Next month"));
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Previous month"));
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("18"));
 }
 
@@ -367,7 +359,7 @@ fn tab_and_shift_tab_wrap_inside_the_dialog() {
 fn the_month_buttons_keep_focus_and_the_dialog_open() {
     let mut harness = picker();
     open(&mut harness, Key::Enter);
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     press(&mut harness, Key::Enter);
     assert_eq!(heading(&harness), "April 2027");
     assert_eq!(focused(&harness).as_deref(), Some("Next month"));

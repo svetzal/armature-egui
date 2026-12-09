@@ -677,19 +677,16 @@ fn draw_row<K: Clone + Eq + Hash>(
 ) -> Response {
     let p = drawing.p;
     let width = ui.available_width();
-    let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    let format = egui::TextFormat {
-        line_height: Some(line),
-        font_id: egui::FontId::proportional(foundations::TEXT_BASE),
-        color: p.ink,
-        ..Default::default()
-    };
-    let mut job = egui::text::LayoutJob::single_section(node.words.clone(), format);
-    job.wrap.max_width = (width - words_start(level) - foundations::SPACE_2).max(0.0);
-    let galley = ui.painter().layout_job(job);
-    // A row count is small, so it is exact as a float.
-    #[allow(clippy::cast_precision_loss)]
-    let lines = galley.rows.len() as f32 * line;
+    let foundations::TextBlock {
+        galley,
+        height: lines,
+    } = foundations::text_block(
+        ui,
+        &node.words,
+        egui::FontId::proportional(foundations::TEXT_BASE),
+        p.ink,
+        (width - words_start(level) - foundations::SPACE_2).max(0.0),
+    );
     let height = (lines + foundations::SPACE_1 * 2.0).max(foundations::target_size(ui));
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
     // One node is the Tab stop; the tree moves the focus between the rest.

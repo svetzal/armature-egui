@@ -1,6 +1,8 @@
 //! Armature's split with a separator, as its contract section "Split with a
 //! separator" sets it: the APG Window Splitter between a split's panes.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -10,6 +12,7 @@ use egui::epaint::Shape;
 use egui::{Event, Key, Modifiers, PointerButton, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// The application: the value it keeps, and the values the split reported.
@@ -59,13 +62,6 @@ fn separator<'h>(harness: &'h Harness<'_, Bench>) -> egui_kittest::Node<'h> {
 
 fn value(harness: &Harness<'_, Bench>) -> Option<f64> {
     separator(harness).accesskit_node().numeric_value()
-}
-
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
 }
 
 fn focus_separator(harness: &mut Harness<'_, Bench>) {
@@ -137,8 +133,7 @@ fn the_separator_is_one_tab_stop_between_the_panes() {
     assert!(separator(&harness).is_focused());
     press(&mut harness, &[Key::Tab]);
     assert!(harness.get_by_label("Second pane").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(separator(&harness).is_focused());
 }
 
@@ -187,8 +182,7 @@ fn no_other_key_moves_it() {
             Key::Enter,
         ],
     );
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowLeft);
     assert_eq!(value(&harness), Some(50.0));
     assert_eq!(harness.state().reports, [] as [u8; 0]);
     assert!(separator(&harness).is_focused());

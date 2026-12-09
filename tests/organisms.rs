@@ -1,5 +1,9 @@
 //! Organisms other than the data table, and the confirm dialog they open, observed through the accessibility tree.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -13,6 +17,7 @@ use egui::accesskit::{HasPopup, Live};
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press;
 use support::harness;
 
 #[test]
@@ -105,15 +110,7 @@ fn trigger<'h>(harness: &'h Harness<'_, Activated>) -> egui_kittest::Node<'h> {
 }
 
 fn focused_item(harness: &Harness<'_, Activated>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::MenuItem)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|item| item.accesskit_node().label())
-}
-
-fn press(harness: &mut Harness<'_, Activated>, key: Key) {
-    harness.key_press(key);
-    harness.run();
+    focus::focused_label_with_role(harness, Role::MenuItem)
 }
 
 fn open_with(harness: &mut Harness<'_, Activated>, key: Key) {
@@ -259,8 +256,7 @@ fn tab_and_shift_tab_close_the_menu_and_move_on_from_the_trigger() {
 
     open_with(&mut harness, Key::Enter);
     press(&mut harness, Key::ArrowDown);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.query_by_role(Role::Menu).is_none());
     assert!(harness.get_by_label("Before").is_focused());
 }
@@ -406,10 +402,8 @@ fn trees_harness() -> Harness<'static, Trees> {
 fn ask_to_remove_birch(harness: &mut Harness<'_, Trees>) {
     harness.get_by_role_and_label(Role::Button, "Actions for Birch").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(harness, Key::Enter);
+    press(harness, Key::Enter);
 }
 
 #[test]
@@ -435,17 +429,13 @@ fn tab_and_shift_tab_wrap_inside_the_dialog() {
     let focused = |h: &Harness<'_, Trees>, name: &str| {
         h.get_by_role_and_label(Role::Button, name).is_focused()
     };
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(focused(&harness, "Remove"));
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(focused(&harness, "Cancel"), "Tab wraps to the first control");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(focused(&harness, "Remove"), "Shift+Tab wraps to the last control");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(focused(&harness, "Cancel"));
 }
 
@@ -463,8 +453,7 @@ fn the_page_behind_the_dialog_takes_no_input() {
 fn escape_cancels_and_returns_focus_to_the_opener() {
     let mut harness = trees_harness();
     ask_to_remove_birch(&mut harness);
-    harness.key_press(Key::Escape);
-    harness.run();
+    press(&mut harness, Key::Escape);
     assert_eq!(harness.state().status, "Kept Birch.");
     assert!(harness.query_by_role(Role::AlertDialog).is_none());
     assert!(harness.get_by_role_and_label(Role::Button, "Actions for Birch").is_focused());
@@ -474,8 +463,7 @@ fn escape_cancels_and_returns_focus_to_the_opener() {
 fn cancel_keeps_the_tree_and_returns_focus_to_the_opener() {
     let mut harness = trees_harness();
     ask_to_remove_birch(&mut harness);
-    harness.key_press(Key::Space);
-    harness.run();
+    press(&mut harness, Key::Space);
     assert_eq!(harness.state().names, ["Alder", "Birch", "Cedar"]);
     assert!(harness.get_by_role_and_label(Role::Button, "Actions for Birch").is_focused());
 }
@@ -484,10 +472,8 @@ fn cancel_keeps_the_tree_and_returns_focus_to_the_opener() {
 fn confirm_removes_the_tree_and_focus_goes_to_the_named_return_target() {
     let mut harness = trees_harness();
     ask_to_remove_birch(&mut harness);
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Tab);
+    press(&mut harness, Key::Enter);
     assert_eq!(harness.state().status, "Removed Birch.");
     assert_eq!(harness.state().names, ["Alder", "Cedar"]);
     assert!(harness.query_by_role(Role::AlertDialog).is_none());
@@ -645,11 +631,9 @@ fn dismissing_from_the_button_clears_the_kind_and_returns_the_focus() {
     let mut harness = toast_harness(saved());
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Dismiss").is_focused(), "the button is the next Tab stop");
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Enter);
     assert_eq!(harness.state().cleared, [ToastKind::Success]);
     assert!(harness.query_by_role_and_label(Role::Label, "Saved.").is_none());
     assert!(harness.get_by_label("Before").is_focused());
@@ -660,22 +644,18 @@ fn a_focused_dismiss_keeps_the_focus_when_toasts_arrive_above_it() {
     let mut harness = toast_harness(saved());
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     let flash = harness.state_mut();
     flash.error = Some("Not saved.".to_owned());
     flash.warning = Some("Saving slowly.".to_owned());
     harness.run();
     harness.run();
-    let focused: Vec<_> = harness
-        .get_all_by_role_and_label(Role::Button, "Dismiss")
-        .filter(egui_kittest::Node::is_focused)
-        .collect();
-    assert_eq!(focused.len(), 1, "one Dismiss keeps the focus");
+    let focused = focus::focused(&harness).expect("one Dismiss keeps the focus");
+    assert_eq!(focused.accesskit_node().role(), Role::Button);
+    assert_eq!(focused.accesskit_node().label().as_deref(), Some("Dismiss"));
     let saved = harness.get_by_role_and_label(Role::Label, "Saved.").rect();
-    assert!(focused[0].rect().top() < saved.bottom() && focused[0].rect().bottom() > saved.top());
-    harness.key_press(Key::Enter);
-    harness.run();
+    assert!(focused.rect().top() < saved.bottom() && focused.rect().bottom() > saved.top());
+    press(&mut harness, Key::Enter);
     assert_eq!(harness.state().cleared, [ToastKind::Success], "the success toast's button");
     assert!(harness.get_by_label("Before").is_focused());
 }
@@ -856,14 +836,11 @@ fn rename_harness(with_field: bool) -> Harness<'static, Renaming> {
 fn open_rename(harness: &mut Harness<'_, Renaming>) {
     harness.get_by_label("Rename").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(harness, Key::Enter);
 }
 
 fn focused_label<State>(harness: &Harness<'_, State>) -> Option<String> {
-    harness
-        .query_all(egui_kittest::kittest::By::new())
-        .find(egui_kittest::Node::is_focused)
+    focus::focused(harness)
         .and_then(|node| node.accesskit_node().label().or_else(|| node.accesskit_node().value()))
 }
 
@@ -920,16 +897,13 @@ fn tab_and_shift_tab_wrap_inside_the_dialog_and_the_page_takes_no_input() {
     open_rename(&mut harness);
     let mut seen = Vec::new();
     for _ in 0..4 {
-        harness.key_press(Key::Tab);
-        harness.run();
+        press(&mut harness, Key::Tab);
         seen.push(focused_label(&harness).unwrap_or_default());
     }
     assert_eq!(seen, ["Cancel", "Save", "Close", ""], "wraps to Close, then the text input");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Close"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_label(&harness).as_deref(), Some("Save"), "Shift+Tab wraps to the last");
     harness.get_by_label("Elsewhere").click();
     harness.run();
@@ -1021,13 +995,11 @@ fn sheet_harness() -> Harness<'static, Browsing> {
 fn activate(harness: &mut Harness<'_, Browsing>, label: &str) {
     harness.get_by_label(label).focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(harness, Key::Enter);
 }
 
 fn tab(harness: &mut Harness<'_, Browsing>, modifiers: Modifiers) -> Option<String> {
-    harness.key_press_modifiers(modifiers, Key::Tab);
-    harness.run();
+    keys::press_with(harness, modifiers, Key::Tab);
     focused_label(harness)
 }
 
@@ -1075,13 +1047,11 @@ fn non_modal_sheet_lets_tab_leave_it_in_the_page_order() {
 fn escape_closes_a_non_modal_sheet_only_while_the_focus_is_in_it() {
     let mut harness = sheet_harness();
     activate(&mut harness, "Birch");
-    harness.key_press(Key::Escape);
-    harness.run();
+    press(&mut harness, Key::Escape);
     assert_eq!(harness.state().selected, Some("Birch"), "the focus was in the page");
     harness.get_by_label("Read more").focus();
     harness.run();
-    harness.key_press(Key::Escape);
-    harness.run();
+    press(&mut harness, Key::Escape);
     harness.run();
     assert_eq!(harness.state().selected, None);
     assert_eq!(focused_label(&harness).as_deref(), Some("Birch"), "back to the opener");
@@ -1114,8 +1084,7 @@ fn modal_sheet_dims_the_page_holds_the_focus_and_gives_it_back() {
     harness.get_by_label("Alder").click();
     harness.run();
     assert_eq!(harness.state().selected, None, "the page takes no input");
-    harness.key_press(Key::Escape);
-    harness.run();
+    press(&mut harness, Key::Escape);
     harness.run();
     assert!(!harness.state().filters_open);
     assert_eq!(focused_label(&harness).as_deref(), Some("Filters"));
@@ -1184,8 +1153,7 @@ fn non_modal_sheet_gives_the_focus_to_return_focus_when_the_opener_is_gone() {
     );
     harness.get_by_label("Inspect").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    press(&mut harness, Key::Enter);
     harness.get_by_label("Close").focus();
     harness.run();
     harness.state_mut().opener = false;
@@ -1257,15 +1225,11 @@ fn tabs_harness() -> Harness<'static, Tabbing> {
 
 /// The focused tab's words; `None` when the focus is not on a tab.
 fn focused_tab<State>(harness: &Harness<'_, State>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::Tab)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|node| node.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::Tab)
 }
 
 fn key(harness: &mut Harness<'_, Tabbing>, key: Key) -> Option<String> {
-    harness.key_press(key);
-    harness.run();
+    press(harness, key);
     focused_tab(harness)
 }
 
@@ -1332,8 +1296,7 @@ fn the_tab_list_is_one_tab_stop_and_tab_moves_into_the_panel() {
     key(&mut harness, Key::Tab);
     let panel = harness.get_all_by_role(Role::TabPanel).next().map(|panel| panel.is_focused());
     assert_eq!(panel, Some(true), "the panel takes the focus");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_tab(&harness).as_deref(), Some("Overview"));
 }
 
@@ -1357,8 +1320,7 @@ fn arrows_move_the_focus_and_wrap_without_selecting() {
             .next()
             .is_some_and(|panel| panel.is_focused())
     );
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused_tab(&harness).as_deref(), Some("Overview"), "back on the selected tab");
 }
 
@@ -1464,14 +1426,12 @@ fn an_inspector_is_no_tab_stop_until_asked_to_take_the_focus() {
     let mut harness = inspector_harness();
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Edit").is_focused(), "Tab passes the region");
     *harness.state_mut() = true;
     harness.run();
     assert!(harness.get_by_role(Role::Complementary).is_focused());
-    harness.key_press(Key::Tab);
-    harness.run();
+    press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Edit").is_focused(), "Tab goes on into the details");
 }
 

@@ -1,5 +1,7 @@
 //! The searchable list with details, driven as a person would drive it.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::templates::{ListInspector, ListInspectorIntent, ListItem};
@@ -179,12 +181,10 @@ fn rows_are_a_single_tab_stop_that_lands_on_the_first_row() {
     let mut harness = window(App::new(&RECORDS));
     harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused_row(&harness).as_deref(), Some("Alder"));
     assert_eq!(harness.state().selected, None, "Tab focuses without selecting");
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused_row(&harness), None, "a second Tab leaves the list");
 }
 
@@ -195,11 +195,9 @@ fn tab_lands_on_the_selected_row_and_shift_tab_leaves_the_list() {
     harness.run();
     harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert_eq!(focused_row(&harness).as_deref(), Some("Cedar"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::TextInput, "Search records").is_focused());
 }
 
@@ -208,15 +206,12 @@ fn arrows_move_the_focus_and_the_selection_follows() {
     let mut harness = window(App::new(&RECORDS));
     harness.get_by_role_and_label(Role::ListBoxOption, "Alder").click();
     harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     assert_eq!(focused_row(&harness).as_deref(), Some("Birch"));
     assert_eq!(harness.state().selected, Some(2));
     harness.get_by_label("Selected: Birch");
-    harness.key_press(Key::ArrowDown);
-    harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(focused_row(&harness).as_deref(), Some("Birch"));
     assert_eq!(harness.state().selected, Some(2));
 }
@@ -226,12 +221,10 @@ fn home_and_end_go_to_the_first_and_last_rows() {
     let mut harness = window(App::new(&RECORDS));
     harness.get_by_role_and_label(Role::ListBoxOption, "Birch").click();
     harness.run();
-    harness.key_press(Key::End);
-    harness.run();
+    keys::press(&mut harness, Key::End);
     assert_eq!(focused_row(&harness).as_deref(), Some("Douglas fir"));
     assert_eq!(harness.state().selected, Some(4));
-    harness.key_press(Key::Home);
-    harness.run();
+    keys::press(&mut harness, Key::Home);
     assert_eq!(focused_row(&harness).as_deref(), Some("Alder"));
     assert_eq!(harness.state().selected, Some(1));
 }
@@ -241,13 +234,10 @@ fn arrows_stop_at_the_ends_without_wrapping() {
     let mut harness = window(App::new(&RECORDS));
     harness.get_by_role_and_label(Role::ListBoxOption, "Douglas fir").click();
     harness.run();
-    harness.key_press(Key::ArrowDown);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowDown);
     assert_eq!(focused_row(&harness).as_deref(), Some("Douglas fir"));
-    harness.key_press(Key::Home);
-    harness.run();
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::Home);
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(focused_row(&harness).as_deref(), Some("Alder"));
     assert_eq!(harness.state().selected, Some(1));
 }
@@ -257,10 +247,8 @@ fn enter_and_space_select_the_focused_row() {
     let mut harness = window(App::new(&RECORDS));
     harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::Space);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
+    keys::press(&mut harness, Key::Space);
     assert_eq!(harness.state().selected, Some(1));
 }
 
@@ -518,18 +506,15 @@ fn with_details(title: &'static str, skip: Option<&'static str>) -> Harness<'sta
 #[test]
 fn the_skip_link_comes_first_and_moves_the_focus_to_the_details_region() {
     let mut harness = with_details("Record details", None);
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_role_and_label(Role::Link, "Skip to Record details").is_focused());
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     let region = harness.get_by_role(Role::Complementary);
     assert!(region.is_focused(), "the details region takes the focus");
     let heading = harness.get_by_role_and_label(Role::Heading, "Record details");
     let names: Vec<_> = region.accesskit_node().labelled_by().map(|node| node.id()).collect();
     assert_eq!(names, [heading.accesskit_node().id()], "named by its heading");
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Edit").is_focused(), "Tab goes on into the details");
 }
 
@@ -538,8 +523,7 @@ fn the_details_region_is_no_tab_stop_of_its_own() {
     let mut harness = with_details("Record details", None);
     // The skip link, the search, the list, then the details' own control.
     for _ in 0..4 {
-        harness.key_press(Key::Tab);
-        harness.run();
+        keys::press(&mut harness, Key::Tab);
         assert!(!harness.get_by_role(Role::Complementary).is_focused());
     }
     assert!(harness.get_by_label("Edit").is_focused());
@@ -604,11 +588,9 @@ fn toolbar_actions_sit_at_its_trailing_end_after_the_count() {
     assert!((add.right() - (column_end - 16.0)).abs() < 0.5, "{add:?}");
     harness.get_by_role_and_label(Role::TextInput, "Search records").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Add tree").is_focused(), "after the search");
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(*harness.state(), 1);
 }
 
@@ -635,7 +617,6 @@ fn the_focused_row_keeps_the_focus_when_rows_arrive_above_it() {
     harness.run();
     assert_eq!(focused_row(&harness).as_deref(), Some("Birch"));
     assert_eq!(harness.state().selected, Some(2));
-    harness.key_press(Key::ArrowUp);
-    harness.run();
+    keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(focused_row(&harness).as_deref(), Some("Alder"), "the keys go on from Birch");
 }

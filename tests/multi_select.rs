@@ -1,6 +1,8 @@
 //! The multi-select list box, Armature's `select` with `multiple`, observed
 //! through the accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MultiSelect, label};
@@ -9,6 +11,7 @@ use egui::accesskit::Invalid;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_with as press;
 use support::harness;
 
 const TREES: [&str; 6] = ["Alder", "Birch", "Cedar", "Douglas fir", "Elm", "Fir"];
@@ -49,13 +52,7 @@ fn chosen(names: &[&str]) -> [bool; 6] {
 fn tab_in(harness: &mut Harness<'_, Bench>) {
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-}
-
-fn press(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) {
-    harness.key_press_modifiers(modifiers, key);
-    harness.run();
+    keys::press(harness, Key::Tab);
 }
 
 /// The words of the list box's active descendant, the option with the

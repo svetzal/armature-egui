@@ -2,6 +2,8 @@
 //! it: the APG Combobox with a listbox popup, list autocomplete and manual
 //! selection.
 
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -13,6 +15,7 @@ use egui::epaint::Shape;
 use egui::{Event, Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::{press_each as press, press_with};
 use support::harness;
 
 const TREES: [(&str, &str); 12] = [
@@ -104,18 +107,6 @@ fn focus(harness: &mut Harness<'_, Bench>) {
 
 fn type_words(harness: &mut Harness<'_, Bench>, text: &str) {
     harness.event(Event::Text(text.to_owned()));
-    harness.run();
-}
-
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
-fn press_with(harness: &mut Harness<'_, Bench>, modifiers: Modifiers, key: Key) {
-    harness.key_press_modifiers(modifiers, key);
     harness.run();
 }
 
@@ -435,8 +426,7 @@ fn leaving_shows_the_chosen_words_again() {
     let mut harness = typed("c");
     press(&mut harness, &[Key::ArrowDown, Key::Enter]);
     type_words(&mut harness, "x");
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(words(&harness), "Cedar");
     assert_eq!(chosen(&harness), Some("Cedar"));
     assert_eq!(harness.state().changes, 1);
@@ -506,8 +496,7 @@ fn the_clear_button_is_not_a_tab_stop() {
     let mut harness = typed("e");
     press(&mut harness, &[Key::Tab]);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(in_input(&harness));
 }
 
@@ -766,8 +755,7 @@ fn escape_is_the_comboboxs_only_while_it_closes_or_clears_and_then_passes_to_the
     harness.event(Event::Text("a".to_owned()));
     harness.run();
     let escape = |harness: &mut Harness<'_, (Option<ComboboxOption<usize>>, usize)>| {
-        harness.key_press(Key::Escape);
-        harness.run();
+        keys::press(harness, Key::Escape);
         harness.state().1
     };
     assert_eq!(escape(&mut harness), 0, "the first closes the popup");

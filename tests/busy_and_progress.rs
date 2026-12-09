@@ -1,6 +1,8 @@
 //! The spinner, the busy button and progress, observed through the
 //! accessibility tree.
 
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::atoms::{self, Button, ButtonVariant, Progress, Spinner};
@@ -25,8 +27,7 @@ fn a_spinner_is_a_polite_status_named_loading_that_takes_no_focus() {
     assert!(shown.rect().width() > 16.0 + 6.0, "the words show beside the ring");
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("After").is_focused(), "Tab passes the spinners");
 }
 
@@ -63,15 +64,13 @@ fn a_busy_button_ignores_clicks_enter_and_space_and_keeps_the_focus() {
     let mut harness = export(false);
     harness.get_by_label("Export records").focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().1, 1, "the idle button starts the action");
     harness.state_mut().0 = true;
     harness.run();
     assert!(harness.get_by_label("Export records").is_focused(), "focus stays through busy");
     for key in [Key::Enter, Key::Space] {
-        harness.key_press(key);
-        harness.run();
+        keys::press(&mut harness, key);
     }
     harness.get_by_label("Export records").click();
     harness.run();
@@ -89,8 +88,7 @@ fn a_busy_button_stays_a_tab_stop() {
     });
     harness.get_by_label("Before").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    keys::press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Export records").is_focused());
 }
 

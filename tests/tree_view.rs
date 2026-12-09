@@ -1,6 +1,10 @@
 //! Armature's tree view, as its contract section "Tree view" sets it: the
 //! APG Tree View, single-select or multi-select, with a roving Tab stop.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::foundations::{self, Theme};
@@ -9,6 +13,7 @@ use egui::epaint::Shape;
 use egui::{Event, Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 use support::harness;
 
 /// The tree's state, the parents it asked to load, how many times it
@@ -82,13 +87,6 @@ fn bench(expanded: &[u32], selected: &[u32], multi: bool) -> Harness<'static, Be
     harness
 }
 
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
 fn type_char(harness: &mut Harness<'_, Bench>, typed: &str) {
     harness.event(Event::Text(typed.to_owned()));
     harness.run();
@@ -102,10 +100,7 @@ fn tab_in(harness: &mut Harness<'_, Bench>) {
 }
 
 fn focused(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::TreeItem)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|item| item.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::TreeItem)
 }
 
 fn item<'h>(harness: &'h Harness<'_, Bench>, words: &'h str) -> egui_kittest::Node<'h> {
@@ -156,11 +151,9 @@ fn tab_lands_on_the_first_node_when_none_is_selected_and_then_leaves() {
     assert_eq!(focused(&harness).as_deref(), Some("Fruit"));
     press(&mut harness, &[Key::Tab]);
     assert!(harness.get_by_label("After").is_focused());
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Fruit"));
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Before").is_focused());
 }
 
@@ -193,8 +186,7 @@ fn tab_returns_to_the_selected_node_after_the_focus_moved_away() {
     let mut harness = bench(&[], &[7], false);
     tab_in(&mut harness);
     press(&mut harness, &[Key::ArrowDown, Key::ArrowDown, Key::ArrowDown, Key::Tab]);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert_eq!(focused(&harness).as_deref(), Some("Herb"));
 }
 
@@ -307,14 +299,11 @@ fn space_and_enter_toggle_in_a_multi_select_tree() {
 fn shift_arrows_move_and_toggle_the_node_they_reach() {
     let mut harness = bench(&[], &[], true);
     tab_in(&mut harness);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowDown);
-    harness.run();
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowDown);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowDown);
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowDown);
     assert_eq!(focused(&harness).as_deref(), Some("Herb"));
     assert_eq!(selected(&harness), [6, 7]);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowUp);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowUp);
     assert_eq!(focused(&harness).as_deref(), Some("Grain"));
     assert_eq!(selected(&harness), [7]);
 }
@@ -324,8 +313,7 @@ fn shift_space_selects_from_the_last_toggled_node_to_the_focus() {
     let mut harness = bench(&[1], &[], true);
     tab_in(&mut harness);
     press(&mut harness, &[Key::ArrowDown, Key::Space, Key::End]);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Space);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Space);
     assert_eq!(selected(&harness), [2, 3, 6, 7, 8]);
 }
 
@@ -333,11 +321,9 @@ fn shift_space_selects_from_the_last_toggled_node_to_the_focus() {
 fn ctrl_a_selects_every_visible_node_then_unselects_them_all() {
     let mut harness = bench(&[], &[], true);
     tab_in(&mut harness);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::A);
     assert_eq!(selected(&harness), [1, 6, 7, 8]);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::A);
     assert_eq!(selected(&harness), [] as [u32; 0]);
 }
 
@@ -345,10 +331,8 @@ fn ctrl_a_selects_every_visible_node_then_unselects_them_all() {
 fn a_single_select_tree_ignores_the_multi_select_keys() {
     let mut harness = bench(&[], &[], false);
     tab_in(&mut harness);
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    harness.run();
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::ArrowDown);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::A);
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::ArrowDown);
     assert_eq!(selected(&harness), [] as [u32; 0]);
     assert_eq!(focused(&harness).as_deref(), Some("Fruit"));
 }

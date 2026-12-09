@@ -1,5 +1,7 @@
 //! Armature's conversation, as its contract section "Conversation" sets it.
 
+#[path = "support/keys.rs"]
+mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
@@ -13,6 +15,7 @@ use egui::epaint::Shape;
 use egui::{Key, Modifiers, Rect, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::press_each as press;
 
 /// The window's height; the log is at most 60% of it.
 const WINDOW: f32 = 800.0;
@@ -128,13 +131,6 @@ fn focus_log(harness: &mut Harness<'_, Chat>) {
     harness.run();
 }
 
-fn press(harness: &mut Harness<'_, Chat>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
 #[test]
 fn the_log_is_a_named_focusable_polite_live_region_and_one_tab_stop() {
     let mut harness = chat(3);
@@ -224,8 +220,7 @@ fn up_and_down_scroll_a_line_and_the_page_keys_and_space_a_page() {
     assert_near(message(&harness, 1).top(), start);
     press(&mut harness, &[Key::Space]);
     assert_near(message(&harness, 1).top(), start - page);
-    harness.key_press_modifiers(Modifiers::SHIFT, Key::Space);
-    harness.run();
+    keys::press_with(&mut harness, Modifiers::SHIFT, Key::Space);
     assert_near(message(&harness, 1).top(), start);
     assert!(harness.get_by_role(Role::Log).is_focused(), "the arrows keep the focus");
 }
@@ -373,8 +368,7 @@ fn the_empty_and_jump_words_can_be_changed() {
     harness.run();
     harness.get_by_role(Role::Log).focus();
     harness.run();
-    harness.key_press(Key::Home);
-    harness.run();
+    keys::press(&mut harness, Key::Home);
     assert!(harness.query_by_label("Latest").is_some());
     *harness.state_mut() = 31;
     harness.run();

@@ -728,19 +728,11 @@ pub(crate) fn disclosure_in(
     let p = foundations::palette(ui);
     let enabled = ui.is_enabled();
     let ink = if enabled { p.ink } else { p.muted };
-    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-    let format = egui::TextFormat {
-        line_height: Some(line),
-        font_id: font,
-        color: ink,
-        ..Default::default()
-    };
-    let mut job = egui::text::LayoutJob::single_section(words.to_owned(), format);
-    job.wrap.max_width = (ui.available_width() - DISCLOSURE_INDENT - foundations::SPACE_2).max(0.0);
-    let galley = ui.painter().layout_job(job);
-    // A row count is small, so it is exact as a float.
-    #[allow(clippy::cast_precision_loss)]
-    let lines = galley.rows.len() as f32 * line;
+    let wrap = (ui.available_width() - DISCLOSURE_INDENT - foundations::SPACE_2).max(0.0);
+    let foundations::TextBlock {
+        galley,
+        height: lines,
+    } = foundations::text_block(ui, words, font, ink, wrap);
     let height = (lines + foundations::SPACE_CONTROL * 2.0).max(foundations::target_size(ui));
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
@@ -1044,12 +1036,27 @@ impl egui::Widget for Paragraph<'_> {
     }
 }
 
-/// How a text control is named for assistive technology.
+/// How a control ([`Input`], [`Select`], [`MultiSelect`]) is named for
+/// assistive technology.
 #[derive(Clone, Copy, Debug)]
-enum ControlName<'a> {
+enum AccessibleName<'a> {
     None,
     LabelledBy(egui::Id),
     Words(&'a str),
+}
+
+impl AccessibleName<'_> {
+    /// Name the control whose response is `response`.
+    fn apply(self, ui: &Ui, response: Response) -> Response {
+        match self {
+            Self::LabelledBy(label) => response.labelled_by(label),
+            Self::Words(name) => {
+                ui.ctx().accesskit_node_builder(response.id, |node| node.set_label(name));
+                response
+            }
+            Self::None => response,
+        }
+    }
 }
 
 /// A single-line text control: Armature's `input` atom.
@@ -1065,7 +1072,7 @@ enum ControlName<'a> {
 pub struct Input<'a> {
     id_salt: IdSalt,
     value: &'a mut String,
-    name: ControlName<'a>,
+    name: AccessibleName<'a>,
     placeholder: Option<&'a str>,
     kind: InputType,
     bounds: Bounds<'a>,
@@ -1224,7 +1231,7 @@ impl<'a> Input<'a> {
         Self {
             id_salt: IdSalt::new(id_salt),
             value,
-            name: ControlName::None,
+            name: AccessibleName::None,
             placeholder: None,
             kind: InputType::Text,
             bounds: Bounds::default(),
@@ -1245,13 +1252,13 @@ impl<'a> Input<'a> {
 
     /// Name the input by a visible label, such as one from [`label`].
     pub fn labelled_by(mut self, label: egui::Id) -> Self {
-        self.name = ControlName::LabelledBy(label);
+        self.name = AccessibleName::LabelledBy(label);
         self
     }
 
     /// Name the input for assistive technology only.
     pub fn accessible_name(mut self, name: &'a str) -> Self {
-        self.name = ControlName::Words(name);
+        self.name = AccessibleName::Words(name);
         self
     }
 
@@ -1416,14 +1423,7 @@ impl egui::Widget for Input<'_> {
         if input_type != InputType::Text {
             type_node(ui, response.id, input_type, self.value, self.bounds);
         }
-        let response = match self.name {
-            ControlName::LabelledBy(label) => response.labelled_by(label),
-            ControlName::Words(name) => {
-                ui.ctx().accesskit_node_builder(response.id, |node| node.set_label(name));
-                response
-            }
-            ControlName::None => response,
-        };
+        let response = self.name.apply(ui, response);
         if self.invalid {
             ui.painter().rect_stroke(
                 response.rect,
@@ -1692,28 +1692,6 @@ fn select_keys(
     state
 }
 
-/// How a [`Select`] is named for assistive technology.
-#[derive(Clone, Copy, Debug)]
-enum SelectName<'a> {
-    None,
-    LabelledBy(egui::Id),
-    Words(&'a str),
-}
-
-impl SelectName<'_> {
-    /// Name the control whose response is `response`.
-    fn apply(self, ui: &Ui, response: Response) -> Response {
-        match self {
-            Self::LabelledBy(label) => response.labelled_by(label),
-            Self::Words(name) => {
-                ui.ctx().accesskit_node_builder(response.id, |node| node.set_label(name));
-                response
-            }
-            Self::None => response,
-        }
-    }
-}
-
 /// A select-only combobox: Armature's `select` atom. One option of several
 /// is chosen; the application owns which.
 ///
@@ -1746,7 +1724,7 @@ pub struct Select<'a> {
     id_salt: IdSalt,
     options: &'a [&'a str],
     chosen: usize,
-    name: SelectName<'a>,
+    name: AccessibleName<'a>,
     height: SelectHeight,
     groups: &'a [OptionGroup<'a>],
     fill: bool,
@@ -1795,7 +1773,7 @@ impl<'a> Select<'a> {
             id_salt: IdSalt::new(id_salt),
             options,
             chosen,
-            name: SelectName::None,
+            name: AccessibleName::None,
             height: SelectHeight::Control,
             groups: &[],
             fill: false,
@@ -1814,13 +1792,13 @@ impl<'a> Select<'a> {
 
     /// Name the select by a visible label, such as one from [`label`].
     pub fn labelled_by(mut self, label: egui::Id) -> Self {
-        self.name = SelectName::LabelledBy(label);
+        self.name = AccessibleName::LabelledBy(label);
         self
     }
 
     /// Name the select for assistive technology only.
     pub fn accessible_name(mut self, name: &'a str) -> Self {
-        self.name = SelectName::Words(name);
+        self.name = AccessibleName::Words(name);
         self
     }
 
@@ -2017,7 +1995,7 @@ pub struct MultiSelect<'a> {
     id_salt: IdSalt,
     options: &'a [&'a str],
     selected: &'a mut [bool],
-    name: SelectName<'a>,
+    name: AccessibleName<'a>,
     rows: usize,
     invalid: bool,
 }
@@ -2030,7 +2008,7 @@ impl<'a> MultiSelect<'a> {
             id_salt: IdSalt::new(id_salt),
             options,
             selected,
-            name: SelectName::None,
+            name: AccessibleName::None,
             rows: 4,
             invalid: false,
         }
@@ -2038,13 +2016,13 @@ impl<'a> MultiSelect<'a> {
 
     /// Name the list box by a visible label, such as one from [`label`].
     pub fn labelled_by(mut self, label: egui::Id) -> Self {
-        self.name = SelectName::LabelledBy(label);
+        self.name = AccessibleName::LabelledBy(label);
         self
     }
 
     /// Name the list box for assistive technology only.
     pub fn accessible_name(mut self, name: &'a str) -> Self {
-        self.name = SelectName::Words(name);
+        self.name = AccessibleName::Words(name);
         self
     }
 

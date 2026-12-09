@@ -3,6 +3,10 @@
 //! March 2027, today 18 March, the days from 5 March to 20 June 2027 enabled,
 //! the week starting on Sunday, nothing chosen yet.
 
+#[path = "support/focus.rs"]
+mod focus;
+#[path = "support/keys.rs"]
+mod keys;
 mod support;
 
 use armature_egui::dates::{self, Date, Month, Weekday};
@@ -12,6 +16,7 @@ use egui::epaint::Shape;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use keys::{press_each as press, press_with};
 use support::harness;
 
 /// The month shown, the chosen day, and how many times a day was chosen.
@@ -59,28 +64,13 @@ fn heading(harness: &Harness<'_, Bench>) -> String {
 }
 
 fn focused_day(harness: &Harness<'_, Bench>) -> Option<String> {
-    harness
-        .query_all_by_role(Role::Button)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|button| button.accesskit_node().label())
+    focus::focused_label_with_role(harness, Role::Button)
 }
 
 fn focus_day(harness: &mut Harness<'_, Bench>, number: u32, keys: &[Key]) {
     day(harness, number).focus();
     harness.run();
     press(harness, keys);
-}
-
-fn press(harness: &mut Harness<'_, Bench>, keys: &[Key]) {
-    for key in keys {
-        harness.key_press(*key);
-        harness.run();
-    }
-}
-
-fn shift(harness: &mut Harness<'_, Bench>, key: Key) {
-    harness.key_press_modifiers(Modifiers::SHIFT, key);
-    harness.run();
 }
 
 fn chosen(harness: &Harness<'_, Bench>) -> Option<String> {
@@ -178,7 +168,7 @@ fn previous_next_and_the_grid_are_three_tab_stops_the_grid_on_today() {
     assert!(harness.get_by_label("Next month").is_focused());
     press(&mut harness, &[Key::Tab]);
     assert_eq!(focused_day(&harness).as_deref(), Some("18"));
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Next month").is_focused());
     press(&mut harness, &[Key::Tab, Key::Tab]);
     assert!(harness.get_by_label("After").is_focused(), "one Tab stop in the grid");
@@ -222,13 +212,8 @@ fn in_a_month_with_no_enabled_day_the_tab_stop_is_the_first_of_the_month() {
     harness.run();
     harness.get_by_label("Next month").focus();
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-    let first = harness
-        .query_all_by_role(Role::Button)
-        .find(egui_kittest::Node::is_focused)
-        .and_then(|button| button.accesskit_node().label());
-    assert_eq!(first.as_deref(), Some("1"));
+    keys::press(&mut harness, Key::Tab);
+    assert_eq!(focus::focused_label_with_role(&harness, Role::Button).as_deref(), Some("1"));
 }
 
 #[test]
@@ -308,7 +293,7 @@ fn page_down_and_page_up_move_by_a_month_to_the_same_day() {
 fn shift_page_down_goes_no_later_than_max_in_its_month() {
     let mut harness = calendar();
     focus_day(&mut harness, 18, &[]);
-    shift(&mut harness, Key::PageDown);
+    press_with(&mut harness, Modifiers::SHIFT, Key::PageDown);
     assert_eq!(heading(&harness), "June 2027");
     assert_eq!(focused_day(&harness).as_deref(), Some("20"));
 }
@@ -318,7 +303,7 @@ fn shift_page_up_goes_no_earlier_than_min_in_its_month() {
     let mut harness = calendar();
     show_june(&mut harness);
     focus_day(&mut harness, 18, &[]);
-    shift(&mut harness, Key::PageUp);
+    press_with(&mut harness, Modifiers::SHIFT, Key::PageUp);
     assert_eq!(heading(&harness), "March 2027");
     assert_eq!(focused_day(&harness).as_deref(), Some("5"));
 }
@@ -443,7 +428,7 @@ fn a_disabled_month_button_is_a_tab_stop() {
     let mut harness = calendar();
     harness.get_by_label("Next month").focus();
     harness.run();
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     assert!(harness.get_by_label("Previous month").is_focused());
 }
 
@@ -487,7 +472,7 @@ fn focus_stays_on_the_month_button_that_becomes_disabled() {
     assert_eq!(heading(&harness), "June 2027");
     assert!(month_button_disabled(&harness, "Next month"));
     assert!(harness.get_by_label("Next month").is_focused());
-    shift(&mut harness, Key::Tab);
+    press_with(&mut harness, Modifiers::SHIFT, Key::Tab);
     press(&mut harness, &[Key::Enter]);
     assert_eq!(heading(&harness), "May 2027");
     press(&mut harness, &[Key::Enter]);

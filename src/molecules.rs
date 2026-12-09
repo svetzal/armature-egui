@@ -15,7 +15,6 @@ use egui::{
     AsIdSalt, Color32, FontId, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke,
     ThemePreference, Ui, Widget, WidgetInfo, accesskit,
 };
-use std::sync::Arc;
 
 mod breadcrumb;
 pub use breadcrumb::Breadcrumb;
@@ -1643,10 +1642,10 @@ impl Widget for ListRow<'_> {
         let text_width = (width - foundations::SPACE_4 * 2.0).max(0.0);
         let label_font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
         let lines: Vec<_> =
-            std::iter::once(text_block(ui, self.label, label_font, p.ink, text_width))
+            std::iter::once(foundations::text_block(ui, self.label, label_font, p.ink, text_width))
                 .chain(self.secondary.map(|text| {
                     let font = FontId::proportional(foundations::TEXT_MICRO);
-                    text_block(ui, text, font, p.muted, text_width)
+                    foundations::text_block(ui, text, font, p.muted, text_width)
                 }))
                 .collect();
         let text_height: f32 = lines.iter().map(|line| line.height).sum();
@@ -1707,31 +1706,6 @@ impl Widget for ListRow<'_> {
         }
         response
     }
-}
-
-/// Laid-out text and the height Armature's line height gives it.
-struct TextBlock {
-    galley: Arc<egui::Galley>,
-    height: f32,
-}
-
-/// Wrapping text at Armature's line height. The height is exact, where the
-/// galley's own height is rounded to whole pixels.
-fn text_block(ui: &Ui, text: &str, font_id: FontId, colour: Color32, width: f32) -> TextBlock {
-    let line_height = font_id.size * foundations::LINE_HEIGHT;
-    let format = egui::TextFormat {
-        line_height: Some(line_height),
-        font_id,
-        color: colour,
-        ..Default::default()
-    };
-    let mut job = egui::text::LayoutJob::single_section(text.into(), format);
-    job.wrap.max_width = width;
-    let galley = ui.painter().layout_job(job);
-    // A row count is small, so it is exact as a float.
-    #[allow(clippy::cast_precision_loss)]
-    let height = galley.rows.len() as f32 * line_height;
-    TextBlock { galley, height }
 }
 
 /// What a person chose in a [`ConfirmDialog`].
