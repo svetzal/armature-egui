@@ -1120,6 +1120,14 @@ words. Behaviour not listed here follows the APG pattern.
   controls are separate Tab stops.
 - **Semantics:** grid, row, gridcell and columnheader. The selected state is on
   the row. The sort direction is on the sorted header.
+- **Rows given a few at a time:** an application can give the rows as they
+  change instead of the whole list each time, such as through a LiveView
+  stream. The table then looks and behaves as it does with the whole list:
+  the same keys, sorting, selection and focus, and the empty words in place
+  of the table while it has no rows. The table never counts its rows; a
+  count, such as the toolbar's, and the pages come from the application.
+  This is a Phoenix-only mechanism: egui draws each frame from the
+  application's data, so it has no counterpart there.
 
 ### pagination
 
