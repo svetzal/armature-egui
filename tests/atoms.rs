@@ -7,6 +7,7 @@ mod support;
 use armature_egui::atoms::{
     self, Button, ButtonVariant, Input, InputType, MenuItem, OptionGroup, Select, Tab, Tone, label,
 };
+use armature_egui::foundations;
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
@@ -576,4 +577,29 @@ fn every_node_of_an_open_select_has_a_place_on_screen() {
     harness.run();
     let found = placeless::placeless(&harness);
     assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));
+}
+
+#[test]
+fn a_text_area_shows_its_rows_at_armatures_line_height() {
+    let mut harness = harness().build_ui_state(
+        |ui, value: &mut String| {
+            ui.add(Input::multiline("notes", value, 3).accessible_name("Notes"));
+            ui.add(Input::new("name", &mut String::new()).accessible_name("Name"));
+        },
+        String::new(),
+    );
+    harness.run();
+    let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
+    let inset = (foundations::SPACE_INPUT + foundations::BORDER_WIDTH) * 2.0;
+    let notes = harness.get_by_label("Notes").rect();
+    assert_eq!(notes.height(), 3.0 * line + inset, "three lines, the inset and the border");
+    assert_eq!(
+        harness.get_by_label("Name").rect().height(),
+        foundations::CONTROL_HEIGHT,
+        "a single line keeps the control height"
+    );
+    harness.state_mut().push_str("one\ntwo\nthree\nfour");
+    harness.run();
+    let grown = harness.get_by_label("Notes").rect();
+    assert_eq!(grown.height(), 4.0 * line + inset, "each further line is one line height");
 }
