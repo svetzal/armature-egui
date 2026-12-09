@@ -24,8 +24,8 @@ use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::organisms::{
-    AttachedFile, Attachments, Children, ComboboxField, ComboboxOption, Conversation, Feed,
-    FeedArticle, FeedEnd, FileState, TreeGrid, TreeNode, TreeState, TreeView,
+    AttachedFile, Attachments, Children, ComboboxField, ComboboxOption, Composer, Conversation,
+    Feed, FeedArticle, FeedEnd, FileState, TreeGrid, TreeNode, TreeState, TreeView,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -158,6 +158,17 @@ struct Gallery {
     support: Support,
     attached: Vec<Attached>,
     traced: Traced,
+    composing: Composing,
+}
+
+/// A composer's message, the messages taken, why the last one was refused,
+/// and whether a reply is on its way.
+#[derive(Default)]
+struct Composing {
+    message: String,
+    taken: Vec<String>,
+    error: Option<&'static str>,
+    waiting: bool,
 }
 
 /// What the application keeps of a trace: whether it and each step with
@@ -526,6 +537,7 @@ impl Default for Gallery {
                 steps: [false, false],
                 drafted: false,
             },
+            composing: Composing::default(),
         }
     }
 }
@@ -1052,6 +1064,38 @@ impl Gallery {
         );
     }
 
+    /// A composer that takes a message unless it starts with a slash, with
+    /// a switch that says a reply is on its way.
+    fn composer(&mut self, ui: &mut egui::Ui) {
+        let composing = &mut self.composing;
+        panel(
+            ui,
+            "Composer",
+            |_| (),
+            |ui| {
+                for words in &composing.taken {
+                    ui.add(Message::end("You", words));
+                }
+                let output =
+                    Composer::new("compose", "Message to Ada Lovelace", &mut composing.message)
+                        .rows(3)
+                        .send_disabled(composing.waiting)
+                        .error(composing.error)
+                        .show(ui);
+                if output.sent {
+                    if composing.message.starts_with('/') {
+                        composing.error =
+                            Some("Commands are not available here. Write the message as words.");
+                    } else if !composing.message.trim().is_empty() {
+                        composing.taken.push(std::mem::take(&mut composing.message));
+                        composing.error = None;
+                    }
+                }
+                ui.add(SwitchField::new("A reply is on its way", &mut composing.waiting));
+            },
+        );
+    }
+
     /// A support chat that follows its newest message, with a reply that
     /// sends it there and a button that brings a message in.
     fn conversation(&mut self, ui: &mut egui::Ui) {
@@ -1346,6 +1390,8 @@ impl Gallery {
                 self.attachments(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.trace(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.composer(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
