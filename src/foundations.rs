@@ -379,6 +379,11 @@ impl Palette {
                 ("warning-bg", self.warning_bg),
                 TEXT,
             ),
+            // The notice's tone icon stands on the host's surface.
+            (("success-emphasis", self.success_emphasis), ("paper", self.paper), NON_TEXT),
+            (("success-emphasis", self.success_emphasis), ("canvas", self.canvas), NON_TEXT),
+            (("warning-emphasis", self.warning_emphasis), ("paper", self.paper), NON_TEXT),
+            (("warning-emphasis", self.warning_emphasis), ("canvas", self.canvas), NON_TEXT),
             (("error-emphasis", self.error_emphasis), ("error-bg", self.error_bg), TEXT),
             (("error-emphasis", self.error_emphasis), ("paper", self.paper), TEXT),
             (("error-emphasis", self.error_emphasis), ("canvas", self.canvas), TEXT),

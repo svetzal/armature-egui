@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `molecules::NoticeWords`, with `notice_with_words` and
+  `result_notice_with_words`, for a notice's tone words in another
+  language, and `ToastGroup::tone_words` for the toasts'.
+
+### Changed
+
+- A success, warning or error notice shows its tone icon, circle-check,
+  triangle-alert or circle-alert, in the tone's emphasis colour, centred
+  on the first line, and starts with "Success", "Warning" or "Error" for
+  assistive technology, titled or not, so the tone never rests on colour.
+  A neutral notice has neither. A result notice and the toast regions
+  announce the tone words too, so their names now start with them. Toasts
+  show the tone icon.
+- `foundations::Palette::contrast_failures` also holds the success and
+  warning emphasis colours at 3:1 on paper and canvas, the surfaces a
+  notice's icon stands on, as Armature's token table now does.
+
 ## [0.2.0] - 2026-12-09
 
 Breaking: `molecules::RadioOption` has a new public field, `description`.

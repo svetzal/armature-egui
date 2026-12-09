@@ -112,7 +112,7 @@ egui counterpart.
 | Molecules | `field` (range) | `molecules::SliderField` | A value from a range, with one thumb: the label and the value with its unit above a track filled to the thumb; arrows, Page Up and Page Down, Home and End, and the pointer move it on the steps. |
 | Molecules | `radio_group` | `molecules::RadioGroup` | A legend above one radio per row, some of them disabled `RadioOption`s, each with an optional description under its label; `RadioLayout::Cards` draws each option as a card in equal columns that stack when narrow, checked by a click anywhere on it. One Tab stop; the arrow keys move and check. |
 | Molecules | `collapsible` | `molecules::collapsible` | A disclosure button and the content it shows while the application keeps it open. |
-| Molecules | `notice` | `molecules::notice`, `molecules::result_notice` | `atoms::Tone::{Neutral, Success, Warning, Error}`. `result_notice` reports a result: an atomic polite status, or an alert for an error. |
+| Molecules | `notice` | `molecules::notice`, `molecules::result_notice`, `molecules::NoticeWords` | `atoms::Tone::{Neutral, Success, Warning, Error}`. A success, warning or error notice shows its tone icon and starts with its tone in words for assistive technology, titled or not; a neutral one has neither. `result_notice` reports a result: an atomic polite status, or an alert for an error. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
@@ -444,7 +444,8 @@ let theme = Theme { light, ..Theme::default() };
 
 `contrast_failures` checks the same pairs as Armature's token table: text at
 4.5:1 and control boundaries, focus and selection cues at 3:1 on every content
-surface.
+surface, and the success and warning emphasis colours, which a notice's tone
+icon is drawn in, at 3:1 on paper and canvas.
 
 ### Pagination
 
