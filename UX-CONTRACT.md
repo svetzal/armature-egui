@@ -743,7 +743,9 @@ words. Behaviour not listed here follows the APG pattern.
     application.
   - When a file leaves while focus is inside it, focus moves to the same
     control on the file that takes its place, or on the file before it when
-    it was the last. When no file is left, focus moves to the group.
+    it was the last. When that file has no such control, such as a link on
+    a file still uploading, focus moves to its first control. When no file
+    is left, focus moves to the group.
   - With no files, the group shows "No files attached." It never shows as
     a blank box.
   - A long name wraps anywhere, so it never makes the list wider.
