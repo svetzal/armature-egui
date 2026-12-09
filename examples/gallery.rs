@@ -24,8 +24,8 @@ use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::organisms::{
-    Children, ComboboxField, ComboboxOption, Conversation, Feed, FeedArticle, FeedEnd, TreeGrid,
-    TreeNode, TreeState, TreeView,
+    AttachedFile, Attachments, Children, ComboboxField, ComboboxOption, Conversation, Feed,
+    FeedArticle, FeedEnd, FileState, TreeGrid, TreeNode, TreeState, TreeView,
 };
 use armature_egui::templates::{
     ListInspector, ListInspectorIntent, ListItem, TableInspector, TableInspectorIntent,
@@ -156,6 +156,15 @@ struct Gallery {
     order: Order,
     activity: Activity,
     support: Support,
+    attached: Vec<Attached>,
+}
+
+/// A file on its way to being sent: its key, name and how far its upload
+/// has got, in percent, or `None` once it is ready.
+struct Attached {
+    key: u32,
+    name: &'static str,
+    done: Option<f32>,
 }
 
 /// A support chat: who said what, oldest first, the reply being written,
@@ -486,6 +495,23 @@ impl Default for Gallery {
                 reply: String::new(),
                 to_newest: false,
             },
+            attached: vec![
+                Attached {
+                    key: 1,
+                    name: "march-invoice.pdf",
+                    done: None,
+                },
+                Attached {
+                    key: 2,
+                    name: "site-photos.jpg",
+                    done: Some(40.0),
+                },
+                Attached {
+                    key: 3,
+                    name: "panel-schedule.xlsx",
+                    done: Some(100.0),
+                },
+            ],
         }
     }
 }
@@ -915,6 +941,55 @@ impl Gallery {
         );
     }
 
+    /// Files to send: a ready one that opens, an upload, and one too large
+    /// to send, each with a remove button.
+    fn attachments(&mut self, ui: &mut egui::Ui) {
+        let attached = &mut self.attached;
+        panel(
+            ui,
+            "Attachments",
+            |_| (),
+            |ui| {
+                let files: Vec<AttachedFile<'_, u32>> = attached
+                    .iter()
+                    .map(|file| AttachedFile {
+                        kind: Some(if file.key == 2 { "JPEG" } else { "PDF" }),
+                        size: Some("2.4 MB"),
+                        state: match file.done {
+                            None => FileState::Ready,
+                            Some(done) if done >= 100.0 => {
+                                FileState::Error("Not uploaded. A file can be up to 10 MB.")
+                            }
+                            Some(done) => FileState::Uploading(Some(done)),
+                        },
+                        opens: file.done.is_none(),
+                        ..AttachedFile::new(file.key, file.name)
+                    })
+                    .collect();
+                let output = Attachments::new("attachments", "Files to send")
+                    .removable(true)
+                    .show(ui, &files);
+                if let Some(key) = output.opened {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(format!(
+                        "https://example.com/files/{key}"
+                    )));
+                }
+                if let Some(key) = output.removed {
+                    attached.retain(|file| file.key != key);
+                }
+                if atoms::button(ui, "Continue uploads", ButtonVariant::Secondary).clicked() {
+                    for file in attached.iter_mut() {
+                        file.done = match file.done {
+                            Some(done) if done < 70.0 => Some(done + 30.0),
+                            Some(done) if done < 100.0 => None,
+                            other => other,
+                        };
+                    }
+                }
+            },
+        );
+    }
+
     /// A support chat that follows its newest message, with a reply that
     /// sends it there and a button that brings a message in.
     fn conversation(&mut self, ui: &mut egui::Ui) {
@@ -1205,6 +1280,8 @@ impl Gallery {
                 self.activity(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.conversation(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.attachments(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);

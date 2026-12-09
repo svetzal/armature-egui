@@ -542,6 +542,27 @@ impl<'a> Progress<'a> {
         })
     }
 
+    /// The width the progress takes on one line: its label, and its value
+    /// words after a gap.
+    pub(crate) fn natural_width(&self, ui: &Ui) -> f32 {
+        let label = ui
+            .painter()
+            .layout_no_wrap(
+                self.label.to_owned(),
+                foundations::emphasis(ui, foundations::TEXT_CONTROL),
+                egui::Color32::PLACEHOLDER,
+            )
+            .size()
+            .x;
+        let value = self.value_words().map_or(0.0, |words| {
+            let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
+            let font = foundations::tabular(ui, font);
+            foundations::SPACE_2
+                + ui.painter().layout_no_wrap(words, font, egui::Color32::PLACEHOLDER).size().x
+        });
+        label + value
+    }
+
     /// The value words of determinate progress.
     fn value_words(&self) -> Option<String> {
         let (value, max) = self.value?;
@@ -584,7 +605,9 @@ impl egui::Widget for Progress<'_> {
         let height = lines + foundations::SPACE_2 + foundations::SPACE_2;
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
         let painter = ui.painter();
-        painter.galley(rect.left_top(), label, p.ink);
+        // egui rounds a row to whole points; centre the first in the line.
+        let row = label.rows.first().map_or(line, |row| row.rect().height());
+        painter.galley(rect.left_top() + egui::vec2(0.0, (line - row) / 2.0), label, p.ink);
         if let Some(galley) = words.clone() {
             let at = egui::pos2(
                 rect.right() - galley.size().x,

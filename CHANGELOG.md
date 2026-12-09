@@ -95,6 +95,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::Attachments`, `AttachedFile`, `FileState` and
+  `AttachmentsOutput`, Armature's `attachments`, as the contract's
+  "Attachments" sets it: a named group around a list of files that are
+  ready, uploading or failed. A ready file's name is a link when it opens;
+  an upload shows progress named "Uploading" and the name; a failed file
+  has the circle-alert icon and its error words. With `removable`, every
+  file has a remove button. When a file leaves while the focus is on one of
+  its controls, the focus moves to the same control in its place, that
+  file's first control, or the group, which then says "No files attached."
+  Inside a message's note, the files take the width they need, and the
+  message fits them. The gallery has files to send.
+
 - `icons::Icon::File`, Lucide's `file` from `lucide-static` 1.58.0, as
   Armature draws it.
 
