@@ -95,7 +95,7 @@ counts in the commit that adds or changes a component.
 | `icons` | (icon set) | `Icon`, the Lucide glyph data and its SVG outline reader |
 | `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination`, `facts`, `record_header`, `Identifier`, `StepList`, `Trace` |
 | `keys` | (private) | The key presses composite widgets read |
-| `organisms` | organisms | `panel`, `DataTable`, `Column`, `cell_text`, `cell_detail`, `DropZone` |
+| `organisms` | organisms | `panel`, `DataTable`, `Column`, `cell_text`, `cell_detail`, `DropZone`, `ReorderableList` |
 | `templates` | templates | `ListInspector`, `TableInspector` |
 
 ## Tests

@@ -98,6 +98,12 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    /// Let the button be dragged as well as clicked.
+    pub(crate) fn draggable(mut self) -> Self {
+        self.button = self.button.draggable();
+        self
+    }
+
     /// The size the button takes.
     pub(crate) fn size(&self, ui: &Ui) -> egui::Vec2 {
         self.button.size(ui)

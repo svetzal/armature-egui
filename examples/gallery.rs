@@ -22,8 +22,8 @@ use armature_egui::molecules::{
     collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
-    ActionMenu, Calendar, Column, DatePicker, Density, DropZone, SortDirection, cell_detail,
-    cell_text, panel,
+    ActionMenu, Calendar, Column, DatePicker, Density, DropZone, ReorderableItem, ReorderableList,
+    SortDirection, cell_detail, cell_text, panel,
 };
 use armature_egui::organisms::{
     AttachedFile, Attachments, Children, ComboboxField, ComboboxOption, Composer, Conversation,
@@ -165,6 +165,9 @@ struct Gallery {
     activity: Activity,
     support: Support,
     attached: Vec<Attached>,
+    /// The queues in the order the gallery keeps, and what it said of the
+    /// last move.
+    queues: (Vec<String>, String),
     traced: Traced,
     composing: Composing,
     /// When the first relative timestamp's record was observed.
@@ -542,6 +545,7 @@ impl Default for Gallery {
                 reply: String::new(),
                 to_newest: false,
             },
+            queues: queue_order(),
             attached: vec![
                 Attached {
                     key: 1,
@@ -1071,6 +1075,46 @@ impl Gallery {
         );
     }
 
+    /// The catalogue's queue order: the gallery keeps the order and refuses
+    /// any move that takes Archive off the last place, so that row goes
+    /// back; "Add a queue" changes the order, and a picked-up row stays
+    /// picked up.
+    fn queues(&mut self, ui: &mut egui::Ui) {
+        let (queues, note) = &mut self.queues;
+        panel(
+            ui,
+            "Queue order",
+            |_| (),
+            |ui| {
+                let items: Vec<_> = queues
+                    .iter()
+                    .map(|queue| ReorderableItem::new(queue.clone(), queue.as_str()))
+                    .collect();
+                let output =
+                    ReorderableList::new("queues", "Queue order").show(ui, &items, |ui, item| {
+                        ui.label(item.label);
+                    });
+                if let Some(moved) = output.reordered {
+                    let mut order = queues.clone();
+                    order.retain(|queue| *queue != moved.key);
+                    order.insert(moved.position - 1, moved.key.clone());
+                    if order.last().is_some_and(|queue| queue == "Archive") {
+                        *queues = order;
+                        *note = format!("Moved {} to position {}.", moved.key, moved.position);
+                    } else {
+                        "Archive stays last, so that move was refused.".clone_into(note);
+                    }
+                }
+                ui.label(note.as_str());
+                if atoms::button(ui, "Add a queue", ButtonVariant::Secondary).clicked() {
+                    let queue = format!("Queue {}", queues.len() - 6);
+                    queues.insert(queues.len() - 1, queue.clone());
+                    *note = format!("Added {queue}.");
+                }
+            },
+        );
+    }
+
     /// The catalogue's timestamps: one moment in each form, with a label,
     /// in the application's own words, recorded words, missing, and
     /// relative ones counting from the catalogue's fixed now, 14:10:30 UTC.
@@ -1548,6 +1592,20 @@ impl eframe::App for Gallery {
     }
 }
 
+/// The catalogue's queues, in their first order, and the note beside them.
+fn queue_order() -> (Vec<String>, String) {
+    let queues = [
+        "Inbox",
+        "Invoices",
+        "Receipts",
+        "Contracts",
+        "Reports",
+        "Drafts",
+        "Archive",
+    ];
+    (queues.map(str::to_owned).to_vec(), "Archive stays last.".to_owned())
+}
+
 impl Gallery {
     /// Every section of the gallery, in a scroll area.
     fn show(&mut self, ui: &mut egui::Ui) {
@@ -1576,6 +1634,8 @@ impl Gallery {
                 self.conversation(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.attachments(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.queues(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.trace(ui);
                 ui.add_space(foundations::SPACE_6);

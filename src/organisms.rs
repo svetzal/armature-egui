@@ -25,6 +25,7 @@ mod drop_zone;
 mod feed;
 mod grid;
 mod navigation;
+mod reorderable_list;
 mod top_bar;
 mod tree;
 mod tree_grid;
@@ -39,6 +40,9 @@ pub use drop_zone::{DropZone, DropZoneOutput};
 pub use feed::{Feed, FeedArticle, FeedEnd, FeedOutput};
 pub(crate) use navigation::RailLayout;
 pub use navigation::{Destination, GroupedNav, NavGroup, SideNav, SideNavResponse};
+pub use reorderable_list::{
+    ReorderableItem, ReorderableList, ReorderableListOutput, ReorderableListWords, Reordered,
+};
 pub use top_bar::top_bar;
 pub(crate) use top_bar::top_bar_inset;
 pub use tree::{Children, TreeNode, TreeOutput, TreeState, TreeView};
