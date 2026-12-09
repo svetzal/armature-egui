@@ -1651,3 +1651,74 @@ words. Behaviour not listed here follows the APG pattern.
   - The hint and errors sit below the control, as in every field.
 - **Words:** the title (default "Drop files here"), "or" and "Choose
   files", each a parameter. The hint and errors come from the application.
+
+### Reorderable list
+
+- **Pattern:** none. The APG has no drag-and-drop pattern, so this one is
+  Armature's own. Each item's move button is the APG Button as a toggle:
+  pressed while its item is picked up. The keys follow the common
+  practice of picking up, moving with the arrow keys and dropping.
+- **Keys:**
+  - **Tab, Shift+Tab:** each item's move button is a Tab stop, in the
+    list's order, and so is anything inside an item. The list is not.
+  - **Space, Enter on a move button:** picks its item up. On the button of
+    the item that is picked up: drops it where it is.
+  - While an item is picked up:
+    - **Up, Down:** move it one place up or down. At the top or the bottom
+      it stays where it is.
+    - **Home, End:** move it to the top or the bottom.
+    - **Escape:** cancels. The item goes back where it was picked up.
+    - Focus stays on its move button. When focus leaves the button, the
+      move is cancelled as with Escape.
+- **Pointer:**
+  - A drag starts only on a move button. While it drags, the item moves to
+    the place under the pointer. Releasing drops it there. A drag the
+    system cancels, or Escape during a drag, puts the item back.
+  - A click on a move button with no drag picks the item up or drops it, as
+    Space and Enter do.
+  - While an item is picked up, a press anywhere but its move button puts
+    it back, as Escape does.
+- **Behaviour:**
+  - The application owns the order. A drop where the item started sends
+    nothing. Any other drop sends the application the item and its new
+    position, counted from 1. The application then draws the list in the
+    order it keeps, and that order is the truth: when it refuses the move,
+    the item goes back, and the application says why, such as with a
+    toast.
+  - When the application redraws the list while an item is picked up, the
+    item stays picked up, at the place the redraw gives it. Escape returns
+    it there.
+  - Every pick-up, move, drop and cancel is announced in a polite status,
+    hidden visually, with the item's label, its position and the number of
+    items, such as "Moved Invoices to position 3 of 7."
+  - A visible hint above the list says how to move an item with the keys.
+- **Semantics:**
+  - A list named by the application's label and described by the hint.
+    Each item is a list item.
+  - Each move button is named "Move" and the item's label, such as "Move
+    Invoices", has its pressed state, and is described by the hint. Its
+    icon is decorative.
+- **Appearance:**
+  - The items stand one per row, `--armature-space-2` apart. Each is
+    `--armature-paper` with a `--armature-border-width` border in
+    `--armature-line`, `--armature-radius-panel` corners and
+    `--armature-space-2` padding, with its move button at the inline start
+    and the application's content after it.
+  - The move button is the icon button with the grip-vertical icon. Under
+    a pointer it shows that it can be grabbed, and while it drags, that it
+    is grabbed.
+  - The picked-up item is `--armature-selected` in a
+    `--armature-selected-cue` border, and its move button is pressed, so
+    the state does not rest on colour.
+  - The hint is `--armature-text-small` in `--armature-muted`.
+- **Words:** each a parameter, where %{label} is the item's label,
+  %{position} its position and %{count} the number of items:
+  - "Move %{label}" for the move button.
+  - The hint: "To move an item, press Space or Enter on its move button,
+    use the Up and Down arrow keys, then press Space or Enter to drop it.
+    Escape puts it back."
+  - "Picked up %{label}. Position %{position} of %{count}."
+  - "Moved %{label} to position %{position} of %{count}."
+  - "Dropped %{label} at position %{position} of %{count}."
+  - "Cancelled. %{label} is back at position %{position} of %{count}."
+  - The list's label and each item's label are required.
