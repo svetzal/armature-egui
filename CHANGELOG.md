@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
+Breaking: `molecules::RadioOption` has a new public field, `description`.
+An option written as a struct literal must add `description: None`.
+`RadioOption::new` and `RadioOption::disabled` are unchanged.
+
 ### Added
 
 - `icons::Icon::GripVertical`, Lucide's `grip-vertical` from
@@ -663,5 +669,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accessibility tree. A heading or cell that could not take the focus hung
   from the root of the tree, so macOS showed it outside the table.
 
-[Unreleased]: https://github.com/svetzal/armature-egui/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/svetzal/armature-egui/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/svetzal/armature-egui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/svetzal/armature-egui/releases/tag/v0.1.0
