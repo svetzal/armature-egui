@@ -712,13 +712,26 @@ fn sweep(time: f64) -> f32 {
 /// one Tab stop; Enter, Space and a click report a click, and the caller
 /// flips `expanded`.
 pub fn disclosure(ui: &mut Ui, words: &str, expanded: bool, content: egui::Id) -> Response {
+    let font = foundations::emphasis(ui, foundations::TEXT_CONTROL);
+    disclosure_in(ui, words, expanded, content, font)
+}
+
+/// A [`disclosure`] whose words are in `font`, such as a trace step's at
+/// the normal weight.
+pub(crate) fn disclosure_in(
+    ui: &mut Ui,
+    words: &str,
+    expanded: bool,
+    content: egui::Id,
+    font: egui::FontId,
+) -> Response {
     let p = foundations::palette(ui);
     let enabled = ui.is_enabled();
     let ink = if enabled { p.ink } else { p.muted };
     let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
     let format = egui::TextFormat {
         line_height: Some(line),
-        font_id: foundations::emphasis(ui, foundations::TEXT_CONTROL),
+        font_id: font,
         color: ink,
         ..Default::default()
     };

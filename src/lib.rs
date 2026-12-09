@@ -17,7 +17,7 @@
 //!   split with a separator that resizes its panes, and
 //!   the nav layout.
 //! - [`molecules`]: page headings, fields, sliders, notices, the theme switch, list rows,
-//!   messages and empty states.
+//!   messages, traces and empty states.
 //! - [`organisms`]: side and grouped navigation, the top bar, menus, dialogs,
 //!   sheets, tabs, toasts, the data table, the tree view, the treegrid, the
 //!   feed, the conversation and attachments.

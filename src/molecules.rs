@@ -23,6 +23,8 @@ mod message;
 pub use message::{Message, message_marker};
 mod slider;
 pub use slider::SliderField;
+mod trace;
+pub use trace::{StepState, Trace, TraceSteps};
 
 /// A square, icon-only action with a required name: Armature's
 /// `icon_button` molecule.

@@ -17,8 +17,8 @@ use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Message, MultiSelectField,
-    PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, SwitchField,
-    ThemeSwitchLabels, collapsible, facts, page_heading, record_header,
+    PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, StepState,
+    SwitchField, ThemeSwitchLabels, Trace, collapsible, facts, page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
@@ -157,6 +157,15 @@ struct Gallery {
     activity: Activity,
     support: Support,
     attached: Vec<Attached>,
+    traced: Traced,
+}
+
+/// What the application keeps of a trace: whether it and each step with
+/// details are open, and whether the reply is drafted.
+struct Traced {
+    open: bool,
+    steps: [bool; 2],
+    drafted: bool,
 }
 
 /// A file on its way to being sent: its key, name and how far its upload
@@ -512,6 +521,11 @@ impl Default for Gallery {
                     done: Some(100.0),
                 },
             ],
+            traced: Traced {
+                open: false,
+                steps: [false, false],
+                drafted: false,
+            },
         }
     }
 }
@@ -990,6 +1004,54 @@ impl Gallery {
         );
     }
 
+    /// The steps behind a reply: one done with details, one that failed
+    /// with details, and one under way, with a button that finishes it.
+    fn trace(&mut self, ui: &mut egui::Ui) {
+        let traced = &mut self.traced;
+        panel(
+            ui,
+            "Trace",
+            |_| (),
+            |ui| {
+                let drafted = traced.drafted;
+                let words = if drafted {
+                    "Worked through 3 steps"
+                } else {
+                    "Drafting the reply"
+                };
+                let [searched, checked] = &mut traced.steps;
+                let _ = Trace::new("reply-trace", words).show(ui, &mut traced.open, |steps| {
+                    steps.step_with_details(
+                        "Searched the invoices",
+                        StepState::Done,
+                        searched,
+                        "Found 14 invoices for March; 2 are unpaid.",
+                    );
+                    steps.step_with_details(
+                        "Checked the bank feed",
+                        StepState::Error,
+                        checked,
+                        "The bank feed did not answer within 30 seconds.",
+                    );
+                    let state = if drafted {
+                        StepState::Done
+                    } else {
+                        StepState::Running
+                    };
+                    steps.step("Draft the reply", state);
+                });
+                let next = if drafted {
+                    "Start again"
+                } else {
+                    "Finish the reply"
+                };
+                if atoms::button(ui, next, ButtonVariant::Secondary).clicked() {
+                    traced.drafted = !drafted;
+                }
+            },
+        );
+    }
+
     /// A support chat that follows its newest message, with a reply that
     /// sends it there and a button that brings a message in.
     fn conversation(&mut self, ui: &mut egui::Ui) {
@@ -1282,6 +1344,8 @@ impl Gallery {
                 self.conversation(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.attachments(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.trace(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.folders(ui);
                 ui.add_space(foundations::SPACE_6);
