@@ -18,8 +18,8 @@ use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
     self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Identifier, Message,
     MultiSelectField, PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField,
-    StepState, SwitchField, ThemeSwitchLabels, Trace, collapsible, facts, page_heading,
-    record_header,
+    StepList, StepListState, StepState, SwitchField, ThemeSwitchLabels, Trace, collapsible, facts,
+    page_heading, record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
@@ -170,6 +170,8 @@ struct Gallery {
     observed_at: SystemTime,
     /// The record whose identifier shows.
     record: u32,
+    /// How far the launch has got: the stage that runs, 0 to 3.
+    launch: usize,
 }
 
 /// A composer's message, the messages taken, why the last one was refused,
@@ -551,6 +553,7 @@ impl Default for Gallery {
             composing: Composing::default(),
             observed_at: catalogue_moment(0),
             record: 142,
+            launch: 1,
         }
     }
 }
@@ -1106,6 +1109,56 @@ impl Gallery {
         );
     }
 
+    /// The catalogue's step lists: a numbered launch in every state, which
+    /// "Advance" moves on a stage, and a flow with the step the reader is on.
+    fn step_lists(&mut self, ui: &mut egui::Ui) {
+        let launch = &mut self.launch;
+        panel(
+            ui,
+            "Step lists",
+            |_| (),
+            |ui| {
+                const STAGES: [&str; 4] = [
+                    "Copy the system",
+                    "Start the agent",
+                    "Check the address",
+                    "Open to visitors",
+                ];
+                let at = *launch;
+                StepList::new("launch", "Launch stages").numbered(true).show(ui, |steps| {
+                    for (index, title) in STAGES.iter().enumerate() {
+                        let state = match index {
+                            i if i < at => StepListState::Done,
+                            2 if at == 2 => StepListState::Error,
+                            i if i == at => StepListState::Running,
+                            _ => StepListState::Waiting,
+                        };
+                        match state {
+                            StepListState::Done => steps.step_with_detail(title, state, |ui| {
+                                ui.add(Timestamp::new(catalogue_moment(0)).label("Finished"));
+                            }),
+                            StepListState::Running => steps.step_with_detail(title, state, |ui| {
+                                ui.label("Waiting for its first report.");
+                            }),
+                            StepListState::Error => steps.step_with_detail(title, state, |ui| {
+                                ui.label("The address did not answer within 30 seconds.");
+                            }),
+                            _ => steps.step(title, state),
+                        }
+                    }
+                });
+                if atoms::button(ui, "Advance", ButtonVariant::Secondary).clicked() {
+                    *launch = (at + 1) % 4;
+                }
+                StepList::new("signup", "Getting a number").show(ui, |steps| {
+                    steps.step("Choose an area", StepListState::Done);
+                    steps.step("Pick a number", StepListState::Current);
+                    steps.step("Confirm", StepListState::Waiting);
+                });
+            },
+        );
+    }
+
     /// The steps behind a reply: one done with details, one that failed
     /// with details, and one under way, with a button that finishes it.
     fn trace(&mut self, ui: &mut egui::Ui) {
@@ -1468,6 +1521,8 @@ impl Gallery {
                 self.timestamps(ui);
                 ui.separator();
                 self.identifiers(ui);
+                ui.separator();
+                self.step_lists(ui);
                 ui.separator();
                 self.order(ui);
                 ui.separator();

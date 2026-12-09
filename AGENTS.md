@@ -93,7 +93,7 @@ counts in the commit that adds or changes a component.
 | `foundations` | tokens | `Palette`, `Theme`, measurements, `install`, `palette`, `emphasis` |
 | `atoms` | atoms | `button`, `eyebrow`, `label`, `Input`, `Select`, `link`, `icon`, `status`, `Timestamp`, `Tone` |
 | `icons` | (icon set) | `Icon`, the Lucide glyph data and its SVG outline reader |
-| `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination`, `facts`, `record_header`, `Identifier` |
+| `molecules` | molecules | `page_heading`, `Field`, `notice`, `theme_switch`, `ListRow`, `empty_state`, `pagination`, `facts`, `record_header`, `Identifier`, `StepList`, `Trace` |
 | `keys` | (private) | The key presses composite widgets read |
 | `organisms` | organisms | `panel`, `DataTable`, `Column`, `cell_text`, `cell_detail` |
 | `templates` | templates | `ListInspector`, `TableInspector` |

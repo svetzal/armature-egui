@@ -23,11 +23,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adds a copy button named "Copy" and what it copies; "Copied", or the
   failure words from a clipboard given to `show_with_clipboard`, shows in
   a polite status for 4 seconds.
+- `molecules::StepList`, Armature's `step_list` molecule: the stages of a
+  piece of work or a flow, each waiting, current, running, done or failed
+  in words (`StepListState`, `StepListWords`), with optional numbers and a
+  detail the application draws. The current step, or else the first
+  running one, is marked as the current step.
 
 ### Changed
 
 - A message's time is drawn as a timestamp in the application's words, in
   tabular figures, as Armature's message now draws it.
+- A trace's steps are drawn with the step list's row, as Armature's trace
+  now is. They look and read as before.
 
 ## [0.1.0] - 2026-12-08
 
