@@ -52,6 +52,34 @@ pub(crate) fn focus_keeps_page_keys(ui: &Ui) -> bool {
     ui.ctx().text_edit_focused() || ui.data(|data| data.get_temp::<Id>(keeper())) == Some(focused)
 }
 
+/// The arrow keys do not move the focus between widgets, as in a browser.
+///
+/// egui reads each pass's input before any widget runs and, for an arrow
+/// key without modifiers, moves the focus at the end of the pass to the
+/// nearest widget that way. A composite widget that sets its own arrow keys
+/// moves the focus itself, and a text input keeps its arrows, so this plugin
+/// cancels the move at the start of each pass. It leaves a pass with a Tab or
+/// an Escape press to egui, which moves or clears the focus for those.
+pub(crate) struct ArrowsStay;
+
+impl egui::Plugin for ArrowsStay {
+    fn debug_name(&self) -> &'static str {
+        "armature arrows stay"
+    }
+
+    fn on_begin_pass(&mut self, ui: &mut Ui) {
+        let keys = pressed(ui);
+        let arrow = keys.iter().any(|(key, modifiers)| {
+            modifiers.is_none()
+                && matches!(key, Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight)
+        });
+        let tab_or_escape = keys.iter().any(|(key, _)| matches!(key, Key::Tab | Key::Escape));
+        if arrow && !tab_or_escape {
+            hold_focus(ui);
+        }
+    }
+}
+
 /// Stop egui moving the focus to the nearest widget in an arrow's direction,
 /// because the widget has moved it itself.
 pub(crate) fn hold_focus(ui: &Ui) {
