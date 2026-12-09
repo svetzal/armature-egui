@@ -101,6 +101,7 @@ egui counterpart.
 | Atoms | `meter` | `atoms::Meter` | A value in a known range, such as disk use: the label and value words above a round-ended bar, filled in ink, or in the success, warning or error tone that HTML's meter regions give the value. |
 | Atoms | `progress` | `atoms::Progress` | A labelled bar: determinate with its value words, the percentage by default, or indeterminate with a moving segment. |
 | Atoms | `disclosure` | `atoms::disclosure` | A full-width button with a chevron that shows or hides the content it controls. |
+| Atoms | `timestamp` | `atoms::Timestamp` | A moment in UTC in words: a date, a date and time (the default) or a precise time, or relative words such as "5 minutes ago" that keep current, with the exact moment beside them in muted words; a label, the application's own words, recorded words and "Not recorded" for no moment. |
 | Atoms | `status` | `atoms::status` | Short status words in a chip tinted by `Tone`; not interactive. |
 | Molecules | `page_heading` | `molecules::page_heading` | Title (level 1 heading), eyebrow, description, actions. |
 | Molecules | `field` | `molecules::Field` | Visible label, persistent hint, placeholder, error. `input_type` gives the input's type; `textarea` makes it a text area. |

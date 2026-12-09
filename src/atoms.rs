@@ -15,6 +15,9 @@ use egui::{
 
 mod meter;
 pub use meter::Meter;
+mod timestamp;
+pub(crate) use timestamp::show_words_in;
+pub use timestamp::{Timestamp, TimestampFormat, TimestampWords};
 
 /// The emphasis of a [`button`], as Armature's `button` atom `variant`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

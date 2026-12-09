@@ -2,6 +2,7 @@
 //! turns.
 
 use crate::a11y::BoundedScope as _;
+use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::layouts;
 use egui::{Align, Color32, FontId, Layout, Response, RichText, Role, Stroke, Ui, UiBuilder};
@@ -82,7 +83,9 @@ impl<'a> Message<'a> {
         Self::new(Side::End, speaker, words)
     }
 
-    /// When it was said, in the application's words, after the speaker.
+    /// When it was said, in the application's words, after the speaker:
+    /// a timestamp ([`crate::atoms::Timestamp`]) with its own words, in
+    /// tabular figures.
     pub const fn time(mut self, words: &'a str) -> Self {
         self.time = Some(words);
         self
@@ -184,7 +187,8 @@ impl<'a> Message<'a> {
         };
         let mut byline = width(self.speaker, foundations::emphasis(ui, foundations::TEXT_SMALL));
         if let Some(time) = self.time {
-            byline += foundations::SPACE_2 + width(time, small.clone());
+            let figures = foundations::tabular(ui, small.clone());
+            byline += foundations::SPACE_2 + width(time, figures);
         }
         let words = width(self.words, FontId::proportional(foundations::TEXT_BASE));
         let status = self.status.map_or(0.0, |(status, _)| width(status, small));
@@ -199,8 +203,9 @@ impl<'a> Message<'a> {
             let speaker = foundations::emphasis(ui, foundations::TEXT_SMALL);
             ui.add(words(self.speaker, speaker, p.ink));
             if let Some(time) = self.time {
-                let shown = ui.add(words(time, small.clone(), p.muted));
-                named_as(ui, shown.id, Role::Time, time);
+                // A timestamp in the application's words.
+                let parts = [(time, false)];
+                atoms::show_words_in(ui, &parts, Role::Time, &small, p.muted, p.muted);
             }
         });
         ui.add_space(foundations::SPACE_1);
