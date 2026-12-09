@@ -559,25 +559,33 @@ impl egui::Widget for Progress<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
         let width = ui.available_width();
-        let label = ui.painter().layout_no_wrap(
-            self.label.to_owned(),
-            foundations::emphasis(ui, foundations::TEXT_CONTROL),
-            p.ink,
-        );
         let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-        let words = self.value_words();
-        let height = line + foundations::SPACE_2 + foundations::SPACE_2;
+        let words = self.value_words().map(|words| {
+            let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
+            ui.painter().layout_no_wrap(words, foundations::tabular(ui, font), p.muted)
+        });
+        // The label wraps before the value words, as a browser wraps the
+        // first of two flex items.
+        let room = words
+            .as_ref()
+            .map_or(width, |words| width - words.size().x - foundations::SPACE_2);
+        let format = egui::TextFormat {
+            font_id: foundations::emphasis(ui, foundations::TEXT_CONTROL),
+            color: p.ink,
+            line_height: Some(line),
+            ..Default::default()
+        };
+        let mut job = egui::text::LayoutJob::single_section(self.label.to_owned(), format);
+        job.wrap.max_width = room.max(0.0);
+        let label = ui.painter().layout_job(job);
+        // A row count is small, so it is exact as a float.
+        #[allow(clippy::cast_precision_loss)]
+        let lines = label.rows.len().max(1) as f32 * line;
+        let height = lines + foundations::SPACE_2 + foundations::SPACE_2;
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
         let painter = ui.painter();
-        painter.galley(
-            egui::pos2(rect.left(), rect.top() + (line - label.size().y) / 2.0),
-            label,
-            p.ink,
-        );
-        if let Some(words) = &words {
-            let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
-            let galley =
-                painter.layout_no_wrap(words.clone(), foundations::tabular(ui, font), p.muted);
+        painter.galley(rect.left_top(), label, p.ink);
+        if let Some(galley) = words.clone() {
             let at = egui::pos2(
                 rect.right() - galley.size().x,
                 rect.top() + (line - galley.size().y) / 2.0,
@@ -619,6 +627,7 @@ impl egui::Widget for Progress<'_> {
         response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, self.label));
         ui.ctx().accesskit_node_builder(response.id, |node| {
             if let (Some((value, max)), Some(words)) = (self.value, words) {
+                let words = words.text().to_owned();
                 node.set_numeric_value(f64::from(value));
                 node.set_min_numeric_value(0.0);
                 node.set_max_numeric_value(f64::from(max));
