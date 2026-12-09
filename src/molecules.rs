@@ -2326,10 +2326,13 @@ impl<'a> ConfirmDialog<'a> {
     }
 }
 
-/// What an empty list, panel or region means, in words, with a way forward.
+/// What an empty list, panel or region means, in words, with a way forward:
+/// Armature's `empty_state` molecule.
 ///
-/// `title` says what is missing, in emphasised text; it is not a heading.
-/// `explanation` says why, or what would put something here, in muted text.
+/// `title` says what is missing, in emphasised text, and is optional: pass a
+/// title, or `None`. `explanation` says why, or what would put something
+/// here: in muted text after a title, or alone, as the one message, in ink.
+/// Neither is a heading, so an empty state never changes the heading outline.
 /// `actions` adds the controls that move on, such as a button that clears a
 /// search, each through [`EmptyStateActions::add`]; pass `|_| ()` for none.
 /// Its value is returned. Everything is centred: the actions sit in a row
@@ -2348,15 +2351,17 @@ impl<'a> ConfirmDialog<'a> {
 ///     add.clicked()
 /// });
 /// # let _ = add;
+/// empty_state(ui, None, "Nothing is waiting for you.", |_| ());
 /// # });
 /// ```
-pub fn empty_state<R>(
+pub fn empty_state<'t, R>(
     ui: &mut Ui,
-    title: &str,
+    title: impl Into<Option<&'t str>>,
     explanation: &str,
     actions: impl FnOnce(&mut EmptyStateActions<'_>) -> R,
 ) -> R {
     let p = foundations::palette(ui);
+    let title = title.into();
     let margin = egui::Margin::symmetric(
         foundations::margin(foundations::SPACE_4),
         foundations::margin(foundations::SPACE_6),
@@ -2369,17 +2374,22 @@ pub fn empty_state<R>(
                 ui.spacing_mut().item_spacing.y = foundations::SPACE_2;
                 let centred =
                     |text: RichText| egui::Label::new(text).wrap().halign(egui::Align::Center);
-                ui.add(centred(
-                    RichText::new(title)
-                        .font(foundations::emphasis(ui, foundations::TEXT_BASE))
-                        .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT))
-                        .color(p.ink),
-                ));
+                if let Some(title) = title {
+                    ui.add(centred(
+                        RichText::new(title)
+                            .font(foundations::emphasis(ui, foundations::TEXT_BASE))
+                            .line_height(Some(foundations::TEXT_BASE * foundations::LINE_HEIGHT))
+                            .color(p.ink),
+                    ));
+                }
+                // After a title the explanation is muted; alone, it is the
+                // one message, in ink.
+                let colour = if title.is_some() { p.muted } else { p.ink };
                 ui.add(centred(
                     RichText::new(explanation)
                         .size(foundations::TEXT_CONTROL)
                         .line_height(Some(foundations::TEXT_CONTROL * foundations::LINE_HEIGHT))
-                        .color(p.muted),
+                        .color(colour),
                 ));
                 ui.add_space(foundations::SPACE_2);
                 EmptyStateActions::show(ui, actions)
@@ -2403,7 +2413,7 @@ pub struct EmptyStateActions<'u> {
 impl EmptyStateActions<'_> {
     /// Draw `actions` in `ui`'s remaining width and return what it returns.
     fn show<R>(ui: &mut Ui, actions: impl FnOnce(&mut EmptyStateActions<'_>) -> R) -> R {
-        let measured = ui.scope_id().with("armature-empty-state-actions");
+        let measured = ui.unique_id().with("armature-empty-state-actions");
         let last: Vec<egui::Vec2> = ui.data(|data| data.get_temp(measured)).unwrap_or_default();
         let area = ui.available_rect_before_wrap();
         let (places, _) = centred_lines(&last, area.width(), foundations::SPACE_2);

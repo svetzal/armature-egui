@@ -361,6 +361,59 @@ fn empty_state_title_is_emphasised_words_not_a_heading() {
     assert!(harness.query_by_role(Role::Button).is_none());
 }
 
+/// The colour `words` were drawn in this frame.
+fn drawn_colour(harness: &egui_kittest::Harness<'_>, words: &str) -> egui::Color32 {
+    let text = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == words => Some(text.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{words:?} is drawn"));
+    let colour = text.galley.job.sections[0].format.color;
+    if colour == egui::Color32::PLACEHOLDER {
+        text.fallback_color
+    } else {
+        colour
+    }
+}
+
+#[test]
+fn an_empty_states_title_is_optional_and_its_explanation_alone_is_ink() {
+    let mut harness = harness().build_ui(|ui| {
+        empty_state(ui, "No records yet", "Add one to begin.", |_| ());
+        empty_state(ui, None, "Nothing is waiting for you.", |_| ());
+    });
+    harness.run();
+    let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
+    assert_eq!(drawn_colour(&harness, "Add one to begin."), p.muted, "after a title, muted");
+    assert_eq!(drawn_colour(&harness, "Nothing is waiting for you."), p.ink, "alone, ink");
+    assert!(harness.query_by_role(Role::Heading).is_none(), "neither is a heading");
+    let alone = harness.get_by_label("Nothing is waiting for you.").rect();
+    assert!((alone.center().x - 400.0).abs() < 2.0, "centred");
+}
+
+#[test]
+fn empty_states_side_by_side_each_keep_their_own_actions() {
+    let mut harness = harness().build_ui(|ui| {
+        ui.columns(2, |columns| {
+            empty_state(&mut columns[0], "No records yet", "Add one.", |actions| {
+                actions.add(|ui| atoms::button(ui, "Add record", ButtonVariant::Primary));
+            });
+            empty_state(&mut columns[1], None, "Enquiries appear here.", |_| ());
+        });
+    });
+    harness.run();
+    let add = harness.get_by_label("Add record").rect();
+    let words = harness.get_by_label("Add one.").rect();
+    assert!(
+        (add.center().x - words.center().x).abs() < 2.0,
+        "the action is centred in its column"
+    );
+}
+
 #[test]
 fn empty_state_centres_its_words_and_actions() {
     let harness = harness().build_ui(|ui| {

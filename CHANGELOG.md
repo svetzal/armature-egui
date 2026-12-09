@@ -22,9 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A neutral notice has neither. A result notice and the toast regions
   announce the tone words too, so their names now start with them. Toasts
   show the tone icon.
+- `molecules::empty_state`'s title is optional: it takes a title or
+  `None`, and existing calls with a title compile unchanged. Without a
+  title, the explanation is the one message and reads in ink; after a
+  title it stays muted.
 - `foundations::Palette::contrast_failures` also holds the success and
   warning emphasis colours at 3:1 on paper and canvas, the surfaces a
   notice's icon stands on, as Armature's token table now does.
+
+### Fixed
+
+- Two empty states with actions side by side, such as in `ui.columns`, no
+  longer share their measured action sizes, which kept egui discarding
+  frames.
 
 ## [0.2.0] - 2026-12-09
 
