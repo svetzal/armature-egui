@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A primary button has Armature's control border around its accent or
+  error fill, as every Armature button has. It had a boundary in its fill
+  colour.
+
 - A progress bar's label wraps before its value words, as in a browser. It
   ran on one line past its container, under the value words.
 - Words that wrap in a page heading's description, a fact, a result
