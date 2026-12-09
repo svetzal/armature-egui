@@ -1602,3 +1602,52 @@ words. Behaviour not listed here follows the APG pattern.
     `--armature-text-small` and `--armature-muted`.
 - **Words:** "Not started", "Current", "Running", "Done" and "Failed", each
   a parameter. The label and each step's title are required.
+
+### Drop zone
+
+- **Pattern:** none in the APG. A drop zone is a named group where a
+  person drops files, with a "Choose files" control for everyone who does
+  not drag. The control is the native file input, so the keyboard path is
+  the platform's own.
+- **Keys:**
+  - **Tab, Shift+Tab:** the "Choose files" control is one Tab stop. The
+    zone itself is not a Tab stop.
+  - **Enter, Space on "Choose files":** opens the system's file chooser.
+  - Dropping is for a pointer only. Everything a drop does, the control
+    also does.
+- **States:**
+  - **rest:** the zone waits for files.
+  - **drag over:** files are dragged over the zone. It shows that a drop
+    here adds them. The state ends when the files leave the zone, are
+    dropped, or the drag is cancelled.
+- **Behaviour:**
+  - Files dropped anywhere on the zone are added as if they were chosen.
+    A drop of something that is not files does nothing.
+  - Which files are accepted, how many, and how large, is the
+    application's. The application says so in the hint, such as "PDF or
+    image, up to 10 MB", and reports a refusal in the errors.
+  - The zone does not list the files. Pair it with Attachments, which
+    shows each file as it uploads, with its progress, errors and remove
+    button.
+  - Nothing here is a live region. Attachments shows the files, and the
+    application reports the outcome of an upload.
+- **Semantics:**
+  - A group named by its title and described by its hint and errors.
+  - The control is a file input named "Choose files" and described by the
+    hint and errors. It is invalid while errors show.
+  - The upload icon is decorative.
+- **Appearance:**
+  - The zone is `--armature-canvas` with a `--armature-border-width`
+    dashed border in `--armature-line`, `--armature-radius-panel` corners
+    and `--armature-space-6` padding. Its contents are centred in a column
+    `--armature-space-2` apart: the upload icon in `--armature-muted`, the
+    title in the field label's style, "or" in `--armature-muted`, and the
+    control.
+  - The control looks like the secondary button. The file input inside it
+    is hidden visually, and its focus ring is drawn around the control.
+  - While files are dragged over it, the zone is `--armature-selected`
+    with a solid border in `--armature-selected-cue`, so the state does not
+    rest on colour.
+  - The hint and errors sit below the control, as in every field.
+- **Words:** the title (default "Drop files here"), "or" and "Choose
+  files", each a parameter. The hint and errors come from the application.
