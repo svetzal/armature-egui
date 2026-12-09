@@ -1272,9 +1272,9 @@ fn a_result_notice_is_named_by_the_words_it_announces() {
         result_notice(ui, Tone::Error, None, "Try again.", |_| ());
     });
     let saved = harness.get_by_role(Role::Status).accesskit_node();
-    assert_eq!(saved.label().as_deref(), Some("Record saved Birch is in."));
+    assert_eq!(saved.label().as_deref(), Some("Success Record saved Birch is in."));
     let failed = harness.get_by_role(Role::Alert).accesskit_node();
-    assert_eq!(failed.label().as_deref(), Some("Try again."));
+    assert_eq!(failed.label().as_deref(), Some("Error Try again."));
 }
 
 #[test]
@@ -1340,4 +1340,138 @@ fn a_fields_parts_are_space_2_apart_whatever_the_layout_around_it() {
     assert_eq!(text_box.top() - label.bottom(), space_2);
     assert_eq!(hint.top() - text_box.bottom(), space_2);
     assert_eq!(error.top() - hint.bottom(), space_2);
+}
+
+/// The node that says a notice's tone in `words`.
+fn tone_words<'h>(
+    harness: &'h egui_kittest::Harness<'_>,
+    words: &str,
+) -> Option<egui_kittest::Node<'h>> {
+    harness.query_all(egui_kittest::kittest::by()).find(|node| {
+        node.accesskit_node().role() == Role::Label
+            && node.accesskit_node().label().as_deref() == Some(words)
+    })
+}
+
+/// The colours of the strokes and dots drawn this frame, leaving out filled
+/// rectangles (surfaces and rules) and text: the icons' ink.
+fn glyph_shapes(harness: &egui_kittest::Harness<'_>) -> Vec<(egui::Color32, egui::Rect)> {
+    let mut found = Vec::new();
+    for clipped in &harness.output().shapes {
+        let mut visit = |shape: &egui::Shape| {
+            let colour = match shape {
+                egui::Shape::Path(path) => match path.stroke.color {
+                    egui::epaint::ColorMode::Solid(colour) => colour,
+                    egui::epaint::ColorMode::UV(_) => return,
+                },
+                egui::Shape::LineSegment { stroke, .. } => stroke.color,
+                egui::Shape::Circle(circle) => circle.fill,
+                _ => return,
+            };
+            found.push((colour, shape.visual_bounding_rect()));
+        };
+        match &clipped.shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(&mut visit),
+            shape => visit(shape),
+        }
+    }
+    found
+}
+
+#[test]
+fn a_success_warning_or_error_notice_shows_its_tone_icon_in_its_emphasis_titled_or_not() {
+    for (tone, title) in [
+        (Tone::Success, None),
+        (Tone::Warning, None),
+        (Tone::Error, None),
+        (Tone::Success, Some("Saved")),
+        (Tone::Error, Some("Could not save")),
+    ] {
+        let mut harness = harness().build_ui(move |ui| {
+            notice(ui, tone, title, |ui| ui.add(atoms::Paragraph::new("Words.")));
+        });
+        harness.run();
+        let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
+        let emphasis = match tone {
+            Tone::Success => p.success_emphasis,
+            Tone::Warning => p.warning_emphasis,
+            _ => p.error_emphasis,
+        };
+        let glyph = glyph_shapes(&harness);
+        assert!(!glyph.is_empty(), "{tone:?} draws an icon");
+        assert!(glyph.iter().all(|(colour, _)| *colour == emphasis), "{tone:?} in its emphasis");
+    }
+}
+
+#[test]
+fn a_neutral_notice_has_no_icon_and_no_tone_words() {
+    let harness = harness().build_ui(|ui| {
+        notice(ui, Tone::Neutral, Some("Information"), |ui| {
+            ui.add(atoms::Paragraph::new("Words."))
+        });
+    });
+    assert_eq!(glyph_shapes(&harness), Vec::new());
+    for words in ["Success", "Warning", "Error"] {
+        assert!(harness.query_by_label(words).is_none());
+    }
+}
+
+#[test]
+fn a_toned_notice_starts_with_its_tone_in_words_out_of_sight() {
+    let harness = harness().build_ui(|ui| {
+        notice(ui, Tone::Warning, Some("Review"), |ui| {
+            ui.add(atoms::Paragraph::new("Check it."))
+        });
+    });
+    let labels: Vec<String> = harness
+        .query_all(egui_kittest::kittest::by())
+        .filter(|node| node.accesskit_node().role() == Role::Label)
+        .filter_map(|node| node.accesskit_node().label().or_else(|| node.accesskit_node().value()))
+        .collect();
+    assert_eq!(labels, ["Warning", "Review", "Check it."]);
+    let words = tone_words(&harness, "Warning").expect("the tone words").rect();
+    assert!(words.area() <= 1.0, "{words:?}");
+}
+
+#[test]
+fn the_icon_is_centred_on_the_first_line_and_the_words_start_after_it() {
+    let harness = harness().build_ui(|ui| {
+        notice(ui, Tone::Neutral, None, |ui| ui.add(atoms::Paragraph::new("Plain.")));
+        notice(ui, Tone::Warning, None, |ui| ui.add(atoms::Paragraph::new("Not checked yet.")));
+    });
+    let plain = harness.get_by_label("Plain.").rect();
+    let words = harness.get_by_label("Not checked yet.").rect();
+    assert!(
+        (words.left() - plain.left() - 24.0).abs() < 0.5,
+        "16 for the icon and 8 after it"
+    );
+    let icon = glyph_shapes(&harness)
+        .into_iter()
+        .map(|(_, rect)| rect)
+        .reduce(egui::Rect::union)
+        .expect("an icon");
+    assert!(
+        (icon.left() - plain.left()).abs() < 1.0,
+        "the icon stands where the words would"
+    );
+    let line = 13.0 * 1.5;
+    let middle = words.top() + line / 2.0;
+    assert!((icon.center().y - middle).abs() <= 1.0, "{icon:?} against {words:?}");
+}
+
+#[test]
+fn the_tone_words_are_parameters() {
+    use armature_egui::molecules::{NoticeWords, notice_with_words, result_notice_with_words};
+    let words = NoticeWords {
+        success: "Réussite",
+        warning: "Avertissement",
+        error: "Erreur",
+    };
+    let harness = harness().build_ui(move |ui| {
+        notice_with_words(ui, Tone::Warning, None, &words, |ui| ui.label("Vérifiez."));
+        result_notice_with_words(ui, Tone::Error, None, "Échec.", &words, |_| ());
+    });
+    assert!(tone_words(&harness, "Avertissement").is_some());
+    let alert = harness.get_by_role(Role::Alert).accesskit_node();
+    assert_eq!(alert.label().as_deref(), Some("Erreur Échec."));
 }

@@ -573,9 +573,9 @@ fn each_live_region_is_named_by_the_words_it_announces() {
         ..Flash::default()
     });
     let alerts = harness.get_by_role(Role::Alert).accesskit_node();
-    assert_eq!(alerts.label().as_deref(), Some("Not saved."));
+    assert_eq!(alerts.label().as_deref(), Some("Error Not saved."));
     let statuses = harness.get_by_role(Role::Status).accesskit_node();
-    assert_eq!(statuses.label().as_deref(), Some("Saved. Two new records."));
+    assert_eq!(statuses.label().as_deref(), Some("Success Saved. Two new records."));
 }
 
 #[test]
@@ -734,6 +734,10 @@ fn the_connection_toast_shows_while_disconnected_without_a_button() {
     let alerts = harness.get_by_role(Role::Alert);
     alerts.get_by_label("Connection lost");
     alerts.get_by_label("Reconnecting…");
+    assert_eq!(
+        alerts.accesskit_node().label().as_deref(),
+        Some("Warning Connection lost Reconnecting…")
+    );
     assert!(harness.query_by_label("Dismiss").is_none());
     harness.run_steps(60);
     assert!(
@@ -1468,4 +1472,35 @@ fn every_node_of_an_open_menu_dialog_sheet_tab_set_and_toast_has_a_place_on_scre
         ..saved()
     });
     assert_placed(&toasts, "toasts");
+}
+
+#[test]
+fn a_toast_shows_its_tone_icon_and_its_tone_words_are_parameters() {
+    use armature_egui::molecules::NoticeWords;
+    let harness = harness().build_ui(|ui| {
+        let words = NoticeWords {
+            success: "Réussite",
+            ..NoticeWords::ENGLISH
+        };
+        let _ = ToastGroup::new("toasts")
+            .message(ToastKind::Success, Some("Enregistré."))
+            .tone_words(words)
+            .show(ui);
+    });
+    let statuses = harness.get_by_role(Role::Status);
+    assert_eq!(statuses.accesskit_node().label().as_deref(), Some("Réussite Enregistré."));
+    let said = harness.query_all(egui_kittest::kittest::by()).any(|node| {
+        node.accesskit_node().label().as_deref() == Some("Réussite")
+            && node.accesskit_node().role() == Role::Label
+    });
+    assert!(said, "the toast starts with its tone words");
+    let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
+    let ink = harness.output().shapes.iter().any(|clipped| {
+        let check = |shape: &egui::Shape| matches!(shape, egui::Shape::Path(path) if path.stroke.color == egui::epaint::ColorMode::Solid(p.success_emphasis));
+        match &clipped.shape {
+            egui::Shape::Vec(shapes) => shapes.iter().any(check),
+            shape => check(shape),
+        }
+    });
+    assert!(ink, "the circle-check icon in the success emphasis");
 }

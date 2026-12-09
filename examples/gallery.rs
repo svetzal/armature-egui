@@ -664,6 +664,15 @@ impl Gallery {
                     ] {
                         molecules::notice(ui, tone, Some(title), |ui| ui.add(Paragraph::new(body)));
                     }
+                    // With no title, the icon and the words read before the
+                    // content still say the tone.
+                    for (tone, body) in [
+                        (Tone::Success, "Your changes are saved."),
+                        (Tone::Warning, "This address has not been checked yet."),
+                        (Tone::Error, "The file could not be read. Choose another file."),
+                    ] {
+                        molecules::notice(ui, tone, None, |ui| ui.add(Paragraph::new(body)));
+                    }
                 },
             );
             if about {

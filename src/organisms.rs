@@ -1236,6 +1236,7 @@ pub struct ToastGroup<'a> {
     dismiss_label: &'a str,
     connection_title: &'a str,
     connection_label: &'a str,
+    tone_words: crate::molecules::NoticeWords<'a>,
 }
 
 /// How long a toast other than an error shows, in seconds.
@@ -1260,6 +1261,7 @@ impl<'a> ToastGroup<'a> {
             dismiss_label: "Dismiss",
             connection_title: "Connection lost",
             connection_label: "Reconnecting…",
+            tone_words: crate::molecules::NoticeWords::ENGLISH,
         }
     }
 
@@ -1286,6 +1288,13 @@ impl<'a> ToastGroup<'a> {
     pub fn connection_words(mut self, title: &'a str, label: &'a str) -> Self {
         self.connection_title = title;
         self.connection_label = label;
+        self
+    }
+
+    /// The tone words each toast but an information one starts with, for
+    /// assistive technology, in place of "Success", "Warning" and "Error".
+    pub fn tone_words(mut self, words: crate::molecules::NoticeWords<'a>) -> Self {
+        self.tone_words = words;
         self
     }
 
@@ -1323,18 +1332,20 @@ impl<'a> ToastGroup<'a> {
                 let alerts = egui::UiBuilder::new().accessibility_role(Role::Alert);
                 let connection =
                     self.disconnected.then_some([self.connection_title, self.connection_label]);
-                let alert_words = connection
+                let warning = self.disconnected.then_some(self.tone_words.warning);
+                let alert_words = warning
                     .into_iter()
-                    .flatten()
-                    .chain(self.messages[ToastKind::Error as usize]);
+                    .chain(connection.into_iter().flatten())
+                    .chain(self.said(ToastKind::Error));
                 ui.scope_with_bounds(alerts, |ui| {
                     live(ui, accesskit::Live::Assertive, alert_words);
                     if self.disconnected {
                         toast_frame(ui, p, |ui| {
-                            crate::molecules::notice(
+                            crate::molecules::notice_with_words(
                                 ui,
                                 atoms::Tone::Warning,
                                 Some(self.connection_title),
+                                &self.tone_words,
                                 |ui| ui.add(atoms::Paragraph::new(self.connection_label)),
                             );
                         });
@@ -1344,7 +1355,7 @@ impl<'a> ToastGroup<'a> {
                 let statuses = egui::UiBuilder::new().accessibility_role(Role::Status);
                 let status_words = [ToastKind::Warning, ToastKind::Success, ToastKind::Info]
                     .into_iter()
-                    .filter_map(|kind| self.messages[kind as usize]);
+                    .flat_map(|kind| self.said(kind));
                 ui.scope_with_bounds(statuses, |ui| {
                     live(ui, accesskit::Live::Polite, status_words);
                     for kind in [ToastKind::Warning, ToastKind::Success, ToastKind::Info] {
@@ -1359,6 +1370,15 @@ impl<'a> ToastGroup<'a> {
             ui.memory_mut(|memory| memory.request_focus(before));
         }
         dismissed
+    }
+
+    /// What the toast of `kind` says, if it has a message: its tone words,
+    /// if any, then the message.
+    fn said(&self, kind: ToastKind) -> Vec<&'a str> {
+        let Some(message) = self.messages[kind as usize] else {
+            return Vec::new();
+        };
+        self.tone_words.of(kind.tone()).into_iter().chain([message]).collect()
     }
 
     /// One toast of `kind`, if it has a message. Returns `kind` when the
@@ -1383,7 +1403,8 @@ impl<'a> ToastGroup<'a> {
                     - foundations::compact_control(ui)
                     - ui.spacing().item_spacing.x;
                 ui.allocate_ui(egui::vec2(words, 0.0), |ui| {
-                    crate::molecules::notice(ui, kind.tone(), None, |ui| {
+                    let words = &self.tone_words;
+                    crate::molecules::notice_with_words(ui, kind.tone(), None, words, |ui| {
                         ui.add(atoms::Paragraph::new(message))
                     });
                 });
