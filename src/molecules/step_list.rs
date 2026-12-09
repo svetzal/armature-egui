@@ -37,6 +37,40 @@ impl From<StepState> for StepListState {
     }
 }
 
+/// A step's state, said in the list's word for it or in the step's own
+/// words. A [`StepListState`] converts into one; [`StepListState::in_words`]
+/// gives the step its own words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepListStatus<'w> {
+    state: StepListState,
+    words: Option<&'w str>,
+}
+
+impl StepListState {
+    /// This state said in the step's own `words`, such as "Waiting for
+    /// attention", in place of the list's word for it. The state still sets
+    /// the icon, the emphasis, the colour, the current step and the polite
+    /// status; only the words change.
+    pub const fn in_words(self, words: &str) -> StepListStatus<'_> {
+        StepListStatus {
+            state: self,
+            words: Some(words),
+        }
+    }
+}
+
+impl From<StepListState> for StepListStatus<'_> {
+    fn from(state: StepListState) -> Self {
+        Self { state, words: None }
+    }
+}
+
+impl From<StepListState> for Option<StepListStatus<'_>> {
+    fn from(state: StepListState) -> Self {
+        Some(state.into())
+    }
+}
+
 /// The words of each step state. [`StepListWords::ENGLISH`] is the default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StepListWords<'a> {
@@ -165,8 +199,8 @@ impl<'a> StepList<'a> {
         // The current step is known only once every step is drawn.
         let current = drawn
             .iter()
-            .find(|(_, state)| *state == StepListState::Current)
-            .or_else(|| drawn.iter().find(|(_, state)| *state == StepListState::Running));
+            .find(|(_, state)| *state == Some(StepListState::Current))
+            .or_else(|| drawn.iter().find(|(_, state)| *state == Some(StepListState::Running)));
         if let Some((item, _)) = current {
             ui.ctx().accesskit_node_builder(*item, |node| {
                 node.set_aria_current(accesskit::AriaCurrent::Step);
@@ -185,28 +219,38 @@ pub struct StepListSteps<'u, 'a> {
     numbered: bool,
     words: StepListWords<'a>,
     /// Each step's list item and state, in order.
-    drawn: Vec<(Id, StepListState)>,
+    drawn: Vec<(Id, Option<StepListState>)>,
 }
 
 impl StepListSteps<'_, '_> {
-    /// A step with its `title` and `state`.
-    pub fn step(&mut self, title: &str, state: StepListState) {
-        self.add(title, state, None::<fn(&mut Ui)>);
+    /// A step with its `title` and `state`: a [`StepListState`], a state in
+    /// the step's own words ([`StepListState::in_words`]), or `None` for an
+    /// ordered stage with no state, which shows no state words or icon,
+    /// keeps no space for them, and is never the current step.
+    pub fn step<'w>(&mut self, title: &str, state: impl Into<Option<StepListStatus<'w>>>) {
+        self.add(title, state.into(), None::<fn(&mut Ui)>);
     }
 
-    /// A step with its `title`, `state` and a detail below it that `detail`
-    /// draws, such as what it waits for or why it failed. Words in it are
-    /// small and muted unless the closure says otherwise.
-    pub fn step_with_detail(
+    /// A step with its `title`, `state`, as [`StepListSteps::step`] takes
+    /// it, and a detail below it that `detail` draws, such as what it waits
+    /// for or why it failed. Words in it are small and muted unless the
+    /// closure says otherwise.
+    pub fn step_with_detail<'w>(
         &mut self,
         title: &str,
-        state: StepListState,
+        state: impl Into<Option<StepListStatus<'w>>>,
         detail: impl FnOnce(&mut Ui),
     ) {
-        self.add(title, state, Some(detail));
+        self.add(title, state.into(), Some(detail));
     }
 
-    fn add(&mut self, title: &str, state: StepListState, detail: Option<impl FnOnce(&mut Ui)>) {
+    fn add(
+        &mut self,
+        title: &str,
+        status: Option<StepListStatus<'_>>,
+        detail: Option<impl FnOnce(&mut Ui)>,
+    ) {
+        let state = status.map(|status| status.state);
         let at = self.drawn.len();
         let id = self.id.with(("step", at));
         let number = self.numbered.then_some(at + 1);
@@ -217,13 +261,17 @@ impl StepListSteps<'_, '_> {
             .accessibility_role(Role::ListItem);
         let shown = self.ui.scope_with_bounds(item, |ui| {
             let p = foundations::palette(ui);
+            let said = status.map(|status| {
+                let said = status.words.unwrap_or_else(|| words.of(status.state));
+                (status.state, said)
+            });
             let row = StepRow {
                 id,
                 number,
-                state,
-                words: words.of(state),
+                state: said,
             };
-            draw_row(ui, &row, |ui| plain_title(ui, title, state, 0.0, p));
+            let current = state == Some(StepListState::Current);
+            draw_row(ui, &row, |ui| plain_title(ui, title, current, 0.0, p));
             if let Some(detail) = detail {
                 let indent = if number.is_some() {
                     foundations::TEXT_LARGE + foundations::SPACE_2
@@ -256,25 +304,30 @@ pub(crate) struct StepRow<'w> {
     pub(crate) id: Id,
     /// The step's number, if numbered.
     pub(crate) number: Option<usize>,
-    pub(crate) state: StepListState,
-    /// The words of the state.
-    pub(crate) words: &'w str,
+    /// The step's state and the words that say it, or `None` for a step
+    /// with no state.
+    pub(crate) state: Option<(StepListState, &'w str)>,
 }
 
 /// Draw one step's row: the number, the title `title` draws in the width
 /// left for it, then the state at the inline end, all centred on a row at
-/// least one target tall.
+/// least one target tall. A step with no state gives its title the room.
 pub(crate) fn draw_row(ui: &mut Ui, row: &StepRow<'_>, title: impl FnOnce(&mut Ui)) {
     let p = foundations::palette(ui);
-    let colour = match row.state {
-        StepListState::Error => p.error_emphasis,
-        StepListState::Current => p.ink,
-        _ => p.muted,
-    };
-    let small = FontId::proportional(foundations::TEXT_SMALL);
-    let galley = ui.painter().layout_no_wrap(row.words.to_owned(), small, colour);
     let glyph = foundations::TEXT_LARGE;
-    let state_width = glyph + foundations::SPACE_CONTROL + galley.size().x;
+    let said = row.state.map(|(state, words)| {
+        let colour = match state {
+            StepListState::Error => p.error_emphasis,
+            StepListState::Current => p.ink,
+            _ => p.muted,
+        };
+        let small = FontId::proportional(foundations::TEXT_SMALL);
+        let galley = ui.painter().layout_no_wrap(words.to_owned(), small, colour);
+        (state, words, colour, galley)
+    });
+    let state_width = said.as_ref().map_or(0.0, |(_, _, _, galley)| {
+        glyph + foundations::SPACE_CONTROL + galley.size().x + foundations::SPACE_2
+    });
     let width = ui.available_width();
     let top = ui.cursor().min;
     let number_width = if row.number.is_some() {
@@ -283,7 +336,7 @@ pub(crate) fn draw_row(ui: &mut Ui, row: &StepRow<'_>, title: impl FnOnce(&mut U
         0.0
     };
     let title_left = top.x + number_width;
-    let title_width = (width - number_width - state_width - foundations::SPACE_2).max(0.0);
+    let title_width = (width - number_width - state_width).max(0.0);
     let title_rect =
         Rect::from_min_size(egui::pos2(title_left, top.y), egui::vec2(title_width, 0.0));
     if let Some(number) = row.number {
@@ -315,12 +368,32 @@ pub(crate) fn draw_row(ui: &mut Ui, row: &StepRow<'_>, title: impl FnOnce(&mut U
         ui.ctx()
             .accesskit_node_builder(id, |node| node.set_bounds(crate::a11y::bounds(rect)));
     }
-    let state_rect = Rect::from_min_size(
-        egui::pos2(full.right() - state_width, full.center().y - glyph / 2.0),
-        egui::vec2(state_width, glyph),
-    );
+    if let Some((state, words, colour, galley)) = said {
+        let state_width = state_width - foundations::SPACE_2;
+        let state_rect = Rect::from_min_size(
+            egui::pos2(full.right() - state_width, full.center().y - glyph / 2.0),
+            egui::vec2(state_width, glyph),
+        );
+        draw_state(ui, row.id, state_rect, state, words, colour, galley);
+    }
+    ui.allocate_rect(full, Sense::hover());
+}
+
+/// Draw a step's state in `state_rect`: its icon, or the icon's space, then
+/// its `words` in `colour`, laid out as `galley`.
+fn draw_state(
+    ui: &Ui,
+    id: Id,
+    state_rect: Rect,
+    state: StepListState,
+    words: &str,
+    colour: egui::Color32,
+    galley: std::sync::Arc<egui::Galley>,
+) {
+    let glyph = foundations::TEXT_LARGE;
+    let painter = ui.painter();
     let mark = Rect::from_min_size(state_rect.min, egui::Vec2::splat(glyph));
-    match row.state {
+    match state {
         StepListState::Running => atoms::paint_ring(ui, painter, mark.center(), glyph, colour),
         StepListState::Done => icons::paint(painter, mark, Icon::Check, colour),
         StepListState::Error => icons::paint(painter, mark, Icon::CircleAlert, colour),
@@ -330,25 +403,24 @@ pub(crate) fn draw_row(ui: &mut Ui, row: &StepRow<'_>, title: impl FnOnce(&mut U
     }
     let at = egui::pos2(
         mark.right() + foundations::SPACE_CONTROL,
-        full.center().y - galley.size().y / 2.0,
+        state_rect.center().y - galley.size().y / 2.0,
     );
     painter.galley(at, galley, colour);
-    let said = ui.interact(state_rect, row.id.with("state"), Sense::hover());
-    let running = row.state == StepListState::Running;
+    let said = ui.interact(state_rect, id.with("state"), Sense::hover());
+    let running = state == StepListState::Running;
     let role = if running { Role::Status } else { Role::Label };
-    said.widget_info(|| egui::WidgetInfo::labeled(role, true, row.words));
+    said.widget_info(|| egui::WidgetInfo::labeled(role, true, words));
     if running {
         ui.ctx().accesskit_node_builder(said.id, |node| {
             node.set_live(accesskit::Live::Polite);
         });
     }
-    ui.allocate_rect(full, Sense::hover());
 }
 
 /// A step's title as words: control-size ink, emphasised while current,
 /// `indent` from the start of the title's space, wrapping where it must.
-pub(crate) fn plain_title(ui: &mut Ui, title: &str, state: StepListState, indent: f32, p: Palette) {
-    let font = if state == StepListState::Current {
+pub(crate) fn plain_title(ui: &mut Ui, title: &str, current: bool, indent: f32, p: Palette) {
+    let font = if current {
         foundations::emphasis(ui, foundations::TEXT_CONTROL)
     } else {
         FontId::proportional(foundations::TEXT_CONTROL)

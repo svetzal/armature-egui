@@ -177,8 +177,7 @@ impl TraceSteps<'_, '_> {
             let row = StepRow {
                 id,
                 number: None,
-                state,
-                words,
+                state: Some((state, words)),
             };
             step_list::draw_row(ui, &row, |title_ui| {
                 if let Some(open) = open {
@@ -191,7 +190,7 @@ impl TraceSteps<'_, '_> {
                 } else {
                     // A plain title lines up with the words of a step's
                     // button.
-                    step_list::plain_title(title_ui, title, state, atoms::DISCLOSURE_INDENT, p);
+                    step_list::plain_title(title_ui, title, false, atoms::DISCLOSURE_INDENT, p);
                 }
             });
             if let (true, Some(draw)) = (opened, draw) {

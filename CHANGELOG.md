@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `molecules::NoticeWords`, with `notice_with_words` and
   `result_notice_with_words`, for a notice's tone words in another
   language, and `ToastGroup::tone_words` for the toasts'.
+- A step list's step can say its state in its own words, such as
+  `StepListState::Waiting.in_words("Waiting for attention")`, a
+  `StepListStatus`; the state still sets the icon, emphasis, colour,
+  current step and polite status. A step can have no state (`None`): an
+  ordered stage with no state words or icon and no room kept for them,
+  never current. `StepListSteps::step` and `step_with_detail` take
+  `impl Into<Option<StepListStatus>>`, so existing calls compile
+  unchanged. `Trace` is unchanged.
 
 ### Changed
 

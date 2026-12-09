@@ -286,3 +286,94 @@ fn a_trace_marks_no_step_current() {
     let list = harness.get_by_role(Role::List);
     assert!(list.accesskit_node().children().all(|step| step.aria_current().is_none()));
 }
+
+/// The catalogue's site checks, in their own words, and its ordered stages
+/// with no state.
+fn own_words_and_stages() -> Harness<'static, Option<Palette>> {
+    let mut harness = support::harness().build_ui_state(
+        |ui, palette: &mut Option<Palette>| {
+            *palette = Some(foundations::palette(ui));
+            StepList::new("checks", "Site checks").show(ui, |steps| {
+                steps.step("Point the address", StepListState::Done);
+                steps.step("Send a test email", StepListState::Error.in_words("Needs attention"));
+                let renew = StepListState::Waiting.in_words("Waiting for attention");
+                steps.step("Renew the certificate", renew);
+                steps.step("Restart the agent", StepListState::Running.in_words("Restarting"));
+            });
+            StepList::new("stages", "How a site takes shape")
+                .numbered(true)
+                .show(ui, |steps| {
+                    steps.step_with_detail("Describe the work", None, |ui| {
+                        ui.label("What you do and where you do it.");
+                    });
+                    steps.step("Shape the pages", None);
+                    steps.step("Publish", None);
+                });
+        },
+        None,
+    );
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_step_reads_its_own_words_in_place_of_the_state_word() {
+    let harness = own_words_and_stages();
+    let checks = items(&harness, "Site checks");
+    assert_eq!(
+        read(&checks[2]),
+        [
+            (Role::Label, "Renew the certificate".to_owned()),
+            (Role::Label, "Waiting for attention".to_owned())
+        ]
+    );
+    assert!(harness.query_by_label("Not started").is_none());
+}
+
+#[test]
+fn a_step_in_its_own_words_keeps_its_state_s_colour_icon_and_status() {
+    let harness = own_words_and_stages();
+    let p = harness.state().expect("drawn");
+    assert_eq!(colour(&harness, "Needs attention"), p.error_emphasis);
+    let restarting = harness.get_by_label("Restarting");
+    assert_eq!(restarting.accesskit_node().role(), Role::Status);
+    assert_eq!(restarting.accesskit_node().live(), Live::Polite);
+    let current = items(&harness, "Site checks")
+        .into_iter()
+        .filter(|item| item.aria_current() == Some(AriaCurrent::Step))
+        .count();
+    assert_eq!(current, 1, "the running step is still the current one");
+}
+
+#[test]
+fn own_words_line_up_with_the_list_s_other_state_words() {
+    let harness = own_words_and_stages();
+    let own = harness.get_by_label("Waiting for attention").rect();
+    let plain = harness.get_by_label("Done").rect();
+    assert!((own.right() - plain.right()).abs() < 0.5, "{own:?} {plain:?}");
+}
+
+#[test]
+fn a_stage_with_no_state_shows_no_state_words_and_reads_number_title_detail() {
+    let harness = own_words_and_stages();
+    let stages = items(&harness, "How a site takes shape");
+    assert_eq!(
+        read(&stages[0]),
+        [
+            (Role::Label, "1".to_owned()),
+            (Role::Label, "Describe the work".to_owned()),
+            (Role::Label, "What you do and where you do it.".to_owned())
+        ]
+    );
+    for stage in &stages {
+        assert!(stage.aria_current().is_none(), "a stage is never current");
+    }
+}
+
+#[test]
+fn a_stage_with_no_state_keeps_no_room_for_one() {
+    let harness = own_words_and_stages();
+    let list = list(&harness, "How a site takes shape").rect();
+    let title = harness.get_by_label("Shape the pages").rect();
+    assert!((title.right() - list.right()).abs() < 0.5, "{title:?} runs to {list:?}");
+}

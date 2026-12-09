@@ -1247,6 +1247,32 @@ impl Gallery {
                     steps.step("Pick a number", StepListState::Current);
                     steps.step("Confirm", StepListState::Waiting);
                 });
+                // Steps that say their state in their own words.
+                StepList::new("checks", "Site checks").show(ui, |steps| {
+                    steps.step("Point the address", StepListState::Done);
+                    steps.step_with_detail(
+                        "Send a test email",
+                        StepListState::Error.in_words("Needs attention"),
+                        |ui| {
+                            ui.label("The mail server refused the message.");
+                        },
+                    );
+                    let renew = StepListState::Waiting.in_words("Waiting for attention");
+                    steps.step("Renew the certificate", renew);
+                    let backup = StepListState::Waiting.in_words("Not yet verified");
+                    steps.step("Restore a backup", backup);
+                });
+                // Ordered stages with no state at all.
+                StepList::new("stages", "How a site takes shape").numbered(true).show(
+                    ui,
+                    |steps| {
+                        steps.step_with_detail("Describe the work", None, |ui| {
+                            ui.label("What you do and where you do it.");
+                        });
+                        steps.step("Shape the pages", None);
+                        steps.step("Publish", None);
+                    },
+                );
             },
         );
     }
