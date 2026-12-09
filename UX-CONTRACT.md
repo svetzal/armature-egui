@@ -1487,3 +1487,44 @@ words. Behaviour not listed here follows the APG pattern.
   "%{count} minutes", "1 hour", "%{count} hours", "1 day", "%{count} days",
   "UTC", the month names "January" to "December", and "Not recorded", each a
   parameter. The label comes from the application.
+
+### Identifier
+
+- **Pattern:** none in the APG for the identifier. Its copy button is the
+  APG Button.
+- **Keys:**
+  - Without copy, the identifier is not a Tab stop and has no keys.
+  - With copy, the copy button is one Tab stop. **Enter, Space:** copy.
+    Focus stays on the button.
+- **Behaviour:**
+  - An identifier is a technical value shown exactly as it is, such as a
+    record ID, a commit SHA, a digest or an address. It wraps anywhere, so
+    it never makes its container wider.
+  - Copy is off by default. With copy on, a copy button follows the
+    identifier, and activating it writes the identifier's exact text to the
+    clipboard.
+  - After a copy, "Copied" shows after the button. When the clipboard is
+    unavailable or refuses, the failure words show instead, "Could not
+    copy. Select the text to copy it.", and the identifier's text is
+    selected, so a person can copy it another way.
+  - The words clear 4 seconds after they show, or when the next copy
+    replaces them. A redraw from the application does not clear them.
+- **Semantics:**
+  - The identifier is code.
+  - The copy button is named "Copy" and what it copies, in the
+    application's words, such as "Copy commit SHA". Its icon is
+    decorative.
+  - The words after the button are a polite status, empty until a copy, so
+    each outcome is announced.
+- **Appearance:**
+  - The identifier is `--armature-font-mono`, at the size and in the
+    colour of the words around it.
+  - The copy button is the icon button with the copy icon,
+    `--armature-space-1` after the identifier and centred on it. The
+    identifier wraps beside the button, never under it.
+  - "Copied" is `--armature-text-small` in `--armature-muted`,
+    `--armature-space-1` after the button. The failure words are
+    `--armature-text-small` in `--armature-error-emphasis`.
+- **Words:** "Copy %{label}" for the button, where the label is what the
+  identifier is, "Copied", and "Could not copy. Select the text to copy
+  it.", each a parameter. The label is required when copy is on.
