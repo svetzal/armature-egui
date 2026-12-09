@@ -73,8 +73,8 @@ pub struct Button<'a> {
     pressed: Option<bool>,
     id: Option<egui::Id>,
     busy: bool,
-    /// [`Sense::click`], or [`Sense::CLICK`] for a button that is not a
-    /// Tab stop.
+    /// [`Sense::click`], [`Sense::CLICK`] for a button that is not a Tab
+    /// stop, or [`Sense::click_and_drag`] for one that drags.
     sense: Sense,
 }
 
@@ -163,6 +163,13 @@ impl<'a> Button<'a> {
         } else {
             Sense::CLICK
         };
+        self
+    }
+
+    /// Let the button be dragged as well as clicked, as a reorderable list's
+    /// move button is. A click is still a press and release with no drag.
+    pub(crate) fn draggable(mut self) -> Self {
+        self.sense = Sense::click_and_drag();
         self
     }
 

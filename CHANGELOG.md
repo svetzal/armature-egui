@@ -35,6 +35,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the error. While files are dragged over it, it shows the selected
   surface. `DropZoneOutput` gives the files dropped on it and `choose`,
   when the application opens the platform's file chooser; egui has none.
+- `organisms::ReorderableList`, Armature's `reorderable_list` organism: a
+  list a person puts in order. Each item's move button is a toggle: Space,
+  Enter or a click pick the item up and drop it, the Up and Down arrow
+  keys, Home and End move it, and Escape, the focus leaving or a press
+  elsewhere puts it back; a drag from the button does the same with a
+  pointer. Each step is announced in a polite status, such as "Moved
+  Invoices to position 3 of 7." A drop away from the start comes back as
+  `Reordered`, and the application keeps the order. The words are
+  `ReorderableListWords`.
 - A radio group's options can have a description, one small muted line
   under the label that describes the radio (`RadioOption::description`),
   and the group a cards layout (`RadioGroup::layout` with
