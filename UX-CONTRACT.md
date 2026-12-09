@@ -501,6 +501,38 @@ words. Behaviour not listed here follows the APG pattern.
   results". Each is a parameter. The label is required. The options' words
   and details come from the application.
 
+### Notice
+
+- **Pattern:** none. A notice is not interactive. Its actions are buttons.
+- **Tones:** neutral, success, warning and error. The tone is never shown by
+  colour alone, titled or not:
+  - **neutral:** no icon and no tone words.
+  - **success:** the circle-check icon. Tone words "Success".
+  - **warning:** the triangle-alert icon. Tone words "Warning".
+  - **error:** the circle-alert icon. Tone words "Error".
+- **Semantics:**
+  - A success, warning or error notice starts with its tone words, for
+    assistive technology only, before its title and content. They are part
+    of what a result announces.
+  - Static guidance is not a live region. A reported result is a polite
+    status, or an assertive alert when its tone is error, read as a whole.
+  - The icon is decorative.
+- **Appearance:**
+  - No surface of its own: it takes the host's surface. The text is
+    `--armature-text-control` in `--armature-ink`.
+  - A bar `--armature-cue-width` wide at its inline start, in
+    `--armature-accent` for neutral and success, `--armature-warning-emphasis`
+    for warning and `--armature-error-emphasis` for error.
+  - The icon stands at the inline start of the content, at the icon size, in
+    the tone's emphasis colour (`--armature-success-emphasis`,
+    `--armature-warning-emphasis`, `--armature-error-emphasis`), centred on
+    the first line, `--armature-space-2` before the title and content. A
+    neutral notice's content starts where the icon would be.
+  - The title is optional, at `--armature-weight-emphasis`, above the
+    content. Actions follow the content.
+- **Words:** the tone words "Success", "Warning" and "Error", each a
+  parameter. The title and content come from the application.
+
 ### Toast
 
 - **Pattern:** none in the APG. These rules stand in for one.
@@ -532,8 +564,8 @@ words. Behaviour not listed here follows the APG pattern.
   before any toast arrives, so a new toast is announced. The dismiss button
   is named "Dismiss".
 - **Appearance:** a paper surface with a line border and a shadow, the
-  notice's tone bar at its inline start, and the dismiss button as an icon
-  button at its inline end. No entry or exit motion.
+  notice's tone bar at its inline start and its tone icon, and the dismiss
+  button as an icon button at its inline end. No entry or exit motion.
 - **Words:** "Dismiss"; "Connection lost" and "Reconnecting…" for the
   connection toast.
 
