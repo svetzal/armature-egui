@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A text area's lines are Armature's 1.5 line height apart, and a text
+  area of `rows` lines is as tall as a browser's: the lines, the input's
+  inset and its border. Its lines were egui's font height apart, so a
+  three-line text area was 60.8 points tall where a browser draws 74.5. A
+  disabled text area counts its border too.
+
 - A primary button has Armature's control border around its accent or
   error fill, as every Armature button has. It had a boundary in its fill
   colour.

@@ -1342,8 +1342,27 @@ impl egui::Widget for Input<'_> {
             let seconds = self.bounds.step.is_some_and(|step| step % 60.0 > 0.0);
             crate::segmented::show(ui, id, self.value, format, seconds, years, p)
         } else if ui.is_enabled() {
+            // A text area's lines are Armature's line height apart, as its
+            // words are laid out by the layouter below.
+            let ink = ui
+                .visuals()
+                .override_text_color
+                .unwrap_or_else(|| ui.visuals().widgets.inactive.text_color());
+            let mut lines = move |ui: &Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
+                let mut job = egui::text::LayoutJob::simple(
+                    text.as_str().to_owned(),
+                    egui::FontId::proportional(foundations::TEXT_CONTROL),
+                    ink,
+                    wrap_width,
+                );
+                job.sections[0].format.line_height =
+                    Some(foundations::TEXT_CONTROL * foundations::LINE_HEIGHT);
+                ui.fonts_mut(|fonts| fonts.layout_job(job))
+            };
             let edit = match self.rows {
-                Some(rows) => egui::TextEdit::multiline(self.value).desired_rows(rows),
+                Some(rows) => {
+                    egui::TextEdit::multiline(self.value).desired_rows(rows).layouter(&mut lines)
+                }
                 // A browser centres a single line in an input taller than
                 // the line, as an enlarged target's input is.
                 None => egui::TextEdit::singleline(self.value)
@@ -1354,7 +1373,10 @@ impl egui::Widget for Input<'_> {
                 .id(id)
                 .font(egui::FontId::proportional(foundations::TEXT_CONTROL))
                 .desired_width(f32::INFINITY)
-                .min_size(egui::vec2(0.0, foundations::control_height(ui)))
+                .min_size(egui::vec2(
+                    0.0,
+                    self.rows.map_or(0.0, textarea_height).max(foundations::control_height(ui)),
+                ))
                 .margin(egui::Margin::symmetric(
                     foundations::margin(foundations::SPACE_DETAIL),
                     foundations::margin(foundations::SPACE_INPUT),
@@ -1525,10 +1547,7 @@ fn step_number(ui: &Ui, value: &mut String, range: &NumberRange) -> bool {
 fn disabled_input(ui: &mut Ui, id: egui::Id, value: &str, rows: usize, p: Palette) -> Response {
     let font = egui::FontId::proportional(foundations::TEXT_CONTROL);
     let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
-    #[allow(clippy::cast_precision_loss)]
-    let lines = rows as f32;
-    let height =
-        (line * lines + foundations::SPACE_INPUT * 2.0).max(foundations::control_height(ui));
+    let height = textarea_height(rows).max(foundations::control_height(ui));
     let (rect, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
     let response = ui.interact(rect, id, Sense::hover());
@@ -1549,6 +1568,15 @@ fn disabled_input(ui: &mut Ui, id: egui::Id, value: &str, rows: usize, p: Palett
         egui::vec2(foundations::SPACE_DETAIL, foundations::SPACE_INPUT + (line - row) / 2.0);
     painter.galley(rect.min + inset, galley, p.muted);
     response
+}
+
+/// The height of an input that shows `rows` lines: the lines at Armature's
+/// line height, the input's inset above and below, and its border.
+fn textarea_height(rows: usize) -> f32 {
+    #[allow(clippy::cast_precision_loss)]
+    let lines = rows as f32;
+    foundations::TEXT_CONTROL * foundations::LINE_HEIGHT * lines
+        + (foundations::SPACE_INPUT + foundations::BORDER_WIDTH) * 2.0
 }
 
 /// A dashed boundary just inside `rect`.
