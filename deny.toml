@@ -6,14 +6,23 @@ all-features = true
 
 [advisories]
 version = 2
-# Linux gallery accessibility uses AccessKit's zbus 5 stack.
-# Upstream tracks these crates at https://github.com/AccessKit/accesskit/pull/834.
-# Remove each exception when the lockfile passes without it. These exceptions
-# expire 2027-03-01. Review sooner if AccessKit drops them or we ship the gallery.
+# Report unmaintained crates anywhere in the graph. cargo-deny 0.22 narrowed
+# the default to the workspace's own dependencies, so a host on 0.22 missed
+# what a host on 0.20 reported; stating it keeps every host's gate the same.
+unmaintained = "all"
+# The gallery's eframe dev-dependency reaches AccessKit's Linux AT-SPI stack,
+# which still uses zbus 5 (egui-winit 0.38 -> accesskit_winit 0.34 ->
+# accesskit_unix 0.24, which requires zbus ^5.19). The crates below moved
+# into zbus 6; upstream tracks it at
+# https://github.com/AccessKit/accesskit/pull/834. None is in the published
+# crate's normal dependencies on any target. These exceptions expire
+# 2027-03-01: remove each one when the lockfile passes without it, and review
+# sooner if AccessKit moves to zbus 6. The expiry is in each reason because
+# cargo-deny 0.20 has no expiry field.
 ignore = [
-    { id = "RUSTSEC-2026-0370", reason = "AccessKit still requires the standalone zvariant crate through zbus 5." },
-    { id = "RUSTSEC-2026-0371", reason = "AccessKit still requires the standalone zbus_names crate through zbus 5." },
-    { id = "RUSTSEC-2026-0372", reason = "AccessKit still requires the standalone zvariant_derive macros through zvariant." },
+    { id = "RUSTSEC-2026-0370", reason = "Unmaintained, not a vulnerability: zvariant, dev-only through eframe and the Linux AT-SPI stack; no upstream fix until egui's chain moves to zbus 6. Expires 2027-03-01." },
+    { id = "RUSTSEC-2026-0371", reason = "Unmaintained, not a vulnerability: zbus_names, dev-only through eframe and the Linux AT-SPI stack; no upstream fix until egui's chain moves to zbus 6. Expires 2027-03-01." },
+    { id = "RUSTSEC-2026-0372", reason = "Unmaintained, not a vulnerability: zvariant_derive, dev-only through eframe and the Linux AT-SPI stack; no upstream fix until egui's chain moves to zbus 6. Expires 2027-03-01." },
 ]
 
 [licenses]
