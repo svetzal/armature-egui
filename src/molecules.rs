@@ -18,6 +18,8 @@ use egui::{
 
 mod breadcrumb;
 pub use breadcrumb::Breadcrumb;
+mod identifier;
+pub use identifier::{Identifier, IdentifierWords};
 mod message;
 pub use message::{Message, message_marker};
 mod slider;

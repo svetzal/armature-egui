@@ -118,6 +118,7 @@ egui counterpart.
 | Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `breadcrumb` | `molecules::Breadcrumb` | The trail from the top page to the current one in a navigation landmark: links to the pages above, the current page as plain words, muted chevrons between; wraps on a narrow screen; returns the page followed. |
+| Molecules | `identifier` | `molecules::Identifier` | A technical value, such as a record ID or a commit SHA, shown exactly in the monospace face and wrapping anywhere; `copy` adds a copy button named for what it copies, with "Copied" or the failure words in a polite status for 4 seconds. |
 | Molecules | `facts` | `molecules::facts` | A description list: small muted labels, emphasised values. |
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words, with a base-set or the application's own glyph; a toggle when `pressed`. |
@@ -467,6 +468,7 @@ arrow's direction.
 | --- | --- | --- | --- |
 | `atoms::button` | Button | One; none when disabled | Enter or Space activates. |
 | `molecules::IconButton` | Button, or toggle button when pressed is set | One; none when disabled | Enter or Space activates. A toggle reports its pressed state. |
+| `molecules::Identifier` | Button, for its copy button | None without copy; the copy button with it | Enter or Space copies the value; the focus stays on the button. |
 | `molecules::Trace` | Disclosure, twice over, on an ordered list; not a composite widget | The trace's button; while it is open, each button of a step with details, in order; a step without details is none | Enter or Space shows or hides the steps, or a step's details; the focus stays on the button. |
 | `layouts::ResizableSplit` | Separator (splitter), vertical | One: the separator, between the panes' contents; none when the panes stack | Left and Right move it one step and stop at the bounds; Home and End go to the bounds. No other key moves it. A drag moves it with the pointer and settles on a whole percentage on release, without moving the focus. |
 | `molecules::Toolbar` | Toolbar with its orientation; a named group is a group | One: the control last focused, at first the first | Left and Right (Up and Down when vertical) move between enabled controls and wrap; Home and End go to the ends. A control added with `add_field` keeps its own keys. Tab and Shift+Tab leave the toolbar. |
@@ -564,6 +566,10 @@ contract:
   where Armature's prose wraps at 21. egui sets a line height on each piece
   of text, not on a `Ui`. The components set Armature's on their own words;
   use `atoms::Paragraph` for yours.
+- Identifier: egui's clipboard reports no outcome, so a copy through
+  `ui.add` always says "Copied"; `Identifier::show_with_clipboard` takes a
+  clipboard that can refuse. A failed copy cannot select the value's text,
+  because egui has no way to set a label's selection from code.
 - Text rendering: egui rasterises Barlow itself, so glyph shapes and hinting
   differ slightly from a browser's.
 

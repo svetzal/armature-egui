@@ -50,6 +50,7 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `page_heading` | `molecules::page_heading` | Built | |
+| `identifier` | `molecules::Identifier`, `IdentifierWords` | Built, gaps | Contract: "Identifier". The value is a `Code` node named by the value, in egui's monospace face at egui's body size and text colour, the nearest thing to the words around it, and breaks anywhere, so it never widens its container. Without copy it takes no focus. `copy(label)` adds the copy button, `molecules::IconButton` with the copy icon, named "Copy commit SHA" and so on; Enter, Space or a click copy, and the focus stays. The value, button and words are centred on one another in a row as tall as the tallest, and the value wraps beside the button. The outcome words are a polite, atomic `Status` node, in place and empty before the first copy, small muted "Copied" or the failure words in the error emphasis, cleared 4 seconds later by egui's input time or replaced by the next copy; a redraw keeps them. Side-by-side, headless, light against the catalogue's example: the record ID in a sentence, the commit SHA with "Copied" and the address wrapping beside its button in a 240-point column match, but that the browser prefers to break the address after a hyphen and egui breaks it at the column's edge. Gaps: egui's `Context::copy_text` reports no outcome, so a plain `ui.add` always says "Copied"; an application whose clipboard can refuse writes through `show_with_clipboard`, which returns the failure words. egui has no way to select a label's text from code (`LabelSelectionState` has no setter), so a failed copy does not select the value; the value is selectable text a person can select by hand. |
 | `theme_switch` | `molecules::theme_switch` | Built | |
 | `field` | `molecules::Field`, `molecules::SelectField` | Built, gaps | `Field` takes the input's types through `input_type` and is a text area with `textarea`; `SelectField` is the select type, and a prompt is its first option; `MultiSelectField` is the select type with `multiple`. `CheckboxField` and `SwitchField` are the checkbox and switch types. `Field` passes `min`, `max` and `step` to its input. The gaps are the input's: the en-CA part order, and no browser picker on a date or time; a date field with a calendar is `organisms::DatePicker`. |
 | `notice` | `molecules::notice`, `molecules::result_notice` | Built | `result_notice` is the notice with `result` set. |
@@ -140,7 +141,7 @@ These are egui's, not a component's, so no row above carries them.
 | State | Count |
 | --- | --- |
 | Built | 51 |
-| Built, gaps | 15 |
+| Built, gaps | 16 |
 | Missing | 0 |
 | Web only | 0 |
 
