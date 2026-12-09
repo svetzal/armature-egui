@@ -115,7 +115,7 @@ egui counterpart.
 | Molecules | `notice` | `molecules::notice`, `molecules::result_notice`, `molecules::NoticeWords` | `atoms::Tone::{Neutral, Success, Warning, Error}`. A success, warning or error notice shows its tone icon and starts with its tone in words for assistive technology, titled or not; a neutral one has neither. `result_notice` reports a result: an atomic polite status, or an alert for an error. |
 | Molecules | `theme_switch` | `molecules::theme_switch` | System, Light or Dark; uses `egui::ThemePreference`. |
 | Molecules | `confirm_dialog` | `molecules::ConfirmDialog` | A modal question with Cancel before Confirm; error tone; returns a `ConfirmIntent`. |
-| Molecules | `empty_state` | `molecules::empty_state` | Title, explanation, zero or more actions. |
+| Molecules | `empty_state` | `molecules::empty_state` | An optional title, the explanation (muted after a title, ink alone), and zero or more actions. |
 | Molecules | `pagination` | `molecules::pagination` | Range status, page-size select, Previous and Next; returns a `PaginationIntent`. |
 | Molecules | `breadcrumb` | `molecules::Breadcrumb` | The trail from the top page to the current one in a navigation landmark: links to the pages above, the current page as plain words, muted chevrons between; wraps on a narrow screen; returns the page followed. |
 | Molecules | `identifier` | `molecules::Identifier` | A technical value, such as a record ID or a commit SHA, shown exactly in the monospace face and wrapping anywhere; `copy` adds a copy button named for what it copies, with "Copied" or the failure words in a polite status for 4 seconds. |
@@ -164,9 +164,11 @@ prototypes needed one.
 
 ### Empty state
 
-`empty_state` has a required title, an explanation and a closure that adds
-zero or more actions through `EmptyStateActions::add`. The title is
-emphasised words, not a heading. Everything is centred and wraps, inside
+`empty_state` has an optional title, an explanation and a closure that adds
+zero or more actions through `EmptyStateActions::add`. Pass the title, or
+`None` when the explanation is the one message. The title is emphasised
+words, not a heading; after it the explanation is muted, and alone it is
+ink. Everything is centred and wraps, inside
 Armature's empty-state padding (24 vertical, 16 horizontal) with 8 between
 parts. The actions sit in a row that wraps, each line centred, 8 apart. It
 has no surface or border of its own and never announces itself.

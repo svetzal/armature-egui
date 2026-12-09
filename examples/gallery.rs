@@ -1601,6 +1601,31 @@ impl eframe::App for Gallery {
     }
 }
 
+/// The catalogue's empty states: one with a title and an action, and one
+/// that is a single message with no title.
+fn empty_states(ui: &mut egui::Ui) {
+    ui.columns(2, |columns| {
+        panel(
+            &mut columns[0],
+            "Example records",
+            |_| (),
+            |ui| {
+                molecules::empty_state(ui, "No records yet", "Add a record to begin.", |actions| {
+                    actions.add(|ui| atoms::button(ui, "Add record", ButtonVariant::Primary));
+                });
+            },
+        );
+        panel(
+            &mut columns[1],
+            "Example enquiries",
+            |_| (),
+            |ui| {
+                molecules::empty_state(ui, None, "Enquiries appear here as they arrive.", |_| ());
+            },
+        );
+    });
+}
+
 /// The catalogue's queues, in their first order, and the note beside them.
 fn queue_order() -> (Vec<String>, String) {
     let queues = [
@@ -1645,6 +1670,8 @@ impl Gallery {
                 self.attachments(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.queues(ui);
+                ui.add_space(foundations::SPACE_6);
+                empty_states(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.trace(ui);
                 ui.add_space(foundations::SPACE_6);
