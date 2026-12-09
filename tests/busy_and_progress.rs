@@ -197,3 +197,23 @@ fn a_still_animation_asks_for_no_frames() {
     });
     assert_eq!(wait, std::time::Duration::MAX);
 }
+
+#[test]
+fn a_long_label_wraps_before_the_value_words() {
+    let label = "Uploading quarterly-report-with-every-appendix-and-the-signed-agreement.pdf";
+    let harness = harness().build_ui(move |ui| {
+        ui.set_width(240.0);
+        ui.add(Progress::new(label).value(1.0, 4.0));
+    });
+    let bar = harness.get_by_role_and_label(Role::ProgressIndicator, label);
+    assert_eq!(bar.rect().width(), 240.0, "no wider than its container");
+    assert!(bar.rect().height() >= 19.5 * 2.0 + 16.0, "the label takes more than a line");
+    let text = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
+        egui::epaint::Shape::Text(text) if text.galley.text() == "25%" => {
+            Some(text.visual_bounding_rect())
+        }
+        _ => None,
+    });
+    let value = text.expect("the value words are drawn");
+    assert!(value.right() <= bar.rect().right() + 0.5, "the value stays at the end");
+}

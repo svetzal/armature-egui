@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A progress bar's label wraps before its value words, as in a browser. It
+  ran on one line past its container, under the value words.
 - Words that wrap in a page heading's description, a fact, a result
   notice, a toast and the lost-connection toast are Armature's 1.5 line
   height apart, as in a browser. They were egui's font height apart: 17
