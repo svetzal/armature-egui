@@ -95,6 +95,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `molecules::Trace`, `TraceSteps` and `StepState`, Armature's `trace`, as
+  the contract's "Trace" sets it: the steps behind a reply behind a
+  collapsed disclosure. The steps are an ordered list, each with its title
+  and its state words at the inline end, after a turning ring, the check
+  icon or the circle-alert icon; a running step's words are a polite
+  status. A step with details is a disclosure of its own, at the normal
+  weight, and its details are small words below it. The gallery has the
+  steps behind a reply.
+
 - `organisms::Attachments`, `AttachedFile`, `FileState` and
   `AttachmentsOutput`, Armature's `attachments`, as the contract's
   "Attachments" sets it: a named group around a list of files that are
