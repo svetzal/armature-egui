@@ -93,6 +93,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `icons::Icon::File`, Lucide's `file` from `lucide-static` 1.58.0, as
+  Armature draws it.
+
 - `organisms::Conversation`, Armature's `conversation` organism, as the
   contract's "Conversation" sets it: a log of messages, oldest first, that
   is a polite live region and one Tab stop. With the focus on it, Up and

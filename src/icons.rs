@@ -88,6 +88,8 @@ pub enum Icon {
     Eye,
     /// Lucide `eye-off`.
     EyeOff,
+    /// Lucide `file`.
+    File,
     /// Lucide `funnel`.
     Funnel,
     /// Lucide `info`.
@@ -124,7 +126,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every glyph in the set, in Lucide name order.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::ArrowDown,
         Self::ArrowUp,
         Self::ArrowUpDown,
@@ -143,6 +145,7 @@ impl Icon {
         Self::ExternalLink,
         Self::Eye,
         Self::EyeOff,
+        Self::File,
         Self::Funnel,
         Self::Info,
         Self::Menu,
@@ -182,6 +185,7 @@ impl Icon {
             Self::ExternalLink => "external-link",
             Self::Eye => "eye",
             Self::EyeOff => "eye-off",
+            Self::File => "file",
             Self::Funnel => "funnel",
             Self::Info => "info",
             Self::Menu => "menu",
