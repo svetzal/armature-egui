@@ -736,9 +736,7 @@ words. Behaviour not listed here follows the APG pattern.
     keeps the reader's words in the box.
   - After the application has taken a message, it clears the composer. The
     box empties, and when focus was in the composer it returns to the box,
-    so the reader can write the next message. A browser keeps the words of
-    a focused text area through a redraw, so clearing is a separate step
-    from redrawing.
+    so the reader can write the next message.
   - A message the application does not take, such as one it rejects with
     an error, stays in the box.
 - **Semantics:** a multi-line text box named by its label and described by
