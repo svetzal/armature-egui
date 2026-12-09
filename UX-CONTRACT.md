@@ -715,6 +715,41 @@ words. Behaviour not listed here follows the APG pattern.
   arrived, "1 new message" for one, and "N new messages" for more, with
   digits grouped. Each is a parameter.
 
+### Composer
+
+- **Pattern:** none in the APG. A labelled text area, where the reader
+  writes their next message in a conversation, and a send button. It sits
+  inside the application's form. Unlike a plain text area, Enter sends.
+- **Keys:**
+  - **Enter:** sends the message, as the send button would. So do
+    **Ctrl+Enter** and **Cmd+Enter**.
+  - **Shift+Enter, Alt+Enter:** start a new line.
+  - While an input method is composing a character, Enter belongs to it
+    and does not send.
+  - When the message is empty or only spaces, or the send button is
+    disabled, Enter does nothing: it neither sends nor starts a new line.
+  - **Tab:** moves from the text area to the send button. The other keys
+    are the text area's own.
+- **Behaviour:**
+  - The application owns the message and whether the send button is
+    disabled, such as while a reply is on its way. A disabled send button
+    keeps the reader's words in the box.
+  - After the application has taken a message, it clears the composer. The
+    box empties, and when focus was in the composer it returns to the box,
+    so the reader can write the next message. A browser keeps the words of
+    a focused text area through a redraw, so clearing is a separate step
+    from redrawing.
+  - A message the application does not take, such as one it rejects with
+    an error, stays in the box.
+- **Semantics:** a multi-line text box named by its label and described by
+  the hint, then any errors. The send button is a submit button named by
+  its words.
+- **Appearance:** the text area with its label, hint and errors as a text
+  field draws them, then the send button, a primary button, at the inline
+  end of a row `--armature-space-2` below.
+- **Words:** the label is required. The hint is "Enter sends. Shift+Enter
+  starts a new line." and the send button says "Send"; each is a parameter.
+
 ### Attachments
 
 - **Pattern:** none in the APG. A named group that holds a list of files,
