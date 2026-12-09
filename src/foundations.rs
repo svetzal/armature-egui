@@ -623,7 +623,15 @@ pub fn compact_control(ui: &Ui) -> f32 {
 /// replace Barlow. Choose the appearance with [`egui::Context::set_theme`]; with
 /// [`egui::ThemePreference::System`], egui follows the platform and each
 /// appearance keeps its Armature style.
+///
+/// It also stops egui moving the focus to the nearest widget in an arrow
+/// key's direction, as a browser does not: the arrow keys move the focus only
+/// inside a composite widget that sets them, such as a radio group, tabs or a
+/// tree, and move the caret in a text input. Draw the user interface with
+/// [`egui::Context::run_ui`] or [`egui::Context::run_pass`], as eframe and
+/// `egui_kittest` do, so the hook that stops it runs each pass.
 pub fn install(ctx: &Context, theme: Theme) {
+    ctx.add_plugin(crate::keys::ArrowsStay);
     ctx.data_mut(|data| data.insert_temp(theme_id(), theme));
     ctx.set_fonts(with_barlow(ctx.fonts(|fonts| fonts.definitions().clone())));
     for appearance in [egui::Theme::Light, egui::Theme::Dark] {

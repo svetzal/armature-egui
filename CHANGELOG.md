@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The arrow keys no longer move the focus between widgets, as in a
+  browser: `foundations::install` adds an egui plugin that cancels egui's
+  move to the nearest widget in an arrow's direction. The arrow keys move
+  the focus only inside a composite widget that sets them, such as a radio
+  group, tabs or a tree, and move the caret in a text input. Draw with
+  `egui::Context::run_ui` or `run_pass`, as eframe and `egui_kittest` do.
+
 - The parts of a field, a select field, a multiple select field, a
   checkbox field and a switch field are `--armature-space-2` apart, as
   Armature's field grid sets, whatever the layout around them. They took

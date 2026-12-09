@@ -457,7 +457,10 @@ parameter.
 
 Each component follows its WAI-ARIA Authoring Practices pattern. Focus moves
 with Tab and Shift+Tab between Tab stops; a composite widget is one Tab stop
-and moves the focus inside itself with the keys below.
+and moves the focus inside itself with the keys below. Outside a composite
+widget the arrow keys do not move the focus, as in a browser:
+`foundations::install` stops egui moving it to the nearest widget in an
+arrow's direction.
 
 | Component | Pattern | Tab stops | Keys |
 | --- | --- | --- | --- |
