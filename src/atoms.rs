@@ -1315,11 +1315,23 @@ impl<'a> Input<'a> {
     }
 }
 
+impl Input<'_> {
+    /// The id the input takes when it is added to `ui`.
+    pub(crate) fn id(&self, ui: &Ui) -> egui::Id {
+        ui.make_persistent_id(self.id_salt)
+    }
+
+    /// What the input holds.
+    pub(crate) fn value(&self) -> &str {
+        self.value
+    }
+}
+
 impl egui::Widget for Input<'_> {
     /// Returns the text control's response.
     fn ui(self, ui: &mut Ui) -> Response {
         let p = foundations::palette(ui);
-        let id = ui.make_persistent_id(self.id_salt);
+        let id = self.id(ui);
         let input_type = if self.rows.is_some() {
             InputType::Text
         } else {

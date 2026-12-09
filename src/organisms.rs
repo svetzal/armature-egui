@@ -17,6 +17,7 @@ use grid::{
 mod attachments;
 mod calendar;
 mod combobox;
+mod composer;
 mod conversation;
 mod date_picker;
 mod feed;
@@ -29,6 +30,7 @@ mod tree_grid;
 pub use attachments::{AttachedFile, Attachments, AttachmentsOutput, FileState};
 pub use calendar::{Calendar, CalendarWords};
 pub use combobox::{ComboboxField, ComboboxOption, ComboboxOutput};
+pub use composer::{Composer, ComposerOutput};
 pub use conversation::Conversation;
 pub use date_picker::DatePicker;
 pub use feed::{Feed, FeedArticle, FeedEnd, FeedOutput};

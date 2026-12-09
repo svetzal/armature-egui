@@ -111,6 +111,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `organisms::Composer` and `ComposerOutput`, Armature's `composer`, as the
+  contract's "Composer" sets it: a labelled text area, where Enter sends,
+  and a primary "Send" button at the inline end of a row below it. Enter,
+  Ctrl+Enter and Cmd+Enter send; Shift+Enter and Alt+Enter start a new
+  line. Enter while an input method composes is the input method's, and
+  Enter does nothing while the message is only spaces or Send is
+  disabled. A send from Send moves the focus to the box. The gallery has a
+  composer that refuses a message starting with a slash.
+
 - `molecules::Trace`, `TraceSteps` and `StepState`, Armature's `trace`, as
   the contract's "Trace" sets it: the steps behind a reply behind a
   collapsed disclosure. The steps are an ordered list, each with its title

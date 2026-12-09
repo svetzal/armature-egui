@@ -318,7 +318,13 @@ pub struct Field<'a> {
     max: Option<&'a str>,
     step: Option<f64>,
     rows: Option<usize>,
+    before_input: Option<BeforeInput<'a>>,
 }
+
+/// What runs just before a [`Field`] draws its input, with the input's id
+/// and value: for a composite, such as the composer, that takes keys
+/// before the input sees them.
+type BeforeInput<'a> = Box<dyn FnOnce(&mut Ui, egui::Id, &str) + 'a>;
 
 impl<'a> Field<'a> {
     /// A field named `label` that edits `value`.
@@ -335,7 +341,14 @@ impl<'a> Field<'a> {
             max: None,
             step: None,
             rows: None,
+            before_input: None,
         }
+    }
+
+    /// Run `hook` just before the input is drawn, with its id and value.
+    pub(crate) fn before_input(mut self, hook: impl FnOnce(&mut Ui, egui::Id, &str) + 'a) -> Self {
+        self.before_input = Some(Box::new(hook));
+        self
     }
 
     /// Guidance that stays visible beneath the control.
@@ -414,6 +427,9 @@ impl Widget for Field<'_> {
             let mut input = input.labelled_by(label.id).invalid(self.error.is_some());
             if let Some(placeholder) = self.placeholder {
                 input = input.placeholder(placeholder);
+            }
+            if let Some(hook) = self.before_input {
+                hook(ui, input.id(ui), input.value());
             }
             let response = ui.add(input);
             field_messages(ui, &[response.id], self.hint, self.error, p);
