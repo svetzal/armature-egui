@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a moment without one as UTC; a label, the application's own
   words, recorded words that are not a moment, and "Not recorded" for no
   moment. Every word is a parameter in `TimestampWords`.
+- `molecules::Identifier`, Armature's `identifier` molecule: a technical
+  value shown exactly in the monospace face, wrapping anywhere. `copy`
+  adds a copy button named "Copy" and what it copies; "Copied", or the
+  failure words from a clipboard given to `show_with_clipboard`, shows in
+  a polite status for 4 seconds.
 
 ### Changed
 

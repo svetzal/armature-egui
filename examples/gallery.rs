@@ -16,9 +16,10 @@ use armature_egui::icons::Icon;
 use armature_egui::layouts::ResizableSplit;
 use armature_egui::molecules::Pagination;
 use armature_egui::molecules::{
-    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Message, MultiSelectField,
-    PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField, StepState,
-    SwitchField, ThemeSwitchLabels, Trace, collapsible, facts, page_heading, record_header,
+    self, CheckboxField, ConfirmDialog, ConfirmIntent, Field, Identifier, Message,
+    MultiSelectField, PageHeading, RadioGroup, RadioOption, RecordHeader, SelectField, SliderField,
+    StepState, SwitchField, ThemeSwitchLabels, Trace, collapsible, facts, page_heading,
+    record_header,
 };
 use armature_egui::organisms::{
     ActionMenu, Calendar, Column, DatePicker, Density, SortDirection, cell_detail, cell_text, panel,
@@ -167,6 +168,8 @@ struct Gallery {
     composing: Composing,
     /// When the first relative timestamp's record was observed.
     observed_at: SystemTime,
+    /// The record whose identifier shows.
+    record: u32,
 }
 
 /// A composer's message, the messages taken, why the last one was refused,
@@ -547,6 +550,7 @@ impl Default for Gallery {
             },
             composing: Composing::default(),
             observed_at: catalogue_moment(0),
+            record: 142,
         }
     }
 }
@@ -1069,6 +1073,39 @@ impl Gallery {
         );
     }
 
+    /// The catalogue's identifiers: a record ID in a sentence, then a
+    /// commit SHA and a long address in a narrow column with copy buttons.
+    /// "Next record" redraws them without clearing the copy words.
+    fn identifiers(&mut self, ui: &mut egui::Ui) {
+        let record = &mut self.record;
+        panel(
+            ui,
+            "Identifiers",
+            |_| (),
+            |ui| {
+                let id = format!("R-{record}");
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Record");
+                    ui.add(Identifier::new(&id));
+                    ui.label("was updated.");
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Commit");
+                    let sha = "9f2c4e1a7b3d5f60812a4c6e8b0d2f4a6c8e0b1d";
+                    ui.add(Identifier::new(sha).copy("commit SHA"));
+                });
+                ui.allocate_ui(egui::vec2(foundations::SEARCH_WIDTH, 0.0), |ui| {
+                    let address =
+                        "storage-account-7f3a.region-north.example.com/archive/2026/09/26";
+                    ui.add(Identifier::new(address).copy("archive address"));
+                });
+                if atoms::button(ui, "Next record", ButtonVariant::Secondary).clicked() {
+                    *record += 1;
+                }
+            },
+        );
+    }
+
     /// The steps behind a reply: one done with details, one that failed
     /// with details, and one under way, with a button that finishes it.
     fn trace(&mut self, ui: &mut egui::Ui) {
@@ -1429,6 +1466,8 @@ impl Gallery {
                 self.progressing(ui);
                 ui.separator();
                 self.timestamps(ui);
+                ui.separator();
+                self.identifiers(ui);
                 ui.separator();
                 self.order(ui);
                 ui.separator();
