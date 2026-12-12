@@ -1136,6 +1136,28 @@ words. Behaviour not listed here follows the APG pattern.
 - **Words:** the label is required, such as "Resize the list". The
   application supplies it.
 
+### table_frame, table_heading and table_detail
+
+- **Pattern:** a native table with independently operable controls. The
+  heading and frame also serve the grids below, which keep their own keys.
+- **Keys:** arrows scroll the focused region. Tab and Shift+Tab visit links,
+  buttons and fields in reading order. Enter follows links. Enter and Space
+  activate sort and disclosure buttons. Fields keep their editing keys.
+- **Behaviour:** sorting reports the column key. The application supplies
+  order and expansion by record. Several records may be open at once.
+  Toggling one leaves focus on its button and other open forms in place.
+  The application may omit the disclosure and detail for a record.
+- **Semantics:** a named scroll region and captioned table with column
+  headings. Only the active heading exposes sort direction. Each disclosure
+  reports expansion and names its target. A closed detail has no readable
+  content or focusable controls. On the web it remains a hidden target.
+- **Appearance:** table density, striping and sort arrows as in data_table.
+  Row headings share body cell padding, height and borders. Detail spans
+  the columns, wraps and stays within the visible width on horizontal scroll.
+  A responsive column hides its heading and cells together.
+- **Words:** “Sort by Name” for a column labelled “Name”. The caller supplies
+  the caption, column labels, disclosure names and detail content.
+
 ### data_table and table_inspector
 
 - **Pattern:** a grid when the table sorts or selects. Otherwise a plain
@@ -1187,7 +1209,10 @@ words. Behaviour not listed here follows the APG pattern.
 
 - **Keys:** the search field and its clear button are separate Tab stops.
 - **Behaviour:** the clear button appears only when the search has text.
-  Clearing returns focus to the empty search field.
+  Clearing returns focus to the empty search field. Changes report immediately
+  by default. The caller can delay them until typing pauses for a specified
+  number of milliseconds, supply a placeholder and limit input length.
+  Both inspector templates pass these options through.
 - **Semantics:** the search field is named by its label. The result count is
   a polite live region.
 - **Words:** "Search records", "Clear search", "N results".
