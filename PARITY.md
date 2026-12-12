@@ -59,10 +59,10 @@ They set the build order of the missing components.
 | `empty_state` | `molecules::empty_state` | Built | Contract: "Empty state". Actions are added through `EmptyStateActions::add`, so the row can place and wrap them. The title is optional: `title` takes a `&str` or `None`. After a title the explanation is muted; alone it is the one message, in ink. Neither is a heading. |
 | `list_row` | `molecules::ListRow` | Built | |
 | `facts` | `molecules::facts` | Built | Values have tabular figures from `foundations::tabular`. |
-| `table_frame` | — | Missing | Pending independent table composition. The existing DataTable matches the simple catalogue table in both themes on row height and striping. Its unstriped rows inherit the host surface. |
-| `table_heading` | — | Missing | Pending independently sortable headings with native Tab order. |
-| `table_detail` | — | Missing | Pending multiple open full-width rows with independent forms. |
-| `table_toolbar` | `molecules::TableToolbar` | Built, gaps | Pending optional search delay, placeholder and length limit. The `actions` slot is `show_with_actions`. The application owns the query; `show` returns a `TableToolbarIntent`. The inspector templates draw it. |
+| `table_frame` | `molecules::TableFrame` | Built | Named scroll region, native table roles and Tab order. Compared in both themes with the simple and editable Phoenix tables. Unstriped rows inherit the host surface. |
+| `table_heading` | `molecules::TableHeading` | Built | Shares `Column` with the grid. Independent sort buttons and direction on the sorted heading. |
+| `table_detail` | `molecules::TableDetail` | Built | Multiple open forms with stable keys and a spanning cell pinned to the visible width. A closed row has no controls or content. The disclosure names the target while open. |
+| `table_toolbar` | `molecules::TableToolbar` | Built | Optional delay, placeholder and UTF-16 length limit. The `actions` slot is `show_with_actions`. The application owns the query; `show` returns a `TableToolbarIntent`. The inspector templates draw it. |
 | `icon_button` | `molecules::IconButton` | Built | Takes a base-set `Icon` or the consumer's `Glyph::Svg`. |
 | `toolbar` | `molecules::Toolbar` | Built | Controls are added through `ToolbarGroup::add`, and `add_field` for one that keeps its own keys, so the toolbar knows them. |
 | `pagination` | `molecules::pagination` | Built | Tabular figures from `foundations::tabular`. |
@@ -89,8 +89,8 @@ They set the build order of the missing components.
 | Armature | armature-egui | State | Gaps or reason |
 | --- | --- | --- | --- |
 | `app_shell` | `templates::AppShell` | Built | The top actions, heading actions and content slots are one closure told which `ShellPart` to draw, an API shape the contract leaves to each side. The footnote slot is `SideNav::footnote_ui`. `focus_heading` is the counterpart of `heading_rest`: the application asks for it in the frame after the rail changes the page. |
-| `table_inspector` | `templates::TableInspector` | Built, gaps | Pending the toolbar search options. The toolbar's `actions` slot is `actions`. Taking its rows through a LiveView stream is Web only, for the reason in `data_table`'s row. |
-| `list_inspector` | `templates::ListInspector` | Built, gaps | Pending the toolbar search options. |
+| `table_inspector` | `templates::TableInspector` | Built | Accepts the toolbar search options. The toolbar's `actions` slot is `actions`. Taking its rows through a LiveView stream is Web only, for the reason in `data_table`'s row. |
+| `list_inspector` | `templates::ListInspector` | Built | Accepts the toolbar search options. |
 
 ## New in both libraries
 
@@ -146,9 +146,9 @@ These are egui's, not a component's, so no row above carries them.
 
 | State | Count |
 | --- | --- |
-| Built | 49 |
-| Built, gaps | 21 |
-| Missing | 3 |
+| Built | 55 |
+| Built, gaps | 18 |
+| Missing | 0 |
 | Web only | 0 |
 
 ## Accessibility on macOS

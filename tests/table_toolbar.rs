@@ -108,3 +108,123 @@ fn the_words_follow_their_translation() {
     harness.get_by_role_and_label(Role::Button, "Effacer");
     harness.get_by_role_and_label(Role::Status, "3 résultats");
 }
+
+#[derive(Default)]
+struct Search {
+    query: String,
+    edits: Vec<TableToolbarIntent>,
+}
+fn delayed() -> Harness<'static, Search> {
+    harness().with_step_dt(0.025).build_ui_state(
+        |ui, state: &mut Search| {
+            let result = TableToolbar::new("trees")
+                .search_label("Find a tree")
+                .search_debounce(std::time::Duration::from_millis(250))
+                .search_placeholder("Name or group")
+                .search_maxlength(5)
+                .show(ui, &state.query, 2);
+            if let Some(intent) = result.intent {
+                match &intent {
+                    TableToolbarIntent::QueryChanged(text) => state.query.clone_from(text),
+                    TableToolbarIntent::Clear => state.query.clear(),
+                }
+                state.edits.push(intent);
+            }
+        },
+        Search::default(),
+    )
+}
+
+#[test]
+fn a_hint_does_not_replace_the_search_name() {
+    let h = delayed();
+    let input = h.get_by_role_and_label(Role::TextInput, "Find a tree");
+    assert_eq!(input.accesskit_node().placeholder(), Some("Name or group"));
+}
+
+#[test]
+fn only_the_final_edit_is_reported_after_typing_pauses() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    input.type_text("Bi");
+    h.run_steps(6);
+    assert_eq!(h.state().edits, []);
+    h.get_by_role(Role::TextInput).type_text("rch");
+    h.run_steps(7);
+    assert_eq!(h.state().edits, []);
+    assert_eq!(
+        h.get_by_role(Role::TextInput).accesskit_node().value().as_deref(),
+        Some("Birch")
+    );
+    h.run_steps(12);
+    assert_eq!(h.state().edits, [TableToolbarIntent::QueryChanged("Birch".into())]);
+}
+
+#[test]
+fn clearing_cancels_a_pending_edit() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    input.type_text("Ash");
+    h.run_steps(3);
+    h.get_by_label("Clear search").click();
+    h.run_steps(16);
+    assert_eq!(h.state().edits, [TableToolbarIntent::Clear]);
+    assert!(h.get_by_role(Role::TextInput).is_focused());
+}
+
+#[test]
+fn a_replaced_query_supersedes_a_pending_edit() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    input.type_text("Ash");
+    h.run_steps(3);
+    h.state_mut().query = "Elm".to_owned();
+    h.run_steps(16);
+    assert_eq!(h.state().edits, []);
+    assert_eq!(h.get_by_role(Role::TextInput).accesskit_node().value().as_deref(), Some("Elm"));
+}
+
+#[test]
+fn enter_submits_the_limited_text_immediately() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    input.type_text("Cedarwood");
+    h.run_steps(3);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().edits, [TableToolbarIntent::QueryChanged("Cedar".into())]);
+}
+
+#[test]
+fn a_paste_stops_at_the_browser_length_limit_without_splitting_a_character() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    h.run_steps(2);
+    h.input_mut().events.push(egui::Event::Paste("Tree🌲C".to_owned()));
+    h.run_steps(15);
+    assert_eq!(h.state().query, "Tree");
+    h.key_press(egui::Key::Backspace);
+    h.run_steps(15);
+    assert_eq!(h.state().query, "Tre");
+}
+
+#[test]
+fn the_keyboard_clear_button_cancels_a_pending_edit() {
+    let mut h = delayed();
+    let input = h.get_by_role(Role::TextInput);
+    input.focus();
+    input.type_text("Oak");
+    h.run_steps(3);
+    h.key_press(egui::Key::Tab);
+    h.run_steps(2);
+    assert!(h.get_by_label("Clear search").is_focused());
+    h.key_press(egui::Key::Space);
+    h.run_steps(16);
+    assert_eq!(h.state().edits, [TableToolbarIntent::Clear]);
+    assert!(h.get_by_role(Role::TextInput).is_focused());
+}

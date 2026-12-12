@@ -359,3 +359,31 @@ fn a_focused_body_cell_keeps_the_focus_when_a_sort_moves_its_row() {
     keys::press(&mut harness, Key::ArrowUp);
     assert!(harness.get_by_role_and_label(Role::Button, "Douglas fir").is_focused());
 }
+
+#[test]
+fn a_table_inspector_reports_the_limited_query_after_the_search_delay() {
+    let mut h = harness().with_step_dt(0.025).build_ui_state(
+        |ui, query: &mut String| {
+            let columns = [Column::new("Name").row_label()];
+            let inspector =
+                TableInspector::new("trees", "Trees", &columns, Pagination::new(1, 1, 1, 1, 1))
+                    .search_placeholder("Name or group")
+                    .search_maxlength(3)
+                    .search_debounce(std::time::Duration::from_millis(250));
+            if let Some(TableInspectorIntent::QueryChanged(value)) =
+                inspector.show(ui, query, &[1], None, |ui, _, _| cell_text(ui, "Alder"), |_| {})
+            {
+                *query = value;
+            }
+        },
+        String::new(),
+    );
+    let search = h.get_by_role(Role::TextInput);
+    assert_eq!(search.accesskit_node().placeholder(), Some("Name or group"));
+    search.focus();
+    search.type_text("Alder");
+    h.run_steps(4);
+    assert_eq!(h.state(), "");
+    h.run_steps(12);
+    assert_eq!(h.state(), "Ald");
+}
