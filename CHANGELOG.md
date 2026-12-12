@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `molecules::TableFrame`, `TableHeading` and `TableDetail` support native
+  table navigation with independent links, sortable headings and multiple
+  open detail forms. Open rows span the columns and stay within the visible
+  width. The gallery keeps drafts by record across sorting and disclosure.
+  Existing `DataTable`, `Column` and inspector calls retain their APIs and
+  keyboard models.
+- `TableToolbar`, `ListInspector` and `TableInspector` accept
+  `search_debounce`, `search_placeholder` and `search_maxlength`. Search
+  stays immediate by default. Enter submits pending text and Clear cancels it.
+
 ## [0.3.0] - 2026-12-09
 
 Breaking: `molecules::empty_state` takes its title as

@@ -16,6 +16,8 @@ use egui::{
     ThemePreference, Ui, Widget, WidgetInfo, accesskit,
 };
 
+pub use crate::table::{Column as TableHeading, TableDetail, TableFrame};
+
 mod breadcrumb;
 pub use breadcrumb::Breadcrumb;
 mod identifier;
@@ -2942,9 +2944,76 @@ fn page_size_select(ui: &mut Ui, pagination: &Pagination<'_>, p: Palette) -> Opt
 #[must_use = "show the toolbar with `show`"]
 pub struct TableToolbar<'a> {
     id_salt: IdSalt,
+    options: SearchOptions<'a>,
     search_label: &'a str,
     clear_label: &'a str,
     count_label: Box<dyn Fn(usize) -> String + 'a>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SearchOptions<'a> {
+    pub(crate) delay: std::time::Duration,
+    pub(crate) placeholder: &'a str,
+    pub(crate) limit: Option<usize>,
+}
+
+// HTML maxlength counts UTF-16 units. egui's char_limit counts scalar
+// values, so enforce the limit at insertion, including paste and replacement.
+struct SearchText {
+    value: String,
+    limit: Option<usize>,
+}
+
+impl egui::TextBuffer for SearchText {
+    fn is_mutable(&self) -> bool {
+        true
+    }
+
+    fn as_str(&self) -> &str {
+        &self.value
+    }
+
+    fn type_id(&self) -> std::any::TypeId {
+        std::any::TypeId::of::<Self>()
+    }
+
+    fn delete_char_range(&mut self, range: std::ops::Range<egui::text::CharIndex>) {
+        self.value.delete_char_range(range);
+    }
+
+    fn insert_text(&mut self, text: &str, index: egui::text::CharIndex) -> usize {
+        let Some(limit) = self.limit else {
+            return self.value.insert_text(text, index);
+        };
+        let mut used = self.value.encode_utf16().count();
+        for (byte, ch) in text.char_indices() {
+            used += ch.len_utf16();
+            if used > limit {
+                return self.value.insert_text(&text[..byte], index);
+            }
+        }
+        self.value.insert_text(text, index)
+    }
+}
+
+// Only unreported edits live here. A changed application query supersedes them.
+#[derive(Clone, Default)]
+struct PendingSearch {
+    original: String,
+    text: String,
+    deadline: f64,
+}
+
+impl PendingSearch {
+    fn report(self, ui: &Ui, input: &Response, now: f64) -> Option<TableToolbarIntent> {
+        if self.deadline <= now || (input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+            return Some(TableToolbarIntent::QueryChanged(self.text));
+        }
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f64(self.deadline - now));
+        ui.data_mut(|data| data.insert_temp(input.id, self));
+        None
+    }
 }
 
 /// What draws a [`TableToolbar`]'s actions.
@@ -2985,6 +3054,7 @@ impl<'a> TableToolbar<'a> {
     pub fn new(id_salt: impl AsIdSalt) -> Self {
         Self {
             id_salt: IdSalt::new(id_salt),
+            options: SearchOptions::default(),
             search_label: SEARCH_LABEL,
             clear_label: CLEAR_LABEL,
             count_label: Box::new(count_label),
@@ -2994,6 +3064,29 @@ impl<'a> TableToolbar<'a> {
     /// The search's name for assistive technology. Default "Search records".
     pub fn search_label(mut self, label: &'a str) -> Self {
         self.search_label = label;
+        self
+    }
+
+    /// Report changes after typing pauses for this duration. Default immediate.
+    pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
+        self.options.delay = delay;
+        self
+    }
+
+    /// A hint shown in the empty field, separate from its accessible name.
+    pub fn search_placeholder(mut self, hint: &'a str) -> Self {
+        self.options.placeholder = hint;
+        self
+    }
+
+    /// Limit input in UTF-16 code units, as HTML `maxlength` does.
+    pub fn search_maxlength(mut self, limit: usize) -> Self {
+        self.options.limit = Some(limit);
+        self
+    }
+
+    pub(crate) fn search_options(mut self, options: SearchOptions<'a>) -> Self {
+        self.options = options;
         self
     }
 
@@ -3092,6 +3185,43 @@ impl<'a> TableToolbar<'a> {
         }
     }
 
+    fn search_input(
+        &self,
+        ui: &mut Ui,
+        id: egui::Id,
+        size: egui::Vec2,
+        buffer: &mut SearchText,
+    ) -> Response {
+        let p = foundations::palette(ui);
+        let input = ui
+            .allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let inline = foundations::margin(foundations::compact_control(ui));
+                ui.add(
+                    egui::TextEdit::singleline(buffer)
+                        .id(id)
+                        .hint_text(egui::RichText::new(self.options.placeholder).color(p.muted))
+                        .font(FontId::proportional(foundations::TEXT_CONTROL))
+                        .desired_width(f32::INFINITY)
+                        .min_size(size)
+                        .align(egui::Align2::LEFT_CENTER)
+                        .margin(egui::Margin {
+                            left: inline,
+                            right: inline,
+                            top: foundations::margin(foundations::SPACE_1),
+                            bottom: foundations::margin(foundations::SPACE_1),
+                        }),
+                )
+            })
+            .inner;
+        ui.ctx().accesskit_node_builder(input.id, |node| {
+            node.set_label(self.search_label);
+            if !self.options.placeholder.is_empty() {
+                node.set_placeholder(self.options.placeholder);
+            }
+        });
+        input
+    }
+
     /// The toolbar's search: an input with a leading search icon and, while
     /// the query is not empty, a trailing clear button. Returns the input's id.
     fn search(
@@ -3106,30 +3236,28 @@ impl<'a> TableToolbar<'a> {
             foundations::SEARCH_WIDTH.min(ui.available_width()),
             foundations::compact_control(ui),
         );
-        let mut text = query.to_owned();
-        let input = ui
-            .allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let inline = foundations::margin(foundations::compact_control(ui));
-                ui.add(
-                    egui::TextEdit::singleline(&mut text)
-                        .id(id)
-                        .font(FontId::proportional(foundations::TEXT_CONTROL))
-                        .desired_width(f32::INFINITY)
-                        .min_size(size)
-                        .align(egui::Align2::LEFT_CENTER)
-                        .margin(egui::Margin {
-                            left: inline,
-                            right: inline,
-                            top: foundations::margin(foundations::SPACE_1),
-                            bottom: foundations::margin(foundations::SPACE_1),
-                        }),
-                )
-            })
-            .inner;
-        ui.ctx()
-            .accesskit_node_builder(input.id, |node| node.set_label(self.search_label));
+        let pending = ui
+            .data_mut(|data| data.remove_temp::<PendingSearch>(id))
+            .filter(|edit| edit.original == query);
+        let mut deadline = pending.as_ref().map(|edit| edit.deadline);
+        let mut buffer = SearchText {
+            value: pending.map_or_else(|| query.to_owned(), |edit| edit.text),
+            limit: self.options.limit,
+        };
+        let input = self.search_input(ui, id, size, &mut buffer);
+        let text = buffer.value;
+        let has_text = !text.is_empty();
+        let now = ui.input(|i| i.time);
         if input.changed() {
-            *intent = Some(TableToolbarIntent::QueryChanged(text));
+            deadline = Some(now + self.options.delay.as_secs_f64());
+        }
+        if let Some(deadline) = deadline {
+            *intent = PendingSearch {
+                original: query.to_owned(),
+                text,
+                deadline,
+            }
+            .report(ui, &input, now);
         }
         let rect = input.rect;
         let icon = egui::Vec2::splat(foundations::TEXT_LARGE);
@@ -3143,7 +3271,7 @@ impl<'a> TableToolbar<'a> {
             p.muted,
         );
         atoms::focus_ring(ui, &input, p);
-        if !query.is_empty() {
+        if has_text {
             let target = egui::Vec2::splat(foundations::target_size(ui));
             let clear_rect = Rect::from_min_size(
                 egui::pos2(
@@ -3173,6 +3301,7 @@ impl<'a> TableToolbar<'a> {
             atoms::focus_ring(ui, &clear, p);
             if clear.clicked() {
                 ui.memory_mut(|memory| memory.request_focus(id));
+                ui.data_mut(|data| data.remove::<PendingSearch>(id));
                 *intent = Some(TableToolbarIntent::Clear);
             }
         }

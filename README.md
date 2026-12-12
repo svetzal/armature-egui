@@ -62,8 +62,9 @@ fn draw(ui: &mut egui::Ui, name: &mut String, theme: &mut egui::ThemePreference)
 }
 ```
 
-Run the gallery to see every component, including the searchable list with
-details, in light and dark:
+Run the gallery in light and dark. Its three tables show a simple list,
+independent note forms and a single selection with an inspector. Try opening
+both notes and sorting while you edit.
 
 ```bash
 cargo run --example gallery
@@ -123,6 +124,9 @@ egui counterpart.
 | Molecules | `record_header` | `molecules::record_header` | Level 2 title, context, status badge, actions, divider beneath. |
 | Molecules | `icon_button` | `molecules::IconButton` | A square icon-only button named in words, with a base-set or the application's own glyph; a toggle when `pressed`. |
 | Molecules | `toolbar` | `molecules::Toolbar` | Groups of controls with separators, a wrapping row or vertical; one Tab stop. |
+| Molecules | `table_frame` | `molecules::TableFrame` | A captioned native table with independent controls in reading order. |
+| Molecules | `table_heading` | `molecules::TableHeading` | A column with optional sort button, numeric alignment and row heading. |
+| Molecules | `table_detail` | `molecules::TableDetail` | A disclosure linked to its full-width detail row. |
 | Molecules | `table_toolbar` | `molecules::TableToolbar` | A named search with a clear button, a polite result count and trailing actions above a list or table; returns a `TableToolbarIntent`. |
 | Molecules | `list_row` | `molecules::ListRow` | Single-select listbox option, named by its label, with a muted second line. |
 | Molecules | `message` | `molecules::Message`, `molecules::message_marker` | One turn in a conversation: the speaker and time, the words, a status (an error status in the error colour) and a note, on a bordered surface at most 85% wide, paper at the inline start for someone else and recessed at the end for the reader; a marker is a centred muted line between turns. |
@@ -268,6 +272,68 @@ the count are functions, so a translation controls the word order:
 | `empty_label` | "No records to display." |
 | `no_results_title` | "No matching records" |
 | `no_results_label` | a function giving "No records match “query”." |
+
+### Search options
+
+`TableToolbar`, `ListInspector` and `TableInspector` accept
+`.search_placeholder("Name or group")`, `.search_maxlength(80)` and
+`.search_debounce(std::time::Duration::from_millis(250))`. The placeholder
+leaves the accessible `search_label` intact. The limit counts UTF-16 code
+units, like HTML. Changes report immediately by default. During a delay the
+field shows the latest edit while results reflect the application query.
+Typing restarts the delay. Enter submits a pending change. Clearing cancels
+it and returns focus to the field. Replacing the application query also
+discards pending text.
+
+### TableFrame
+
+Use `molecules::TableFrame` when individual controls belong in Tab order.
+`show` draws ordinary rows. `show_with_details` adds the application's
+expanded rows. Both return the requested sort key. `TableHeading` is the
+same type as `organisms::Column`. Its `row_label()` marks a native row
+heading. For a responsive column, omit its heading and cell together.
+
+```rust
+# egui::__run_test_ui(|ui| {
+use armature_egui::atoms;
+use armature_egui::molecules::{TableFrame, TableHeading};
+use armature_egui::organisms::cell_text;
+
+let headings = [TableHeading::new("Name").row_label(), TableHeading::new("Notes")];
+let mut open = [false, true];
+let mut drafts = [String::new(), String::new()];
+let names = ["Alder", "Birch"];
+let mut toggle = None;
+TableFrame::new("notes", "Field notes", &headings).show_with_details(
+    ui, &[0, 1],
+    |&key| Some(open[key]),
+    |ui, &key, column, detail| {
+        if column == 0 {
+            return cell_text(ui, names[key]);
+        }
+        let button = detail?.disclosure(ui, &format!("Notes for {}", names[key]));
+        if button.clicked() {
+            toggle = Some(key);
+        }
+        Some(button)
+    },
+    |ui, &key| {
+        ui.add(atoms::Input::new("note", &mut drafts[key]).accessible_name(names[key]));
+    },
+);
+if let Some(key) = toggle {
+    open[key] = !open[key];
+}
+# });
+```
+
+Keep open flags and drafts in the application across frames, keyed by
+stable record ids. Return `None` from the expansion closure to omit both
+the disclosure and detail. Check access before applying edits. The detail
+closure runs only for open rows. It spans the columns, wraps within the
+visible width and takes its place in the accessibility tree directly after
+the record. See [the gallery](examples/gallery/tables.rs) for sorting,
+links, responsive headings and separate save buttons.
 
 ### DataTable
 
@@ -505,6 +571,10 @@ arrow's direction.
 | `organisms::GroupedNav` (links) | Navigation landmark of links in groups; the current page's link is marked current | One per link | Enter or a click follows a link; Space does not. |
 | `organisms::GroupedNav` (picker) | Select-only combobox with option groups, and a button | The select, then Go | The select's keys, except that Enter on the closed select submits instead of opening it. Choosing an option never navigates. Go, or Enter on the closed select, returns the chosen destination; the focus stays on the control that submitted. |
 | `organisms::ToastGroup` | Alert and status live regions | One per dismiss button, where the application draws the group; a toast itself is none | Enter or Space on Dismiss dismisses the toast and returns the focus to where it was before it entered the stack. A toast never takes the focus. |
+| `molecules::TableFrame` | Named table in a scroll region | Region then controls in reading order | Arrows scroll the focused region. Tab and Shift+Tab visit controls. Enter follows links. |
+| `molecules::TableHeading` | Column header | Each sort button | Enter and Space request sorting and keep focus on the button. |
+| `molecules::TableDetail` | Disclosure and spanning row | Disclosure then open form controls | Enter and Space toggle one row and keep focus on its button. Inputs retain their editing keys. |
+| `molecules::TableToolbar` | Named search input and clear button | Search then Clear when present | Text editing keys, Enter submits pending text, Enter or Space clears on the button. |
 | `organisms::DataTable` (sorts or selects) | Grid | One: the cell focused last, else a cell in the selected row (its row-label column), else the first data cell | Up and Down move by row, Left and Right by column, without wrapping. Home and End go to the first and last cell in the row; Ctrl+Home (Cmd+Home) to the first header cell and Ctrl+End to the last data cell. Enter or Space on a sort heading returns `Sort` and keeps the focus there. In a selectable table, moving to another body row with Up, Down, Ctrl+Home or Ctrl+End selects it; Left, Right, Home, End and the header row do not; Enter or Space selects. A cell whose only content is one control focuses the control, and the control's own keys act; a selectable row's label cell focuses its row button. |
 | `organisms::DataTable` (plain) | Scrollable region | The region, then each control in the cells | The arrow keys scroll the focused region. |
 | `templates::AppShell` | Skip link, then the rail, banner and main landmarks | The skip link first, shown only while it has the focus; then the rail's links, the top bar's actions, the heading's actions and the content | Enter on the skip link moves the focus to the page heading, which takes no other focus and is no Tab stop; Tab and Shift+Tab move on from it to the next or previous control. A click on the hidden skip link does nothing. |

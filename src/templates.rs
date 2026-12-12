@@ -120,6 +120,7 @@ struct Workflow<'a> {
     inspector_title: &'a str,
     skip_label: Option<&'a str>,
     selection_label: &'a str,
+    options: crate::molecules::SearchOptions<'a>,
     search_label: &'a str,
     clear_label: &'a str,
     no_results_title: &'a str,
@@ -176,6 +177,24 @@ impl<'a> ListInspector<'a> {
     /// The search's accessible name. Default "Search records".
     pub fn search_label(mut self, label: &'a str) -> Self {
         self.workflow.search_label = label;
+        self
+    }
+
+    /// Report changes after typing pauses for this duration. Default immediate.
+    pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
+        self.workflow.options.delay = delay;
+        self
+    }
+
+    /// A hint shown in the empty field, separate from its accessible name.
+    pub fn search_placeholder(mut self, hint: &'a str) -> Self {
+        self.workflow.options.placeholder = hint;
+        self
+    }
+
+    /// Limit input in UTF-16 code units, as HTML `maxlength` does.
+    pub fn search_maxlength(mut self, limit: usize) -> Self {
+        self.workflow.options.limit = Some(limit);
         self
     }
 
@@ -400,6 +419,24 @@ impl<'a> TableInspector<'a> {
         self
     }
 
+    /// Report changes after typing pauses for this duration. Default immediate.
+    pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
+        self.workflow.options.delay = delay;
+        self
+    }
+
+    /// A hint shown in the empty field, separate from its accessible name.
+    pub fn search_placeholder(mut self, hint: &'a str) -> Self {
+        self.workflow.options.placeholder = hint;
+        self
+    }
+
+    /// Limit input in UTF-16 code units, as HTML `maxlength` does.
+    pub fn search_maxlength(mut self, limit: usize) -> Self {
+        self.workflow.options.limit = Some(limit);
+        self
+    }
+
     /// The name of both actions that clear the search. Default "Clear search".
     pub fn clear_label(mut self, label: &'a str) -> Self {
         self.workflow.clear_label = label;
@@ -538,6 +575,7 @@ impl Workflow<'_> {
             inspector_title: "Record details",
             skip_label: None,
             selection_label: "No record selected.",
+            options: crate::molecules::SearchOptions::default(),
             search_label: "Search records",
             clear_label: "Clear search",
             no_results_title: "No matching records",
@@ -618,6 +656,7 @@ impl Workflow<'_> {
     /// and actions. Returns the search's id and what the person asked of it.
     fn toolbar(&self, ui: &mut Ui, query: &str, count: usize) -> TableToolbarResponse {
         TableToolbar::new("toolbar")
+            .search_options(self.options)
             .search_label(self.search_label)
             .clear_label(self.clear_label)
             .count_label(|total| (self.count_label)(total))

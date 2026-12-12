@@ -56,6 +56,7 @@ mod modal;
 pub mod molecules;
 pub mod organisms;
 mod segmented;
+mod table;
 pub mod templates;
 
 /// Compiles and runs the README's examples as doctests.

@@ -4,6 +4,9 @@
 //! The gallery owns its records, query, selection and theme, as an
 //! application does, and applies what each component reports.
 
+#[path = "gallery/tables.rs"]
+mod tables;
+
 use armature_egui::atoms::{
     self, Button, ButtonVariant, InputType, MenuItem, Meter, Paragraph, Progress, Spinner,
     Timestamp, TimestampFormat, TimestampWords, Tone, link, status,
@@ -154,6 +157,7 @@ struct Gallery {
     accepted: bool,
     query: String,
     selected: Option<u32>,
+    notes_table: tables::Notes,
     table: TableState,
     trees: Trees,
     folders: Folders,
@@ -484,6 +488,7 @@ impl Default for Gallery {
             accepted: false,
             query: String::new(),
             selected: None,
+            notes_table: tables::Notes::default(),
             table: TableState {
                 query: String::new(),
                 selected: None,
@@ -1563,6 +1568,9 @@ impl Gallery {
                 .sort(state.sort, state.direction)
                 .inspector_title("Tree details")
                 .search_label("Search trees")
+                .search_placeholder("Name or group")
+                .search_maxlength(80)
+                .search_debounce(std::time::Duration::from_millis(250))
                 .count_label(|total| format!("{total} trees"));
         if let Some(status) = &status {
             inspector = inspector.selection_label(status);
@@ -1684,6 +1692,10 @@ impl Gallery {
                 self.order(ui);
                 ui.separator();
                 self.records(ui);
+                ui.add_space(foundations::SPACE_6);
+                tables::simple(ui);
+                ui.add_space(foundations::SPACE_6);
+                self.notes_table.show(ui);
                 ui.add_space(foundations::SPACE_6);
                 self.table(ui);
                 ui.add_space(foundations::SPACE_6);

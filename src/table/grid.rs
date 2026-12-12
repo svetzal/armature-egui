@@ -13,7 +13,7 @@ use egui::{
 
 /// The strip a cell's content takes: inside the padding, as tall as the
 /// content and centred vertically, as Armature's cells centre theirs.
-pub(super) fn place(cell: Rect, pad: Vec2, size: Vec2) -> Rect {
+pub(crate) fn place(cell: Rect, pad: Vec2, size: Vec2) -> Rect {
     let inner = Rect::from_min_max(
         cell.min + pad,
         cell.max - egui::vec2(pad.x, pad.y + foundations::BORDER_WIDTH),
@@ -27,7 +27,7 @@ pub(super) fn place(cell: Rect, pad: Vec2, size: Vec2) -> Rect {
 
 /// Where content `width` wide starts in `strip`: at the leading edge, or at
 /// the trailing edge for numbers.
-pub(super) fn start(strip: Rect, width: f32, numeric: bool) -> f32 {
+pub(crate) fn start(strip: Rect, width: f32, numeric: bool) -> f32 {
     if numeric {
         strip.right() - width
     } else {
@@ -36,7 +36,7 @@ pub(super) fn start(strip: Rect, width: f32, numeric: bool) -> f32 {
 }
 
 /// Armature's focus ring, inside the cell so the scroll region cannot clip it.
-pub(super) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
+pub(crate) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.shrink(foundations::BORDER_WIDTH / 2.0),
@@ -48,7 +48,7 @@ pub(super) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) 
 }
 
 /// The padding inside a body cell at `density`.
-pub(super) fn cell_padding(density: Density) -> Vec2 {
+pub(crate) fn cell_padding(density: Density) -> Vec2 {
     egui::vec2(
         foundations::SPACE_4,
         match density {
@@ -62,7 +62,7 @@ pub(super) fn cell_padding(density: Density) -> Vec2 {
 /// a child of the cell `cell_id` in the accessibility tree, at the trailing
 /// edge for numbers, with words that neither wrap nor take clicks, in
 /// `font` (with tabular figures for numbers).
-pub(super) fn content_ui(ui: &mut Ui, cell_id: Id, strip: Rect, numeric: bool, font: FontId) -> Ui {
+pub(crate) fn content_ui(ui: &mut Ui, cell_id: Id, strip: Rect, numeric: bool, font: FontId) -> Ui {
     let layout = if numeric {
         Layout::top_down(Align::Max)
     } else {
@@ -109,7 +109,7 @@ fn sticky_lift(ui: &Ui, table: Rect, heading_height: f32, focus_within: bool) ->
 
 /// Where a grid's rows and cells draw this frame, with its heading row
 /// lifted to stay in view (see [`sticky_lift`]).
-pub(super) struct Placement<'g> {
+pub(crate) struct Placement<'g> {
     geometry: &'g Geometry,
     table: Rect,
     lift: f32,
@@ -123,7 +123,7 @@ pub(super) struct Placement<'g> {
 impl<'g> Placement<'g> {
     /// The placement of a table laid out by `geometry` in `table`, whose
     /// headings scroll with its rows while `focus_within`.
-    pub(super) fn new(ui: &Ui, geometry: &'g Geometry, table: Rect, focus_within: bool) -> Self {
+    pub(crate) fn new(ui: &Ui, geometry: &'g Geometry, table: Rect, focus_within: bool) -> Self {
         let heading = geometry.row_rect(table, 0);
         let lift = sticky_lift(ui, table, heading.height(), focus_within);
         let clip = ui.clip_rect();
@@ -139,19 +139,19 @@ impl<'g> Placement<'g> {
     }
 
     /// Row `row`'s rectangle; row 0, the heading row, lifted.
-    pub(super) fn row_rect(&self, row: usize) -> Rect {
+    pub(crate) fn row_rect(&self, row: usize) -> Rect {
         self.lifted(row, self.geometry.row_rect(self.table, row))
     }
 
     /// The rectangle of row `row`'s cell in column `column` (the column's
     /// index, not its grid column); row 0's lifted.
-    pub(super) fn cell_rect(&self, row: usize, column: usize) -> Rect {
+    pub(crate) fn cell_rect(&self, row: usize, column: usize) -> Rect {
         let pos = Pos { row, col: column };
         self.lifted(row, self.geometry.cell_rect(self.table, pos))
     }
 
     /// The clip row `row` draws in.
-    pub(super) fn clip(&self, row: usize) -> Rect {
+    pub(crate) fn clip(&self, row: usize) -> Rect {
         if row == 0 { self.clip } else { self.body_clip }
     }
 
@@ -166,7 +166,7 @@ impl<'g> Placement<'g> {
 
 /// The measured content sizes of a grid's cells, row by row: those the
 /// previous frame measured, which lay out this frame, and this frame's.
-pub(super) struct CellSizes {
+pub(crate) struct CellSizes {
     id: Id,
     stored: Vec<Vec2>,
     measured: Vec<Vec2>,
@@ -175,7 +175,7 @@ pub(super) struct CellSizes {
 impl CellSizes {
     /// The sizes the grid `base` stored for its `count` cells, or zeros when
     /// it has a different number of cells now.
-    pub(super) fn read(ui: &Ui, base: Id, count: usize) -> Self {
+    pub(crate) fn read(ui: &Ui, base: Id, count: usize) -> Self {
         let id = base.with("sizes");
         let stored: Vec<Vec2> = ui.data(|data| data.get_temp(id)).unwrap_or_default();
         let stored = if stored.len() == count {
@@ -191,18 +191,18 @@ impl CellSizes {
     }
 
     /// The sizes the previous frame measured.
-    pub(super) fn stored(&self) -> &[Vec2] {
+    pub(crate) fn stored(&self) -> &[Vec2] {
         &self.stored
     }
 
     /// Record the size cell `index` measured this frame.
-    pub(super) fn record(&mut self, index: usize, size: Vec2) {
+    pub(crate) fn record(&mut self, index: usize, size: Vec2) {
         self.measured[index] = size;
     }
 
     /// Store this frame's sizes and, when a cell's changed, discard the
     /// frame for `reason` so the next lays out with them.
-    pub(super) fn finish(self, ui: &Ui, reason: &'static str) {
+    pub(crate) fn finish(self, ui: &Ui, reason: &'static str) {
         let changed = self
             .measured
             .iter()
@@ -216,16 +216,16 @@ impl CellSizes {
 }
 
 /// Column widths and row heights, with row 0 the header row.
-pub(super) struct Geometry {
-    pub(super) widths: Vec<f32>,
-    pub(super) heights: Vec<f32>,
+pub(crate) struct Geometry {
+    pub(crate) widths: Vec<f32>,
+    pub(crate) heights: Vec<f32>,
 }
 
 impl Geometry {
     /// The widths and heights of a grid of `rows` body rows and `columns`
     /// columns whose cells' contents measured `sizes`, row by row, stretched
     /// to fill `available`.
-    pub(super) fn measure(
+    pub(crate) fn measure(
         sizes: &[Vec2],
         rows: usize,
         columns: usize,
@@ -267,11 +267,11 @@ impl Geometry {
         Self { widths, heights }
     }
 
-    pub(super) fn size(&self) -> Vec2 {
+    pub(crate) fn size(&self) -> Vec2 {
         egui::vec2(self.widths.iter().sum(), self.heights.iter().sum())
     }
 
-    pub(super) fn row_rect(&self, table: Rect, row: usize) -> Rect {
+    pub(crate) fn row_rect(&self, table: Rect, row: usize) -> Rect {
         let top = table.top() + self.heights[..row].iter().sum::<f32>();
         Rect::from_min_size(
             egui::pos2(table.left(), top),
@@ -279,7 +279,7 @@ impl Geometry {
         )
     }
 
-    pub(super) fn cell_rect(&self, table: Rect, pos: Pos) -> Rect {
+    pub(crate) fn cell_rect(&self, table: Rect, pos: Pos) -> Rect {
         let row = self.row_rect(table, pos.row);
         let left = table.left() + self.widths[..pos.col].iter().sum::<f32>();
         Rect::from_min_size(
@@ -292,14 +292,14 @@ impl Geometry {
 /// A cell's place in the grid. Row 0 is the header row; row `n` is the
 /// `n`th body row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Pos {
-    pub(super) row: usize,
-    pub(super) col: usize,
+pub(crate) struct Pos {
+    pub(crate) row: usize,
+    pub(crate) col: usize,
 }
 
 /// Where one key press moves the focus from `from`, in a grid whose last
 /// cell is `last`, or `None` for a key the grid does not move with.
-pub(super) fn navigate(from: Pos, key: Key, modifiers: Modifiers, last: Pos) -> Option<Pos> {
+pub(crate) fn navigate(from: Pos, key: Key, modifiers: Modifiers, last: Pos) -> Option<Pos> {
     let control = (modifiers.ctrl || modifiers.command) && !modifiers.shift && !modifiers.alt;
     if control {
         return match key {
@@ -337,46 +337,46 @@ pub(super) fn navigate(from: Pos, key: Key, modifiers: Modifiers, last: Pos) -> 
 
 /// The control that fills a cell, by row id (`None` for the header row)
 /// and column.
-pub(super) type Controls = Vec<(Option<Id>, usize, Id)>;
+pub(crate) type Controls = Vec<(Option<Id>, usize, Id)>;
 
 /// The ids of a grid's cells and their focus targets.
-pub(super) struct GridIds<'a> {
-    pub(super) base: Id,
-    pub(super) rows: Vec<Id>,
+pub(crate) struct GridIds<'a> {
+    pub(crate) base: Id,
+    pub(crate) rows: Vec<Id>,
     /// The control that fills a cell, by row id (`None` for the header row)
     /// and column, from the previous frame.
-    pub(super) controls: Controls,
-    pub(super) columns: &'a [Column<'a>],
+    pub(crate) controls: Controls,
+    pub(crate) columns: &'a [Column<'a>],
     /// Whether grid column 0 is the row itself, as in a treegrid, so the
     /// columns start at grid column 1.
-    pub(super) row_focus: bool,
+    pub(crate) row_focus: bool,
 }
 
 impl GridIds<'_> {
     /// The controls that filled the cells of the grid `base` in the
     /// previous frame.
-    pub(super) fn stored_controls(ui: &Ui, base: Id) -> Controls {
+    pub(crate) fn stored_controls(ui: &Ui, base: Id) -> Controls {
         ui.data(|data| data.get_temp(base.with("controls"))).unwrap_or_default()
     }
 
     /// Store the controls that filled the cells this frame.
-    pub(super) fn store_controls(&self, ui: &Ui, controls: Controls) {
+    pub(crate) fn store_controls(&self, ui: &Ui, controls: Controls) {
         ui.data_mut(|data| data.insert_temp(self.base.with("controls"), controls));
     }
 
-    pub(super) fn row_key(&self, row: usize) -> Option<Id> {
+    pub(crate) fn row_key(&self, row: usize) -> Option<Id> {
         row.checked_sub(1).map(|index| self.rows[index])
     }
 
-    pub(super) fn cell(&self, pos: Pos) -> Id {
+    pub(crate) fn cell(&self, pos: Pos) -> Id {
         self.base.with(("cell", self.row_key(pos.row), pos.col))
     }
 
-    pub(super) fn sort(&self, col: usize) -> Id {
+    pub(crate) fn sort(&self, col: usize) -> Id {
         self.base.with(("sort", col))
     }
 
-    pub(super) fn control(&self, pos: Pos) -> Option<Id> {
+    pub(crate) fn control(&self, pos: Pos) -> Option<Id> {
         let row = self.row_key(pos.row);
         self.controls
             .iter()
@@ -395,13 +395,13 @@ impl GridIds<'_> {
     }
 
     /// The widget that takes the focus for row `row` itself in a treegrid.
-    pub(super) fn row(&self, row: usize) -> Id {
+    pub(crate) fn row(&self, row: usize) -> Id {
         self.base.with(("row", self.row_key(row)))
     }
 
     /// The widget that takes the focus for the cell, or the treegrid row, at
     /// `pos`.
-    pub(super) fn target(&self, pos: Pos) -> Id {
+    pub(crate) fn target(&self, pos: Pos) -> Id {
         if self.row_focus && pos.col == 0 {
             self.row(pos.row)
         } else if pos.row == 0 && self.column(pos.col).is_some_and(|c| c.sort_key.is_some()) {
@@ -412,7 +412,7 @@ impl GridIds<'_> {
     }
 
     /// The position of a remembered cell, if its row is still shown.
-    pub(super) fn remembered_pos(&self, remembered: Option<(Option<Id>, usize)>) -> Option<Pos> {
+    pub(crate) fn remembered_pos(&self, remembered: Option<(Option<Id>, usize)>) -> Option<Pos> {
         let (row, col) = remembered?;
         let row = match row {
             None => 0,
@@ -425,31 +425,31 @@ impl GridIds<'_> {
 
 /// The grid's focus this frame.
 #[derive(Debug, Default)]
-pub(super) struct GridFocus {
-    pub(super) grid: bool,
+pub(crate) struct GridFocus {
+    pub(crate) grid: bool,
     /// The cell that had the focus at the start of the frame.
-    pub(super) focused: Option<Pos>,
+    pub(crate) focused: Option<Pos>,
     /// The cell the keys moved the focus to.
-    pub(super) moved: Option<Pos>,
+    pub(crate) moved: Option<Pos>,
     /// Whether the move selects the row it lands on.
-    pub(super) selects: bool,
+    pub(crate) selects: bool,
     /// The cell clicked this frame.
-    pub(super) clicked: Option<Pos>,
+    pub(crate) clicked: Option<Pos>,
     /// The cell that has the focus at the end of the frame.
-    pub(super) holds: Option<Pos>,
+    pub(crate) holds: Option<Pos>,
     /// The single Tab stop.
-    pub(super) tab_stop: Option<Pos>,
+    pub(crate) tab_stop: Option<Pos>,
     /// Tab or Shift+Tab is taking the focus out of the grid.
-    pub(super) leaving: Option<egui::FocusDirection>,
+    pub(crate) leaving: Option<egui::FocusDirection>,
     /// The focus is in the table: on a cell, on a control in one, or on a
     /// plain table's scroll region.
-    pub(super) within: bool,
+    pub(crate) within: bool,
 }
 
 impl GridFocus {
     /// The grid's focus at the start of the frame, after this frame's keys,
     /// which `step` turns into moves from a cell.
-    pub(super) fn read(
+    pub(crate) fn read(
         ui: &Ui,
         ids: &GridIds<'_>,
         last: Pos,
@@ -532,7 +532,7 @@ impl GridFocus {
     }
 
     /// The cell that has the focus now, or is about to.
-    pub(super) fn current(&self) -> Option<Pos> {
+    pub(crate) fn current(&self) -> Option<Pos> {
         if self.leaving.is_some() {
             return None;
         }
@@ -541,12 +541,12 @@ impl GridFocus {
 
     /// Whether drawing `row` matters to the focus, so it is drawn even when
     /// scrolled out of view.
-    pub(super) fn involves(&self, row: usize) -> bool {
+    pub(crate) fn involves(&self, row: usize) -> bool {
         self.current().is_some_and(|at| at.row == row)
     }
 
     /// The sense of the focus target at `pos`: focusable only at the Tab stop.
-    pub(super) fn sense(&self, pos: Pos) -> Sense {
+    pub(crate) fn sense(&self, pos: Pos) -> Sense {
         if self.grid && self.tab_stop == Some(pos) {
             Sense::click()
         } else {
@@ -554,7 +554,7 @@ impl GridFocus {
         }
     }
 
-    pub(super) fn track(&mut self, response: &Response, pos: Pos) {
+    pub(crate) fn track(&mut self, response: &Response, pos: Pos) {
         if response.has_focus() {
             self.holds = Some(pos);
         }
@@ -565,7 +565,7 @@ impl GridFocus {
 
     /// Remember the focused cell, and finish moving the focus out of the
     /// grid on Tab.
-    pub(super) fn write(&self, ui: &Ui, ids: &GridIds<'_>) {
+    pub(crate) fn write(&self, ui: &Ui, ids: &GridIds<'_>) {
         let at = self.moved.or(self.clicked).or(self.holds);
         if let Some(at) = at {
             ui.data_mut(|data| {
@@ -588,7 +588,7 @@ impl GridFocus {
 /// A table's or treegrid's caption, above it in emphasis base text: a line
 /// of Armature's line height with `SPACE_3` around it, measured from the
 /// table's edges inside the focus inset that follows.
-pub(super) fn caption(ui: &mut Ui, words: &str) {
+pub(crate) fn caption(ui: &mut Ui, words: &str) {
     let inset = foundations::FOCUS_WIDTH + foundations::FOCUS_OFFSET;
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
     ui.add_space(foundations::SPACE_3);
@@ -609,7 +609,7 @@ pub(super) fn caption(ui: &mut Ui, words: &str) {
 /// row's canvas; a `selected` row's surface and accent cue; the hover
 /// surface on an `active` row, under the pointer or holding the focus; else,
 /// when `striped`, the stripe on every second row.
-pub(super) fn paint_row(
+pub(crate) fn paint_row(
     painter: &egui::Painter,
     rect: Rect,
     row: usize,
@@ -649,7 +649,7 @@ pub(super) fn paint_row(
 /// Column `column`'s heading at `pos`: its words, or a sort button named
 /// by `sort_label` when the column sorts, showing `sorted`.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn heading<'a>(
+pub(crate) fn heading<'a>(
     ui: &mut Ui,
     ids: &GridIds<'_>,
     (column, sorted): (Column<'a>, Option<SortDirection>),
@@ -725,7 +725,12 @@ pub(super) fn heading<'a>(
         ),
         button_size,
     );
-    let response = ui.interact(button_rect, ids.sort(pos.col), focus.sense(pos));
+    let sense = if focus.grid {
+        focus.sense(pos)
+    } else {
+        Sense::click()
+    };
+    let response = ui.interact(button_rect, ids.sort(pos.col), sense);
     let name = sort_label(column.label);
     response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &name));
     focus.track(&response, pos);
@@ -765,20 +770,20 @@ pub(super) fn heading<'a>(
 
 /// What a click on the table asked for.
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Clicked<'a> {
+pub(crate) enum Clicked<'a> {
     Sort(&'a str),
     Row(usize),
 }
 
 /// What drawing one cell produced.
-pub(super) struct Drawn<'a> {
-    pub(super) size: Vec2,
-    pub(super) control: Option<Id>,
-    pub(super) clicked: Option<Clicked<'a>>,
+pub(crate) struct Drawn<'a> {
+    pub(crate) size: Vec2,
+    pub(crate) control: Option<Id>,
+    pub(crate) clicked: Option<Clicked<'a>>,
 }
 
 impl Drawn<'_> {
-    pub(super) fn sized(size: Vec2) -> Self {
+    pub(crate) fn sized(size: Vec2) -> Self {
         Self {
             size,
             control: None,

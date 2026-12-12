@@ -620,3 +620,34 @@ fn the_focused_row_keeps_the_focus_when_rows_arrive_above_it() {
     keys::press(&mut harness, Key::ArrowUp);
     assert_eq!(focused_row(&harness).as_deref(), Some("Alder"), "the keys go on from Birch");
 }
+
+#[test]
+fn a_list_inspector_reports_the_limited_query_after_the_search_delay() {
+    let mut h = harness().with_step_dt(0.025).build_ui_state(
+        |ui, query: &mut String| {
+            let inspector = ListInspector::new("trees", "Trees")
+                .search_placeholder("Name or group")
+                .search_maxlength(3)
+                .search_debounce(std::time::Duration::from_millis(250));
+            let items = [ListItem {
+                key: 1,
+                label: "Alder",
+                secondary: None,
+            }];
+            if let Some(ListInspectorIntent::QueryChanged(value)) =
+                inspector.show(ui, query, &items, None, |_| {})
+            {
+                *query = value;
+            }
+        },
+        String::new(),
+    );
+    let search = h.get_by_role(Role::TextInput);
+    assert_eq!(search.accesskit_node().placeholder(), Some("Name or group"));
+    search.focus();
+    search.type_text("Alder");
+    h.run_steps(4);
+    assert_eq!(h.state(), "");
+    h.run_steps(12);
+    assert_eq!(h.state(), "Ald");
+}
