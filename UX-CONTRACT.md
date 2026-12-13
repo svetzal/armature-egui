@@ -1235,6 +1235,21 @@ words. Behaviour not listed here follows the APG pattern.
 - **Appearance:** a pressed toggle has the `selected` surface, a
   `selected-cue` border and a bar along its lower edge.
 
+### segmented_control
+
+- **Pattern:** native radio group for one of a few short options. Tab and
+  Shift+Tab visit the checked choice once. Right and Down select the next
+  choice, Left and Up the previous one, wrapping at each end. Space selects
+  the focused choice. Clicking anywhere on a segment selects it.
+- **Semantics:** a named group of labelled radio choices. The caller
+  supplies all words and the checked value. A disabled group retains the
+  checked choice, accepts no input and leaves the tab order.
+- **Appearance:** a rounded, recessed track with a control border and
+  equal-width segments. Below 360 logical pixels, short labels give longer
+  ones room. The selected pill has an inset border and on-accent text over
+  the accent. Keyboard focus draws an outside ring. A disabled track has a
+  dashed edge, muted labels and a paper surface on the selected pill.
+
 ### theme_switch
 
 - **Pattern:** a radio group. It is one Tab stop, on the checked choice. The
