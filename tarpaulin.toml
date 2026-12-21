@@ -8,6 +8,9 @@ out-type = ["Html", "Lcov"]
 output-dir = "coverage"
 
 [run]
+# Use LLVM instrumentation on every platform. Linux defaults to ptrace, which
+# took more than 20 minutes on this suite and hit the gate's time limit
+engine = "Llvm"
 # Timeout for test execution (in seconds)
 timeout = "120s"
 # Avoid cleaning instrumented build artifacts on each run
