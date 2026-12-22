@@ -150,7 +150,7 @@ impl<'a> Moment<'a> {
 /// let observed = SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_431_509);
 /// ui.add(Timestamp::new(observed).label("Observed"));
 /// ui.add(Timestamp::new(observed).format(TimestampFormat::Date));
-/// ui.add(Timestamp::new(observed).relative(SystemTime::now()));
+/// ui.add(Timestamp::new(observed).relative(observed + Duration::from_secs(5_400)));
 /// ui.add(Timestamp::parse("at boot, before the clock was set"));
 /// ui.add(Timestamp::missing());
 /// # });

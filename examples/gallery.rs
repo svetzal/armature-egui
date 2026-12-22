@@ -478,8 +478,9 @@ struct TableState {
     page_size: usize,
 }
 
-impl Default for Gallery {
-    fn default() -> Self {
+impl Gallery {
+    /// The gallery as it first opens, with its calendar on `today`'s month.
+    fn starting(today: Date) -> Self {
         Self {
             theme: ThemePreference::default(),
             name: String::new(),
@@ -530,7 +531,7 @@ impl Default for Gallery {
                 customer: None,
                 due: String::new(),
                 kinds: [false, true, false, false, false, false],
-                month: Month::of(dates::today(&egui::Context::default())),
+                month: Month::of(today),
                 delivery_day: None,
             },
             activity: Activity {
@@ -1734,7 +1735,7 @@ fn main() -> eframe::Result {
         native_options(std::env::var_os("ARMATURE_GALLERY_BACKGROUND").is_some()),
         Box::new(|creation| {
             foundations::install(&creation.egui_ctx, Theme::default());
-            Ok(Box::<Gallery>::default())
+            Ok(Box::new(Gallery::starting(dates::today(&creation.egui_ctx))))
         }),
     )
 }
@@ -1780,6 +1781,7 @@ mod placeless;
 mod tests {
     use super::Gallery;
     use super::placeless::placeless;
+    use armature_egui::dates::{self, Date};
     use armature_egui::foundations::{self, Theme};
     use egui_kittest::Harness;
 
@@ -1787,11 +1789,15 @@ mod tests {
     /// section of the gallery.
     #[test]
     fn every_node_in_the_gallery_has_bounds_with_a_size() {
+        let today = Date::new(2027, 3, 18).expect("2027-03-18 is a real date");
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1400.0, 9000.0))
             .with_max_steps(16)
-            .with_context_setup(|ctx| foundations::install(ctx, Theme::default()))
-            .build_ui_state(|ui, gallery: &mut Gallery| gallery.show(ui), Gallery::default());
+            .with_context_setup(move |ctx| {
+                foundations::install(ctx, Theme::default());
+                dates::set_today(ctx, Some(today));
+            })
+            .build_ui_state(|ui, gallery: &mut Gallery| gallery.show(ui), Gallery::starting(today));
         harness.run();
         let found = placeless(&harness);
         assert!(found.is_empty(), "nodes without a place on screen:\n{}", found.join("\n"));

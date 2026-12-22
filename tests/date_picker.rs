@@ -11,7 +11,7 @@ mod keys;
 mod placeless;
 mod support;
 
-use armature_egui::dates::{self, Date};
+use armature_egui::dates::Date;
 use armature_egui::organisms::DatePicker;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
@@ -23,7 +23,7 @@ use support::harness;
 type Bench = (String, usize);
 
 fn picker() -> Harness<'static, Bench> {
-    let mut harness = harness().build_ui_state(
+    harness().build_ui_state(
         |ui, (due, changes): &mut Bench| {
             // Above the field, clear of the dialog below it.
             ui.label(format!("Due: {due}."));
@@ -35,10 +35,7 @@ fn picker() -> Harness<'static, Bench> {
             }
         },
         (String::new(), 0),
-    );
-    dates::set_today(&harness.ctx, Date::new(2027, 3, 18));
-    harness.run();
-    harness
+    )
 }
 
 fn button<'h>(harness: &'h Harness<'_, Bench>) -> egui_kittest::Node<'h> {
@@ -377,8 +374,6 @@ fn escape_closes_only_the_dialog() {
         },
         (String::new(), 0),
     );
-    dates::set_today(&harness.ctx, Date::new(2027, 3, 18));
-    harness.run();
     open(&mut harness, Key::Enter);
     press(&mut harness, Key::Escape);
     assert!(!is_open(&harness));
@@ -403,8 +398,6 @@ fn the_words_the_week_start_the_hint_and_the_error_carry_through() {
         },
         (String::new(), 0),
     );
-    dates::set_today(&harness.ctx, Date::new(2027, 3, 18));
-    harness.run();
     let input = harness.get_by_role(Role::DateInput);
     let node = input.accesskit_node();
     assert_eq!(node.description().as_deref(), Some("AAAA-MM-JJ Date requise."));

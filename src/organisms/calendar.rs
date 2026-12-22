@@ -87,6 +87,7 @@ impl Default for CalendarWords<'static> {
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// # armature_egui::dates::set_today(ui.ctx(), armature_egui::dates::Date::new(2028, 3, 15));
 /// use armature_egui::dates::{Date, Month};
 /// use armature_egui::organisms::Calendar;
 ///

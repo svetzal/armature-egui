@@ -9,7 +9,7 @@ mod focus;
 mod keys;
 mod support;
 
-use armature_egui::dates::{self, Date, Month, Weekday};
+use armature_egui::dates::{Date, Month, Weekday};
 use armature_egui::foundations::Theme;
 use armature_egui::organisms::{Calendar, CalendarWords};
 use egui::epaint::Shape;
@@ -28,7 +28,7 @@ fn date(text: &str) -> Date {
 
 fn calendar_with(week_start: Weekday, words: &CalendarWords<'static>) -> Harness<'static, Bench> {
     let words = *words;
-    let mut harness = harness().build_ui_state(
+    harness().build_ui_state(
         move |ui, (shown, selected, chosen): &mut Bench| {
             let calendar = Calendar::new("example", shown, selected)
                 .min(date("2027-03-05"))
@@ -41,10 +41,7 @@ fn calendar_with(week_start: Weekday, words: &CalendarWords<'static>) -> Harness
             let _ = ui.button("After");
         },
         (Month::new(2027, 3).unwrap(), None, 0),
-    );
-    dates::set_today(&harness.ctx, Date::new(2027, 3, 18));
-    harness.run();
-    harness
+    )
 }
 
 fn calendar() -> Harness<'static, Bench> {

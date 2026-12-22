@@ -105,6 +105,9 @@ Test behaviour through the accessibility tree with egui_kittest, in
 and assert on names, states, focus and the intents returned. Pure logic (the
 contrast check, choice stepping) has unit tests beside it. Doctests in the
 README and rustdoc run with `cargo test`.
+Tests that read the system clock, or need another real tool, carry
+`#[ignore = "integration: ..."]`; run them on purpose with `cargo test
+--all-features -- --ignored`, which is not a gate.
 
 ## Quality gates
 

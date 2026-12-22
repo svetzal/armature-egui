@@ -29,6 +29,7 @@ use egui::{AsIdSalt, Id, IdSalt, Key, Modifiers, Response, Role, Ui, Widget, acc
 ///
 /// ```
 /// # egui::__run_test_ui(|ui| {
+/// # armature_egui::dates::set_today(ui.ctx(), armature_egui::dates::Date::new(2028, 3, 15));
 /// use armature_egui::dates::Date;
 /// use armature_egui::organisms::DatePicker;
 ///

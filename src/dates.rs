@@ -233,13 +233,19 @@ impl Weekday {
 /// Today's date as `ctx`'s components see it: the date [`set_today`] gave,
 /// or else the local date, from the system clock in the system's time zone,
 /// as a browser marks today.
+///
+/// A test sets the date before the first frame, for example in a kittest
+/// `with_context_setup`, so that no frame reads the system clock.
 #[must_use]
 pub fn today(ctx: &egui::Context) -> Date {
-    ctx.data(|data| data.get_temp::<Date>(today_id())).unwrap_or_else(system_today)
+    given(ctx).unwrap_or_else(system_today)
 }
 
 /// Make `today` the date [`today`] gives for `ctx`, or with `None`, go back
 /// to the system clock.
+///
+/// A test sets the date before the first frame, for example in a kittest
+/// `with_context_setup`, so that no frame reads the system clock.
 pub fn set_today(ctx: &egui::Context, today: Option<Date>) {
     ctx.data_mut(|data| {
         if let Some(today) = today {
@@ -254,11 +260,20 @@ fn today_id() -> egui::Id {
     egui::Id::unique("armature_egui::dates::today")
 }
 
+/// The date [`set_today`] gave `ctx`, if any.
+fn given(ctx: &egui::Context) -> Option<Date> {
+    ctx.data(|data| data.get_temp::<Date>(today_id()))
+}
+
 /// The local date: the system clock in the system's time zone.
 fn system_today() -> Date {
-    let today = jiff::ZonedDateTime::now().date();
-    let part = |value: i16| u32::try_from(value).unwrap_or(1);
-    Date::new(part(today.year()), part(today.month().into()), part(today.day().into())).unwrap_or(
+    from_civil(jiff::ZonedDateTime::now().date())
+}
+
+/// `date` as a [`Date`], or 1970-01-01 when its year is outside 1 to 9999.
+fn from_civil(date: jiff::civil::Date) -> Date {
+    let part = |value: i16| u32::try_from(value).unwrap_or(0);
+    Date::new(part(date.year()), part(date.month().into()), part(date.day().into())).unwrap_or(
         Date {
             year: 1970,
             month: 1,
@@ -1001,12 +1016,28 @@ mod tests {
     }
 
     #[test]
-    fn today_is_the_date_set_or_else_the_local_date() {
+    fn today_is_the_date_set() {
         let ctx = egui::Context::default();
         set_today(&ctx, Some(day(2028, 3, 15)));
         assert_eq!(today(&ctx), day(2028, 3, 15));
         set_today(&ctx, None);
-        let local = jiff::ZonedDateTime::now().date();
-        assert_eq!(today(&ctx).to_string(), local.to_string());
+        assert_eq!(given(&ctx), None);
+    }
+
+    #[test]
+    fn a_civil_date_becomes_a_date() {
+        assert_eq!(from_civil(jiff::civil::date(2028, 2, 29)), day(2028, 2, 29));
+        assert_eq!(from_civil(jiff::civil::date(0, 6, 1)), day(1970, 1, 1));
+        assert_eq!(from_civil(jiff::civil::date(-5, 6, 1)), day(1970, 1, 1));
+    }
+
+    #[test]
+    #[ignore = "integration: reads the system clock and time zone"]
+    fn with_no_date_set_today_is_the_local_date() {
+        let ctx = egui::Context::default();
+        let before = from_civil(jiff::ZonedDateTime::now().date());
+        let seen = today(&ctx);
+        let after = from_civil(jiff::ZonedDateTime::now().date());
+        assert!(seen == before || seen == after, "{seen} is neither {before} nor {after}");
     }
 }
