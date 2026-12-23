@@ -98,6 +98,11 @@ counts in the commit that adds or changes a component.
 | `organisms` | organisms | `panel`, `DataTable`, `Column`, `cell_text`, `cell_detail`, `DropZone`, `ReorderableList` |
 | `templates` | templates | `ListInspector`, `TableInspector` |
 
+Each component has its own submodule, such as `src/molecules/slider.rs`, and
+so does each helper that several components share. A level's parent file
+(`atoms.rs`, `molecules.rs`, `organisms.rs`) holds only module docs, `mod`
+lines and re-exports.
+
 ## Tests
 
 Test behaviour through the accessibility tree with egui_kittest, in

@@ -536,18 +536,7 @@ fn presses(ui: &Ui, multi: bool) -> Vec<Press> {
             }
         })
         .collect();
-    let typed: Vec<char> = ui.input(|input| {
-        input
-            .events
-            .iter()
-            .filter_map(|event| match event {
-                egui::Event::Text(text) => text.chars().next(),
-                _ => None,
-            })
-            .filter(|typed| !typed.is_whitespace())
-            .collect()
-    });
-    presses.extend(typed.into_iter().map(|typed| match typed {
+    presses.extend(keys::typed(ui).into_iter().map(|typed| match typed {
         '*' => Press::ExpandSiblings,
         other => Press::Find(other),
     }));

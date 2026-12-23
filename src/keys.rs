@@ -30,6 +30,24 @@ pub(crate) fn pressed_alone(ui: &Ui) -> Vec<Key> {
         .collect()
 }
 
+/// The characters typed this frame, in order, that a type-ahead searches for.
+pub(crate) fn typed(ui: &Ui) -> Vec<char> {
+    ui.input(|input| first_characters(&input.events))
+}
+
+/// The first character of each text event in `events`, in order, without
+/// whitespace.
+fn first_characters(events: &[egui::Event]) -> Vec<char> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            egui::Event::Text(text) => text.chars().next(),
+            _ => None,
+        })
+        .filter(|typed| !typed.is_whitespace())
+        .collect()
+}
+
 /// Where a focused control that keeps the page keys says so.
 fn keeper() -> Id {
     Id::unique("armature_egui::keys::keeper")
@@ -84,4 +102,23 @@ impl egui::Plugin for ArrowsStay {
 /// because the widget has moved it itself.
 pub(crate) fn hold_focus(ui: &Ui) {
     ui.memory_mut(|memory| memory.move_focus(egui::FocusDirection::None));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_characters;
+    use egui::Event;
+
+    #[test]
+    fn typed_characters_are_the_first_of_each_text_in_order_without_whitespace() {
+        let events = [
+            Event::Text("beta".to_owned()),
+            Event::Copy,
+            Event::Text(" ".to_owned()),
+            Event::Text(String::new()),
+            Event::PointerGone,
+            Event::Text("Alpha".to_owned()),
+        ];
+        assert_eq!(first_characters(&events), ['b', 'A']);
+    }
 }
