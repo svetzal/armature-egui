@@ -418,6 +418,36 @@ fn the_focused_cell_scrolls_into_view() {
 }
 
 #[test]
+fn control_home_scrolls_an_unsortable_heading_into_view() {
+    let mut harness = harness().build_ui(|ui| {
+        atoms::button(ui, "Before", ButtonVariant::Secondary);
+        let columns = [
+            Column::new("Number"),
+            Column::new("Square").sort_key("square"),
+        ];
+        let rows: Vec<u32> = (1..=60).collect();
+        let _ = DataTable::new("long", "Numbers", &columns).selectable().show(
+            ui,
+            &rows,
+            None,
+            |ui, row, _| cell_text(ui, &row.to_string()),
+        );
+    });
+    harness.get_by_label("Before").focus();
+    harness.run();
+    press(&mut harness, Key::Tab);
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::End);
+    let top = |harness: &Harness<'_>| {
+        harness.get_by_role_and_label(Role::ColumnHeader, "Number").rect().top()
+    };
+    assert!(top(&harness) < 0.0, "the headings scrolled away, to {}", top(&harness));
+    keys::press_with(&mut harness, Modifiers::COMMAND, Key::Home);
+    assert!(harness.get_by_role_and_label(Role::ColumnHeader, "Number").is_focused());
+    let above = harness.get_by_label("Before").rect().bottom();
+    assert!(top(&harness) >= above, "the heading is in view, at {}", top(&harness));
+}
+
+#[test]
 fn a_table_with_nothing_to_sort_or_select_is_a_plain_table() {
     let mut bench = Bench::plain();
     bench.with_actions = true;

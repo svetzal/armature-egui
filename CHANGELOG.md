@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `search_debounce`, `search_placeholder` and `search_maxlength`. Search
   stays immediate by default. Enter submits pending text and Clear cancels it.
 
+### Fixed
+
+- A `TreeGrid` heading reports the same column index to assistive technology
+  as the cells under it. It reported one more.
+- In a `DataTable` or `TreeGrid`, a heading that does not sort scrolls into
+  view when the keys move the focus to it, as a sort heading does.
+
 ## [0.3.0] - 2026-12-09
 
 Breaking: `molecules::empty_state` takes its title as

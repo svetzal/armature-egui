@@ -2,18 +2,15 @@
 //! with rows and cells that both take the focus.
 
 use super::grid::{
-    self, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds, Placement, Pos, cell_padding,
-    paint_row, place, ring_inside,
+    self, BodyCell, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds, Placement, Pos,
+    cell_padding, paint_row, place, row_ring,
 };
-use super::tree::{self, Row, TreeNode, TreeState, node_id};
+use super::tree::{self, Row, TreeNode, TreeState, Words, node_id, words_start};
 use super::{Column, Density, SortDirection, SortLabel};
 use crate::a11y::BoundedScope as _;
-use crate::atoms::paint_ring;
 use crate::foundations::{self, Palette};
-use crate::icons::{self, Icon};
 use egui::{
-    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Stroke,
-    Ui, Vec2,
+    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Ui, Vec2,
 };
 use std::hash::Hash;
 
@@ -422,28 +419,16 @@ impl<'a> TreeGrid<'a> {
             col: 0,
         };
         let row_response = ui.interact(row_rect, ids.target(at), focus.sense(at));
-        let node = row.node;
-        let expanded = row.expanded;
-        let busy = node.is_busy(expanded);
-        let empty = node.shows_empty(expanded);
+        let words = Words {
+            loading: self.loading,
+            empty: self.empty,
+        };
         ui.ctx().accesskit_node_builder(row_response.id, |item| {
             item.set_role(Role::Row);
-            item.set_label(node.words.as_str());
+            item.set_label(row.node.words.as_str());
             item.set_bounds(crate::a11y::bounds(row_rect));
             item.set_row_index(number);
-            item.set_level(row.level);
-            item.set_position_in_set(row.position);
-            item.set_size_of_set(row.set_size);
-            item.set_selected(selected);
-            if node.is_parent() {
-                item.set_expanded(expanded);
-            }
-            if busy {
-                item.set_busy();
-                item.set_description(self.loading);
-            } else if empty {
-                item.set_description(self.empty);
-            }
+            row.describe(item, selected, &words);
         });
         focus.track(&row_response, at);
         if focus.moved == Some(at) {
@@ -480,12 +465,7 @@ impl<'a> TreeGrid<'a> {
             }
         });
         if row_response.has_focus() {
-            ui.painter().with_clip_rect(clip).rect_stroke(
-                row_rect,
-                0.0,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Inside,
-            );
+            row_ring(&ui.painter().with_clip_rect(clip), row_rect, p);
         }
         clicked
     }
@@ -502,15 +482,11 @@ impl<'a> TreeGrid<'a> {
         p: Palette,
     ) -> (Vec2, Option<GridClick<'a>>) {
         let node = row.node;
-        let response = ui.interact(rect, ids.target(pos), focus.sense(pos));
+        let sense = focus.sense(pos);
+        let response = grid::cell_widget(ui, ids, (pos, rect), sense, (Role::RowHeader, pos.row));
         ui.ctx().accesskit_node_builder(response.id, |cell| {
-            cell.set_role(Role::RowHeader);
             cell.set_label(node.words.as_str());
-            cell.set_bounds(crate::a11y::bounds(rect));
-            cell.set_row_index(pos.row);
-            cell.set_column_index(0);
         });
-        focus.track(&response, pos);
         let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
         let small = foundations::TEXT_SMALL * foundations::LINE_HEIGHT;
         let galley = ui.painter().layout_no_wrap(
@@ -524,23 +500,7 @@ impl<'a> TreeGrid<'a> {
             egui::vec2(words_at + galley.size().x, if empty { line + small } else { line });
         let strip = place(rect, cell_padding(Density::Default), size);
         let painter = ui.painter().clone();
-        let glyph = Rect::from_center_size(
-            egui::pos2(
-                strip.left() + indent(row.level) + foundations::TEXT_SMALL / 2.0,
-                strip.top() + line / 2.0,
-            ),
-            Vec2::splat(foundations::TEXT_SMALL),
-        );
-        if node.is_busy(row.expanded) {
-            paint_ring(ui, &painter, glyph.center(), foundations::TEXT_SMALL, p.muted);
-        } else if node.is_parent() {
-            let chevron = if row.expanded {
-                Icon::ChevronDown
-            } else {
-                Icon::ChevronRight
-            };
-            icons::paint(&painter, glyph, chevron, p.muted);
-        }
+        row.paint_toggle(ui, &painter, strip.left(), strip.top() + line / 2.0, p);
         let top = strip.top() + (line - galley.size().y) / 2.0;
         painter.galley(egui::pos2(strip.left() + words_at, top), galley, p.ink);
         if empty {
@@ -553,18 +513,14 @@ impl<'a> TreeGrid<'a> {
             let left = strip.left() + words_start(row.level + 1);
             painter.galley(egui::pos2(left, top), words, p.muted);
         }
-        ring_inside(ui, &response, rect, p);
-        if focus.moved == Some(pos) {
-            response.scroll_to_me(None);
-        }
+        focus.settle(ui, &response, pos, rect, p);
         let on_chevron = response.clicked_by(egui::PointerButton::Primary)
-            && node.is_parent()
-            && response.interact_pointer_pos().is_some_and(|at| at.x < strip.left() + words_at);
+            && response
+                .interact_pointer_pos()
+                .is_some_and(|at| row.toggles_at(at.x, strip.left() + words_at));
         let click = if on_chevron {
             Some(GridClick::Chevron(pos.row))
-        } else if response.clicked() {
-            response.request_focus();
-            focus.clicked = Some(pos);
+        } else if focus.take_click(&response, pos, false) {
             Some(GridClick::Select(pos.row))
         } else {
             None
@@ -583,63 +539,26 @@ impl<'a> TreeGrid<'a> {
         focus: &mut GridFocus,
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> (Vec2, Option<GridClick<'a>>, Option<Id>) {
-        let p = foundations::palette(ui);
         let col = pos.col - 1;
-        let column = self.columns[col];
-        let cell_id = ids.cell(pos);
-        let has_control = ids.control(pos).is_some();
-        let sense = if has_control {
-            Sense::CLICK
-        } else {
-            focus.sense(pos)
-        };
-        let response = ui.interact(rect, cell_id, sense);
-        ui.ctx().accesskit_node_builder(cell_id, |node| {
-            node.set_bounds(crate::a11y::bounds(rect));
-            node.set_role(Role::GridCell);
-            node.set_column_index(col);
-            node.set_row_index(pos.row);
-        });
-        let strip = place(rect, cell_padding(Density::Default), size);
-        let font = FontId::proportional(foundations::TEXT_CONTROL);
-        let mut content = grid::content_ui(ui, cell_id, strip, column.numeric, font);
-        let control = cell(&mut content, key, col);
-        let size = content.min_rect().size();
-        if let Some(control) = &control {
-            focus.track(control, pos);
-            if focus.moved == Some(pos) {
-                control.scroll_to_me(None);
-            }
-        } else {
-            focus.track(&response, pos);
-            ring_inside(ui, &response, rect, p);
-            if focus.moved == Some(pos) {
-                response.scroll_to_me(None);
-            }
-        }
-        let click = response.clicked().then(|| {
-            if !has_control {
-                response.request_focus();
-            }
-            focus.clicked = Some(pos);
-            GridClick::Select(pos.row)
-        });
-        (size, click, control.map(|control| control.id))
+        let shown = grid::body_cell(
+            ui,
+            ids,
+            BodyCell {
+                pos,
+                rect,
+                size,
+                role: Role::GridCell,
+                row_index: pos.row,
+                numeric: self.columns[col].numeric,
+                density: Density::Default,
+                font: FontId::proportional(foundations::TEXT_CONTROL),
+            },
+            focus,
+            |ui| cell(ui, key, col),
+        );
+        let click = shown.clicked.then_some(GridClick::Select(pos.row));
+        (shown.size, click, shown.control.map(|control| control.id))
     }
-}
-
-/// How the first cell's contents indent at `level`: one
-/// [`foundations::SPACE_4`] a level.
-#[allow(clippy::cast_precision_loss)]
-fn indent(level: usize) -> f32 {
-    // A tree is never deep enough for a level to lose precision as a float.
-    level as f32 * foundations::SPACE_4
-}
-
-/// Where the words start in the first cell's contents at `level`, after the
-/// chevron column.
-fn words_start(level: usize) -> f32 {
-    indent(level) + foundations::TEXT_SMALL + foundations::SPACE_2
 }
 
 /// What a click on the treegrid asked for.

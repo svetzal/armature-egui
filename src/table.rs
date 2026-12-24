@@ -8,8 +8,8 @@ use egui::{
 };
 pub(crate) mod grid;
 use grid::{
-    CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos, paint_row, place,
-    ring_inside,
+    BodyCell, CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos, paint_row,
+    ring_inside, row_ring,
 };
 
 /// A [`TableFrame`] heading, also available as [`crate::molecules::TableHeading`].
@@ -801,12 +801,7 @@ impl<'a> TableFrame<'a> {
             // A selectable row with the focus in it draws Armature's focus
             // ring inside its edges, over the selection cue.
             if body.selectable && row > 0 && focus.involves(row) {
-                painter.rect_stroke(
-                    row_rect,
-                    0.0,
-                    Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                    egui::StrokeKind::Inside,
-                );
+                row_ring(&painter, row_rect, p);
             }
             if let Some(detail) = body.open_at(row) {
                 let index = physical + 1;
@@ -869,83 +864,55 @@ impl<'a> TableFrame<'a> {
         let p = foundations::palette(ui);
         let column = self.columns[pos.col];
         let detail = body.details.get(pos.row - 1).copied().flatten();
-        let cell_id = ids.cell(pos);
-        let has_control = ids.control(pos).is_some();
-        // The cell is a widget of its row before its node is written, so the
-        // node is the row's child, and it takes the cell's rectangle as its
-        // bounds whether or not it can take the focus.
-        let sense = if !focus.grid {
-            Sense::hover()
-        } else if has_control {
-            Sense::CLICK
+        let role = if focus.grid {
+            Role::GridCell
+        } else if body.row_header == Some(pos.col) {
+            Role::RowHeader
         } else {
-            focus.sense(pos)
+            Role::Cell
         };
-        let cell_response = ui.interact(rect, cell_id, sense);
-        ui.ctx().accesskit_node_builder(cell_id, |node| {
-            node.set_bounds(crate::a11y::bounds(rect));
-            node.set_role(if focus.grid {
-                Role::GridCell
-            } else if body.row_header == Some(pos.col) {
-                Role::RowHeader
-            } else {
-                Role::Cell
-            });
-            node.set_column_index(pos.col);
-            node.set_row_index(physical);
-        });
-        let response = focus.grid.then_some(cell_response);
-        let strip = place(rect, grid::cell_padding(self.density), size);
         let font = if body.selectable && column.row_label {
             foundations::emphasis(ui, foundations::TEXT_CONTROL)
         } else {
             FontId::proportional(foundations::TEXT_CONTROL)
         };
-        let mut content_ui = grid::content_ui(ui, cell_id, strip, column.numeric, font);
         // A selectable row's label is a button, as Armature's is: the grid
         // focuses the button, which is named by the words inside it.
         let row_button = body.selectable && column.row_label && focus.grid;
-        let control = if row_button {
-            Some(row_label_button(&mut content_ui, focus.sense(pos), |ui| {
-                (body.cell)(ui, row, pos.col, detail);
-            }))
-        } else {
-            (body.cell)(&mut content_ui, row, pos.col, detail)
+        let button_sense = focus.sense(pos);
+        let cell = BodyCell {
+            pos,
+            rect,
+            size,
+            role,
+            row_index: physical,
+            numeric: column.numeric,
+            density: self.density,
+            font,
         };
-        let mut size = content_ui.min_rect().size();
+        let shown = grid::body_cell(ui, ids, cell, focus, |ui| {
+            if row_button {
+                Some(row_label_button(ui, button_sense, |ui| {
+                    (body.cell)(ui, row, pos.col, detail);
+                }))
+            } else {
+                (body.cell)(ui, row, pos.col, detail)
+            }
+        });
+        let mut drawn = Drawn::sized(shown.size);
         if body.selectable && column.row_label {
             // The row label is the row's target, as Armature's row button is.
-            size.y = size.y.max(foundations::target_size(ui));
+            drawn.size.y = drawn.size.y.max(foundations::target_size(ui));
         }
-        let mut drawn = Drawn::sized(size);
-        if let Some(control) = control {
-            focus.track(&control, pos);
-            if focus.moved == Some(pos) {
-                control.scroll_to_me(None);
-            }
+        if let Some(control) = shown.control {
             if row_button {
                 ring_inside(ui, &control, rect, p);
                 drawn.clicked = row_chosen(&control, pos, focus);
             }
             drawn.control = Some(control.id);
         }
-        if let Some(response) = response {
-            if !has_control {
-                focus.track(&response, pos);
-                ring_inside(ui, &response, rect, p);
-            }
-            if response.clicked() {
-                if !has_control {
-                    response.request_focus();
-                }
-                focus.clicked = Some(pos);
-                if body.selectable {
-                    drawn.clicked = Some(Clicked::Row(pos.row - 1));
-                }
-            }
-            if focus.moved == Some(pos) && !has_control {
-                response.scroll_to_me(None);
-            }
+        if shown.clicked && body.selectable {
+            drawn.clicked = Some(Clicked::Row(pos.row - 1));
         }
         drawn
     }
@@ -964,12 +931,7 @@ fn row_label_button(ui: &mut Ui, sense: Sense, draw: impl FnOnce(&mut Ui)) -> Re
 /// The row a click on the row-label `button` at `pos` selects, if it was
 /// clicked; the button keeps the focus.
 fn row_chosen<'a>(button: &Response, pos: Pos, focus: &mut GridFocus) -> Option<Clicked<'a>> {
-    if !button.clicked() {
-        return None;
-    }
-    button.request_focus();
-    focus.clicked = Some(pos);
-    Some(Clicked::Row(pos.row - 1))
+    focus.take_click(button, pos, false).then(|| Clicked::Row(pos.row - 1))
 }
 
 /// Text in a table cell, at the cell's size with Armature's 1.5 line

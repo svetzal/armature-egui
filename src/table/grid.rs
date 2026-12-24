@@ -47,6 +47,16 @@ pub(crate) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) 
     }
 }
 
+/// Armature's focus ring around the whole of a row, inside its edges.
+pub(crate) fn row_ring(painter: &egui::Painter, rect: Rect, p: Palette) {
+    painter.rect_stroke(
+        rect,
+        0.0,
+        Stroke::new(foundations::FOCUS_WIDTH, p.focus),
+        egui::StrokeKind::Inside,
+    );
+}
+
 /// The padding inside a body cell at `density`.
 pub(crate) fn cell_padding(density: Density) -> Vec2 {
     egui::vec2(
@@ -384,13 +394,19 @@ impl GridIds<'_> {
             .map(|(.., control)| *control)
     }
 
+    /// The index of the column `pos` is in, which assistive technology
+    /// reads; `None` for a treegrid's row itself, which is in no column.
+    pub(crate) fn column_index(&self, pos: Pos) -> Option<usize> {
+        if self.row_focus {
+            pos.col.checked_sub(1)
+        } else {
+            Some(pos.col)
+        }
+    }
+
     /// The column at grid column `col`.
     fn column(&self, col: usize) -> Option<&Column<'_>> {
-        let index = if self.row_focus {
-            col.checked_sub(1)?
-        } else {
-            col
-        };
+        let index = self.column_index(Pos { row: 0, col })?;
         self.columns.get(index)
     }
 
@@ -563,6 +579,37 @@ impl GridFocus {
         }
     }
 
+    /// Finish the focus target `response`, which fills `rect` at `pos`: note
+    /// whether it holds the focus, draw its ring, and scroll it into view
+    /// when the keys moved the focus to it.
+    pub(crate) fn settle(
+        &mut self,
+        ui: &Ui,
+        response: &Response,
+        pos: Pos,
+        rect: Rect,
+        p: Palette,
+    ) {
+        self.track(response, pos);
+        ring_inside(ui, response, rect, p);
+        if self.moved == Some(pos) {
+            response.scroll_to_me(None);
+        }
+    }
+
+    /// Whether `response`, at `pos`, was clicked. The click gives it the
+    /// focus, unless a control fills the cell and takes the focus instead.
+    pub(crate) fn take_click(&mut self, response: &Response, pos: Pos, has_control: bool) -> bool {
+        if !response.clicked() {
+            return false;
+        }
+        if !has_control {
+            response.request_focus();
+        }
+        self.clicked = Some(pos);
+        true
+    }
+
     /// Remember the focused cell, and finish moving the focus out of the
     /// grid on Tab.
     pub(crate) fn write(&self, ui: &Ui, ids: &GridIds<'_>) {
@@ -646,6 +693,108 @@ pub(crate) fn paint_row(
     );
 }
 
+/// The widget of the cell at `pos`, which senses `sense`, and its node: a
+/// `role` in row `row_index` as assistive technology counts rows.
+///
+/// The cell is a widget of its row before its node is written, so the node
+/// is the row's child; a node written first would hang from the root of the
+/// tree. egui gives only a focusable widget its bounds, so the node takes
+/// the cell's rectangle here.
+pub(crate) fn cell_widget(
+    ui: &Ui,
+    ids: &GridIds<'_>,
+    (pos, rect): (Pos, Rect),
+    sense: Sense,
+    (role, row_index): (Role, usize),
+) -> Response {
+    let response = ui.interact(rect, ids.cell(pos), sense);
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_bounds(crate::a11y::bounds(rect));
+        node.set_role(role);
+        node.set_row_index(row_index);
+        if let Some(index) = ids.column_index(pos) {
+            node.set_column_index(index);
+        }
+    });
+    response
+}
+
+/// Where a body cell is and how its content is set.
+pub(crate) struct BodyCell {
+    pub(crate) pos: Pos,
+    pub(crate) rect: Rect,
+    /// The content's size, measured in the previous frame.
+    pub(crate) size: Vec2,
+    pub(crate) role: Role,
+    /// The row as assistive technology counts them, with any open details.
+    pub(crate) row_index: usize,
+    pub(crate) numeric: bool,
+    pub(crate) density: Density,
+    pub(crate) font: FontId,
+}
+
+/// What drawing a body cell produced.
+pub(crate) struct DrawnBody {
+    /// The content's size this frame.
+    pub(crate) size: Vec2,
+    /// The control that fills the cell, if one does.
+    pub(crate) control: Option<Response>,
+    /// Whether the cell itself was clicked, in a grid.
+    pub(crate) clicked: bool,
+}
+
+/// Draw a body cell: the content `draw` draws, with the cell's grid
+/// behaviour. `draw` returns the control that fills the cell, if one does;
+/// the control then takes the focus in place of the cell. Outside a grid the
+/// cell takes neither the focus nor clicks.
+pub(crate) fn body_cell(
+    ui: &mut Ui,
+    ids: &GridIds<'_>,
+    cell: BodyCell,
+    focus: &mut GridFocus,
+    draw: impl FnOnce(&mut Ui) -> Option<Response>,
+) -> DrawnBody {
+    let BodyCell {
+        pos,
+        rect,
+        size,
+        role,
+        row_index,
+        numeric,
+        density,
+        font,
+    } = cell;
+    let p = foundations::palette(ui);
+    let has_control = ids.control(pos).is_some();
+    let sense = if !focus.grid {
+        Sense::hover()
+    } else if has_control {
+        Sense::CLICK
+    } else {
+        focus.sense(pos)
+    };
+    let response = cell_widget(ui, ids, (pos, rect), sense, (role, row_index));
+    let strip = place(rect, cell_padding(density), size);
+    let mut content = content_ui(ui, response.id, strip, numeric, font);
+    let control = draw(&mut content);
+    if let Some(control) = &control {
+        focus.track(control, pos);
+        if focus.moved == Some(pos) {
+            control.scroll_to_me(None);
+        }
+    }
+    // The focus target comes from the previous frame's controls, so in the
+    // frame a control appears or disappears the cell may still be it.
+    if focus.grid && (!has_control || control.is_none()) {
+        focus.settle(ui, &response, pos, rect, p);
+    }
+    DrawnBody {
+        size: content.min_rect().size(),
+        control,
+        clicked: focus.grid && focus.take_click(&response, pos, has_control),
+    }
+}
+
 /// Column `column`'s heading at `pos`: its words, or a sort button named
 /// by `sort_label` when the column sorts, showing `sorted`.
 #[allow(clippy::too_many_arguments)]
@@ -661,23 +810,15 @@ pub(crate) fn heading<'a>(
     p: Palette,
 ) -> Drawn<'a> {
     let cell_id = ids.cell(pos);
-    // The cell is a widget of its row before its node is written, so the
-    // node is the row's child; a node written first would hang from the
-    // root of the tree. egui gives only a focusable widget its bounds, so
-    // the node takes the cell's rectangle here.
     let focusable = focus.grid && column.sort_key.is_none();
     let sense = if focusable {
         focus.sense(pos)
     } else {
         Sense::hover()
     };
-    let cell_response = ui.interact(rect, cell_id, sense);
+    let cell_response = cell_widget(ui, ids, (pos, rect), sense, (Role::ColumnHeader, 0));
     ui.ctx().accesskit_node_builder(cell_id, |node| {
-        node.set_bounds(crate::a11y::bounds(rect));
-        node.set_role(Role::ColumnHeader);
         node.set_label(column.label);
-        node.set_column_index(pos.col);
-        node.set_row_index(0);
         if let Some(direction) = sorted {
             node.set_sort_direction(match direction {
                 SortDirection::Ascending => accesskit::SortDirection::Ascending,
@@ -690,8 +831,7 @@ pub(crate) fn heading<'a>(
     let strip = place(rect, pad, size);
     let Some(key) = column.sort_key else {
         if focusable {
-            focus.track(&cell_response, pos);
-            ring_inside(ui, &cell_response, rect, p);
+            focus.settle(ui, &cell_response, pos, rect, p);
         }
         let words = ui.painter().layout_no_wrap(column.label.to_owned(), font, p.muted);
         let line = foundations::TEXT_MICRO * foundations::LINE_HEIGHT;

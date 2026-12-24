@@ -473,6 +473,23 @@ fn the_first_cell_is_the_row_header_and_the_sorted_heading_has_its_direction() {
 }
 
 #[test]
+fn each_heading_has_the_column_index_of_its_cells() {
+    let harness = bench(&[], &[]);
+    let headings: Vec<_> = ["Name", "Kind", "Size"]
+        .iter()
+        .map(|words| {
+            let heading = harness.get_by_role_and_label(Role::ColumnHeader, words);
+            heading.accesskit_node().data().column_index()
+        })
+        .collect();
+    let docs = row(&harness, "docs").accesskit_node();
+    let cells: Vec<_> =
+        shown_children(&docs).iter().map(|cell| cell.data().column_index()).collect();
+    assert_eq!(headings, [Some(0), Some(1), Some(2)]);
+    assert_eq!(headings, cells);
+}
+
+#[test]
 fn a_click_on_a_cell_focuses_it_and_selects_the_row() {
     let mut harness = bench(&[], &[]);
     let lib = row(&harness, "lib").accesskit_node();

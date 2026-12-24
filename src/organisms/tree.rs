@@ -1,17 +1,20 @@
 //! Armature's tree view: nested nodes a person expands, collapses and
 //! selects, as the APG Tree View with a roving Tab stop.
 
+use super::grid;
 use crate::a11y::BoundedScope as _;
 use crate::atoms::{full_opacity, paint_ring};
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
 use egui::{
-    AsIdSalt, Id, IdSalt, Key, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, Widget,
-    WidgetInfo,
+    AsIdSalt, Id, IdSalt, Key, Rect, Response, Role, Sense, Ui, UiBuilder, Widget, WidgetInfo,
+    accesskit,
 };
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::iter::Peekable;
+use std::slice;
 
 /// One node of a [`TreeView`]: the key the application knows it by, the
 /// words that name it, and its children.
@@ -263,7 +266,7 @@ impl<'a, K: Clone + Eq + Hash> TreeView<'a, K> {
         let mut response = ui
             .scope_with_bounds(tree, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                draw_nodes(ui, self.roots, 0, &mut drawing);
+                draw_rows(ui, &mut rows.iter().peekable(), 0, &mut drawing);
             })
             .response;
         let clicked = drawing.clicked.take();
@@ -308,6 +311,57 @@ pub(super) struct Row<'n, K> {
 impl<K> Row<'_, K> {
     pub(super) fn key(&self) -> &K {
         &self.node.key
+    }
+
+    /// Say what the row is to assistive technology: its place in the tree,
+    /// whether it is `selected` and expanded, and, in `words`, that its
+    /// children are loading or that it has none.
+    pub(super) fn describe(&self, item: &mut accesskit::Node, selected: bool, words: &Words<'_>) {
+        item.set_level(self.level);
+        item.set_position_in_set(self.position);
+        item.set_size_of_set(self.set_size);
+        item.set_selected(selected);
+        if self.node.is_parent() {
+            item.set_expanded(self.expanded);
+        }
+        if self.node.is_busy(self.expanded) {
+            item.set_busy();
+            item.set_description(words.loading);
+        } else if self.node.shows_empty(self.expanded) {
+            item.set_description(words.empty);
+        }
+    }
+
+    /// Paint what is in the chevron column: a busy parent's spinner, another
+    /// parent's chevron, or nothing for an end node. The row's contents start
+    /// at `left`, and `middle` is the middle of its line.
+    pub(super) fn paint_toggle(
+        &self,
+        ui: &Ui,
+        painter: &egui::Painter,
+        left: f32,
+        middle: f32,
+        p: Palette,
+    ) {
+        let size = foundations::TEXT_SMALL;
+        let centre = egui::pos2(left + indent(self.level) + size / 2.0, middle);
+        if self.node.is_busy(self.expanded) {
+            paint_ring(ui, painter, centre, size, p.muted);
+        } else if self.node.is_parent() {
+            let chevron = if self.expanded {
+                Icon::ChevronDown
+            } else {
+                Icon::ChevronRight
+            };
+            let glyph = Rect::from_center_size(centre, egui::Vec2::splat(size));
+            icons::paint(painter, glyph, chevron, p.muted);
+        }
+    }
+
+    /// Whether a click at `x` expands or collapses the row, whose words start
+    /// at `words_left`: anywhere before a parent's words.
+    pub(super) fn toggles_at(&self, x: f32, words_left: f32) -> bool {
+        self.node.is_parent() && x < words_left
     }
 }
 
@@ -596,10 +650,12 @@ enum Click<K> {
     Words(K),
 }
 
-/// The words a tree shows besides the nodes'.
-struct Words<'a> {
-    loading: &'a str,
-    empty: &'a str,
+/// The words a tree or treegrid shows besides the nodes'.
+pub(super) struct Words<'a> {
+    /// Describes a parent waiting for its children.
+    pub(super) loading: &'a str,
+    /// Describes an expanded parent with no children.
+    pub(super) empty: &'a str,
 }
 
 /// What drawing the nodes reads and reports.
@@ -612,60 +668,60 @@ struct Drawing<'d, 'a, K> {
     clicked: Option<Click<K>>,
 }
 
-/// Draw `nodes` at `level`, each expanded parent's children in a group
-/// after it.
-fn draw_nodes<K: Clone + Eq + Hash>(
+/// Draw the next of `rows` at `level`, each expanded parent's children in a
+/// group after it. The rows are in the order the tree shows them, so a
+/// deeper row starts a group.
+fn draw_rows<K: Clone + Eq + Hash>(
     ui: &mut Ui,
-    nodes: &[TreeNode<K>],
+    rows: &mut Peekable<slice::Iter<'_, Row<'_, K>>>,
     level: usize,
     drawing: &mut Drawing<'_, '_, K>,
 ) {
-    for (position, node) in nodes.iter().enumerate() {
-        let expanded = node.is_parent() && drawing.state.expanded.contains(&node.key);
-        let row = draw_row(ui, node, level, (position, nodes.len()), expanded, drawing);
-        match (&node.children, expanded) {
-            (Children::Loaded(children), true) if children.is_empty() => {
-                draw_empty(ui, level + 1, drawing.words.empty, drawing.p);
-            }
-            (Children::Loaded(children), true) => {
-                let group =
-                    UiBuilder::new().accessibility_role(Role::Group).accessibility_parent(row.id);
-                let shown = ui.scope_with_bounds(group, |ui| {
-                    draw_nodes(ui, children, level + 1, drawing);
-                });
-                ui.ctx().accesskit_node_builder(shown.response.id, |group| {
-                    group.set_size_of_set(children.len());
-                });
-            }
-            _ => {}
+    while let Some(row) = rows.next_if(|row| row.level == level) {
+        let response = draw_row(ui, row, drawing);
+        if row.node.shows_empty(row.expanded) {
+            draw_empty(ui, level + 1, drawing.words.empty, drawing.p);
+        }
+        let children = rows.peek().filter(|next| next.level > level).map(|child| child.set_size);
+        if let Some(count) = children {
+            let group = UiBuilder::new()
+                .accessibility_role(Role::Group)
+                .accessibility_parent(response.id);
+            let shown = ui.scope_with_bounds(group, |ui| {
+                draw_rows(ui, rows, level + 1, drawing);
+            });
+            ui.ctx().accesskit_node_builder(shown.response.id, |group| {
+                group.set_size_of_set(count);
+            });
         }
     }
 }
 
-/// Where a node's chevron column starts at `level`: the row's inline
-/// padding, then one [`foundations::SPACE_4`] for each level.
+/// How far a node's chevron column is indented at `level`, from where the
+/// row's contents start: one [`foundations::SPACE_4`] for each level.
 #[allow(clippy::cast_precision_loss)]
 fn indent(level: usize) -> f32 {
     // A tree is never deep enough for a level to lose precision as a float.
-    foundations::SPACE_2 + level as f32 * foundations::SPACE_4
+    level as f32 * foundations::SPACE_4
 }
 
-/// Where a node's words start at `level`, after the chevron column.
-fn words_start(level: usize) -> f32 {
+/// Where a node's words start at `level`, from where the row's contents
+/// start: after the chevron column.
+pub(super) fn words_start(level: usize) -> f32 {
     indent(level) + foundations::TEXT_SMALL + foundations::SPACE_2
 }
 
 /// Draw one node's row and say what it is to assistive technology.
 fn draw_row<K: Clone + Eq + Hash>(
     ui: &mut Ui,
-    node: &TreeNode<K>,
-    level: usize,
-    (position, set_size): (usize, usize),
-    expanded: bool,
+    row: &Row<'_, K>,
     drawing: &mut Drawing<'_, '_, K>,
 ) -> Response {
     let p = drawing.p;
+    let node = row.node;
     let width = ui.available_width();
+    // The row's contents start after its inline padding.
+    let words_at = foundations::SPACE_2 + words_start(row.level);
     let foundations::TextBlock {
         galley,
         height: lines,
@@ -674,7 +730,7 @@ fn draw_row<K: Clone + Eq + Hash>(
         &node.words,
         egui::FontId::proportional(foundations::TEXT_BASE),
         p.ink,
-        (width - words_start(level) - foundations::SPACE_2).max(0.0),
+        (width - words_at - foundations::SPACE_2).max(0.0),
     );
     let height = (lines + foundations::SPACE_1 * 2.0).max(foundations::target_size(ui));
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
@@ -686,29 +742,15 @@ fn draw_row<K: Clone + Eq + Hash>(
     };
     let response = ui.interact(rect, (drawing.node_id)(&node.key), sense);
     let selected = drawing.state.selected.contains(&node.key);
-    let busy = node.is_busy(expanded);
-    let empty = node.shows_empty(expanded);
     response.widget_info(|| WidgetInfo::labeled(Role::TreeItem, true, &node.words));
     ui.ctx().accesskit_node_builder(response.id, |item| {
-        item.set_level(level);
-        item.set_position_in_set(position);
-        item.set_size_of_set(set_size);
-        item.set_selected(selected);
-        if node.is_parent() {
-            item.set_expanded(expanded);
-        }
-        if busy {
-            item.set_busy();
-            item.set_description(drawing.words.loading);
-        } else if empty {
-            item.set_description(drawing.words.empty);
-        }
+        row.describe(item, selected, &drawing.words);
     });
     if response.clicked_by(egui::PointerButton::Primary) {
         let on_chevron = response
             .interact_pointer_pos()
-            .is_some_and(|at| at.x < rect.left() + words_start(level));
-        drawing.clicked = Some(if on_chevron && node.is_parent() {
+            .is_some_and(|at| row.toggles_at(at.x, rect.left() + words_at));
+        drawing.clicked = Some(if on_chevron {
             Click::Chevron(node.key.clone())
         } else {
             Click::Words(node.key.clone())
@@ -723,35 +765,15 @@ fn draw_row<K: Clone + Eq + Hash>(
         } else if response.hovered() {
             painter.rect_filled(rect, 0.0, p.hover);
         }
-        let glyph = Rect::from_center_size(
-            egui::pos2(
-                rect.left() + indent(level) + foundations::TEXT_SMALL / 2.0,
-                rect.center().y,
-            ),
-            egui::Vec2::splat(foundations::TEXT_SMALL),
-        );
-        if busy {
-            paint_ring(ui, &painter, glyph.center(), foundations::TEXT_SMALL, p.muted);
-        } else if node.is_parent() {
-            let chevron = if expanded {
-                Icon::ChevronDown
-            } else {
-                Icon::ChevronRight
-            };
-            icons::paint(&painter, glyph, chevron, p.muted);
-        }
+        let left = rect.left() + foundations::SPACE_2;
+        row.paint_toggle(ui, &painter, left, rect.center().y, p);
         painter.galley(
-            egui::pos2(rect.left() + words_start(level), rect.center().y - lines / 2.0),
+            egui::pos2(rect.left() + words_at, rect.center().y - lines / 2.0),
             galley,
             p.ink,
         );
         if response.has_focus() {
-            painter.rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Inside,
-            );
+            grid::row_ring(&painter, rect, p);
         }
     }
     response
@@ -767,7 +789,8 @@ fn draw_empty(ui: &mut Ui, level: usize, words: &str, p: Palette) {
         egui::vec2(ui.available_width(), line + foundations::SPACE_1 * 2.0),
         Sense::hover(),
     );
-    let at = egui::pos2(rect.left() + words_start(level), rect.center().y - galley.size().y / 2.0);
+    let left = rect.left() + foundations::SPACE_2 + words_start(level);
+    let at = egui::pos2(left, rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(at, galley, p.muted);
 }
 
@@ -828,7 +851,8 @@ pub(super) fn is_inside<K: Eq>(rows: &[Row<'_, K>], key: &K, parent: &K) -> bool
 
 #[cfg(test)]
 mod tests {
-    use super::{Children, Press, TreeNode, TreeState, is_inside, press, rows};
+    use super::{Children, Press, TreeNode, TreeState, Words, is_inside, press, rows, words_start};
+    use egui::accesskit::{Node, Role};
 
     /// Fruit (Apple, Berry (Blue, Rasp)), Grain (not loaded), Herb (no
     /// children), Nut.
@@ -901,6 +925,58 @@ mod tests {
         assert!(rows[0].expanded && !rows[5].expanded);
         assert!(is_inside(&rows, &5, &1));
         assert!(!is_inside(&rows, &1, &5));
+    }
+
+    #[test]
+    fn a_row_describes_its_place_and_state() {
+        let roots = tree();
+        let expanded = state(&[6, 7], &[]).expanded;
+        let rows = rows(&roots, &expanded);
+        let words = Words {
+            loading: "Loading",
+            empty: "Empty",
+        };
+        let describe = |at: usize, selected| {
+            let mut node = Node::new(Role::TreeItem);
+            rows[at].describe(&mut node, selected, &words);
+            node
+        };
+        let states: Vec<_> = (0..rows.len())
+            .map(|at| {
+                let node = describe(at, false);
+                let description = node.description().map(str::to_owned);
+                (node.is_expanded(), node.is_busy(), description)
+            })
+            .collect();
+        assert_eq!(
+            states,
+            [
+                (Some(false), false, None),
+                (Some(true), true, Some("Loading".to_owned())),
+                (Some(true), false, Some("Empty".to_owned())),
+                (None, false, None),
+            ],
+            "collapsed, busy, empty and end nodes"
+        );
+        let nut = describe(3, true);
+        assert_eq!(
+            (nut.level(), nut.position_in_set(), nut.size_of_set()),
+            (Some(0), Some(3), Some(4))
+        );
+        assert_eq!(nut.is_selected(), Some(true));
+        assert_eq!(describe(3, false).is_selected(), Some(false));
+    }
+
+    #[test]
+    fn a_parent_toggles_before_its_words_and_an_end_node_nowhere() {
+        let roots = tree();
+        let rows = rows(&roots, &state(&[], &[]).expanded);
+        let (parent, end) = (&rows[0], &rows[3]);
+        let words = words_start(parent.level);
+        assert!(parent.toggles_at(words - 0.5, words));
+        assert!(!parent.toggles_at(words, words));
+        assert!(!parent.toggles_at(words + 0.5, words));
+        assert!(!end.toggles_at(words - 0.5, words));
     }
 
     #[test]
