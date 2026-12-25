@@ -38,23 +38,9 @@ pub(crate) fn start(strip: Rect, width: f32, numeric: bool) -> f32 {
 /// Armature's focus ring, inside the cell so the scroll region cannot clip it.
 pub(crate) fn ring_inside(ui: &Ui, response: &Response, rect: Rect, p: Palette) {
     if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect.shrink(foundations::BORDER_WIDTH / 2.0),
-            0.0,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Inside,
-        );
+        let inside = rect.shrink(foundations::BORDER_WIDTH / 2.0);
+        atoms::focus_inside(ui.painter(), inside, 0.0, p.focus);
     }
-}
-
-/// Armature's focus ring around the whole of a row, inside its edges.
-pub(crate) fn row_ring(painter: &egui::Painter, rect: Rect, p: Palette) {
-    painter.rect_stroke(
-        rect,
-        0.0,
-        Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-        egui::StrokeKind::Inside,
-    );
 }
 
 /// The padding inside a body cell at `density`.

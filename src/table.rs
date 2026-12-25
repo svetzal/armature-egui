@@ -1,15 +1,15 @@
 //! Shared rendering for native tables and keyboard grids.
 use crate::a11y::BoundedScope as _;
+use crate::atoms;
 use crate::foundations::{self, Palette};
 use crate::keys;
 use egui::{
-    AsIdSalt, Color32, FontId, Id, IdSalt, Key, Rect, Response, RichText, Role, Sense, Stroke, Ui,
-    Vec2,
+    AsIdSalt, Color32, FontId, Id, IdSalt, Key, Rect, Response, RichText, Role, Sense, Ui, Vec2,
 };
 pub(crate) mod grid;
 use grid::{
     BodyCell, CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos, paint_row,
-    ring_inside, row_ring,
+    ring_inside,
 };
 
 /// A [`TableFrame`] heading, also available as [`crate::molecules::TableHeading`].
@@ -608,12 +608,8 @@ impl<'a> TableFrame<'a> {
             ui.data_mut(|data| data.insert_temp(rect_id, rect));
         }
         if region.has_focus() {
-            ui.painter().rect_stroke(
-                rect.expand(foundations::FOCUS_OFFSET + foundations::FOCUS_WIDTH),
-                foundations::RADIUS_BASE,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Inside,
-            );
+            let edge = rect.expand(foundations::FOCUS_OFFSET + foundations::FOCUS_WIDTH);
+            atoms::focus_inside(ui.painter(), edge, foundations::RADIUS_BASE, p.focus);
         }
         shown.inner
     }
@@ -801,7 +797,7 @@ impl<'a> TableFrame<'a> {
             // A selectable row with the focus in it draws Armature's focus
             // ring inside its edges, over the selection cue.
             if body.selectable && row > 0 && focus.involves(row) {
-                row_ring(&painter, row_rect, p);
+                atoms::focus_inside(&painter, row_rect, 0.0, p.focus);
             }
             if let Some(detail) = body.open_at(row) {
                 let index = physical + 1;

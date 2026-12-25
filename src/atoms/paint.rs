@@ -133,15 +133,55 @@ pub(crate) fn focus_ring(ui: &Ui, response: &Response, p: Palette) {
 /// Draw Armature's focus ring in `colour` outside `rect`, whose corners have
 /// `radius`. As a browser's outline, the ring rounds only round corners.
 pub(crate) fn focus_outline(ui: &Ui, rect: Rect, radius: f32, colour: egui::Color32) {
-    let ring = if radius > 0.0 {
+    focus_outline_on(ui.painter(), rect, radius, colour);
+}
+
+/// As [`focus_outline`], with a `painter` other than the `Ui`'s own.
+pub(crate) fn focus_outline_on(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+) {
+    let round = if radius > 0.0 {
         radius + foundations::FOCUS_OFFSET
     } else {
         0.0
     };
-    ui.painter().rect_stroke(
-        rect.expand(foundations::FOCUS_OFFSET),
-        ring,
-        Stroke::new(foundations::FOCUS_WIDTH, colour),
-        egui::StrokeKind::Outside,
-    );
+    focus_around(painter, rect.expand(foundations::FOCUS_OFFSET), round, colour);
+}
+
+/// Draw Armature's focus ring in `colour` against the outside of `rect`,
+/// with no gap, for a widget whose rectangle already stands clear of what it
+/// holds.
+pub(crate) fn focus_around(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+) {
+    ring(painter, rect, radius, colour, egui::StrokeKind::Outside);
+}
+
+/// Draw Armature's focus ring in `colour` inside the edges of `rect`, for a
+/// widget whose surroundings would clip or cover a ring outside it.
+pub(crate) fn focus_inside(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+) {
+    ring(painter, rect, radius, colour, egui::StrokeKind::Inside);
+}
+
+/// The one definition of the focus ring's stroke, on the side of `rect`'s
+/// edge that `kind` says.
+fn ring(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    colour: egui::Color32,
+    kind: egui::StrokeKind,
+) {
+    painter.rect_stroke(rect, radius, Stroke::new(foundations::FOCUS_WIDTH, colour), kind);
 }

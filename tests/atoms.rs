@@ -4,12 +4,14 @@
 mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::atoms::{
     self, Button, ButtonVariant, Input, InputType, MenuItem, OptionGroup, Select, Tab, Tone, label,
 };
-use armature_egui::foundations;
+use armature_egui::foundations::{self, Theme};
 use armature_egui::icons::Icon;
 use egui::accesskit::Invalid;
 use egui::{Key, Role};
@@ -475,6 +477,19 @@ fn menu_item_is_a_menuitem_and_a_disabled_one_keeps_the_focus_but_does_nothing()
     assert!(archive.accesskit_node().is_disabled());
     keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state(), &vec!["Remove…"]);
+}
+
+#[test]
+fn a_focused_menu_item_has_its_ring_inside_its_edges() {
+    let mut harness = harness().build_ui(|ui| {
+        ui.add(MenuItem::new("Archive"));
+    });
+    harness.get_by_label("Archive").focus();
+    harness.run();
+    let p = Theme::default().palette(harness.ctx.theme());
+    let item = harness.get_by_role_and_label(Role::MenuItem, "Archive").rect();
+    let radius = foundations::RADIUS_SMALL;
+    rings::assert_ring(&harness, p.focus, item, radius, egui::StrokeKind::Inside);
 }
 
 #[test]

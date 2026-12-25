@@ -3,9 +3,12 @@
 
 #[path = "support/keys.rs"]
 mod keys;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant, MultiSelect, label};
+use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::MultiSelectField;
 use egui::accesskit::Invalid;
 use egui::{Key, Modifiers, Role};
@@ -268,4 +271,15 @@ fn a_multi_select_field_is_named_by_its_label_and_described_by_its_hint_and_erro
     let list = harness.get_by_role_and_label(Role::ListBox, "Trees");
     assert_eq!(list.accesskit_node().data().invalid(), None);
     assert!(harness.query_by_label("Choose at least one tree.").is_none());
+}
+
+#[test]
+fn the_focused_option_has_its_ring_inside_its_edges() {
+    let mut harness = bench_harness(Bench::default());
+    tab_in(&mut harness);
+    keys::press(&mut harness, Key::ArrowDown);
+    let p = Theme::default().palette(harness.ctx.theme());
+    let option = harness.get_by_role_and_label(Role::ListBoxOption, "Birch").rect();
+    let radius = foundations::RADIUS_SMALL;
+    rings::assert_ring(&harness, p.focus, option, radius, egui::StrokeKind::Inside);
 }

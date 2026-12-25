@@ -225,12 +225,7 @@ impl<'a> Attachments<'a> {
         ui.ctx().accesskit_node_builder(id, |node| node.set_label(self.label));
         if response.has_focus() {
             let p = foundations::palette(ui);
-            ui.painter().rect_stroke(
-                response.rect,
-                foundations::RADIUS_BASE,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Outside,
-            );
+            atoms::focus_around(ui.painter(), response.rect, foundations::RADIUS_BASE, p.focus);
         }
         let held = ui.memory(|memory| {
             files.iter().zip(&ids).enumerate().find_map(|(at, (_, file))| {

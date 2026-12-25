@@ -342,11 +342,10 @@ fn picked_keys(ui: &mut Ui, moves: &mut Moves) -> Vec<Spoken> {
                 continue;
             }
             _ if !focused => continue,
-            Key::ArrowUp => picked.at.saturating_sub(1),
-            Key::ArrowDown => (picked.at + 1).min(last),
-            Key::Home => 0,
-            Key::End => last,
-            _ => continue,
+            _ => match keys::step(key, picked.at, last) {
+                Some(target) => target,
+                None => continue,
+            },
         };
         ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
         keys::hold_focus(ui);

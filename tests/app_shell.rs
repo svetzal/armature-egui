@@ -4,9 +4,12 @@
 mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
+use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::PageHeading;
 use armature_egui::organisms::{GroupedNav, NavGroup, SideNav};
 use armature_egui::templates::{AppShell, ShellPart};
@@ -130,6 +133,16 @@ fn the_page_heading_is_no_tab_stop_of_its_own() {
     harness.run();
     press(&mut harness, Key::Tab);
     assert!(harness.get_by_label("Add record").is_focused());
+}
+
+#[test]
+fn the_focused_skip_link_has_a_square_ring_outside_a_gap() {
+    let mut harness = shell(1024.0);
+    press(&mut harness, Key::Tab);
+    let p = Theme::default().palette(harness.ctx.theme());
+    let link = harness.get_by_role_and_label(Role::Link, "Skip to main content").rect();
+    let edge = link.expand(foundations::FOCUS_OFFSET);
+    rings::assert_ring(&harness, p.focus, edge, 0.0, egui::StrokeKind::Outside);
 }
 
 #[test]

@@ -42,13 +42,10 @@ fn select_key(
         }
         (None, Key::Home) => Some(SelectKey::Open(0)),
         (None, Key::End) => Some(SelectKey::Open(last)),
-        (Some(active), Key::ArrowDown) => Some(SelectKey::Activate((active + 1).min(last))),
-        (Some(active), Key::ArrowUp) => Some(SelectKey::Activate(active.saturating_sub(1))),
-        (Some(_), Key::Home) => Some(SelectKey::Activate(0)),
-        (Some(_), Key::End) => Some(SelectKey::Activate(last)),
         (Some(_), Key::Enter | Key::Space) => Some(SelectKey::Choose),
         (Some(_), Key::Tab) => Some(SelectKey::Leave),
         (Some(_), Key::Escape) => Some(SelectKey::Close),
+        (Some(active), _) => keys::step(key, active, last).map(SelectKey::Activate),
         _ => None,
     }
 }

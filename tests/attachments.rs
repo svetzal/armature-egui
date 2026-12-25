@@ -6,6 +6,8 @@ mod focus;
 mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
@@ -357,13 +359,9 @@ fn an_empty_group_says_no_files_attached_in_muted_words_with_its_ring_around_the
     assert!(
         (group(&harness).height() - foundations::TEXT_BASE * foundations::LINE_HEIGHT).abs() < 1.0
     );
-    let ring = harness.output().shapes.iter().any(|clipped| match &clipped.shape {
-        Shape::Rect(rect) => {
-            rect.stroke.color == p.focus && rect.rect.contains_rect(group(&harness))
-        }
-        _ => false,
-    });
-    assert!(ring, "the group's focus ring is drawn around the words");
+    let radius = foundations::RADIUS_BASE;
+    let around = egui::StrokeKind::Outside;
+    rings::assert_ring(&harness, p.focus, group(&harness), radius, around);
 }
 
 #[test]

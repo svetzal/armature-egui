@@ -339,12 +339,7 @@ fn article_box<K>(
             .hline(rect.x_range(), y, Stroke::new(foundations::BORDER_WIDTH, p.line));
     }
     if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect,
-            0.0,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Inside,
-        );
+        atoms::focus_inside(ui.painter(), rect, 0.0, p.focus);
     }
     ui.ctx().accesskit_node_builder(id, |node| {
         node.set_label(article.label);

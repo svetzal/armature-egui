@@ -744,16 +744,9 @@ fn rows<K: Clone + PartialEq + AsIdSalt>(
 /// The row the movement keys pressed this frame lead to from row `from`,
 /// in a list whose last row is `last`, or `None` when none was pressed.
 fn moved_to(ui: &Ui, from: usize, last: usize) -> Option<usize> {
-    keys::pressed_alone(ui).into_iter().fold(None, |at, key| {
-        let here = at.unwrap_or(from);
-        match key {
-            egui::Key::ArrowUp => Some(here.saturating_sub(1)),
-            egui::Key::ArrowDown => Some((here + 1).min(last)),
-            egui::Key::Home => Some(0),
-            egui::Key::End => Some(last),
-            _ => at,
-        }
-    })
+    keys::pressed_alone(ui)
+        .into_iter()
+        .fold(None, |at, key| keys::step(key, at.unwrap_or(from), last).or(at))
 }
 
 /// A part of the page that an [`AppShell`] asks the application to draw.
@@ -1006,12 +999,7 @@ fn skip_link(ui: &mut Ui, id: egui::Id, words: &str, area: Rect, p: foundations:
         let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, id));
         painter.rect_filled(rect, 0.0, p.paper);
         painter.galley(rect.min + padding, galley, p.ink);
-        painter.rect_stroke(
-            rect.expand(foundations::FOCUS_OFFSET),
-            0.0,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Outside,
-        );
+        atoms::focus_outline_on(&painter, rect, 0.0, p.focus);
     }
     response.clicked()
 }

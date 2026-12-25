@@ -9,6 +9,7 @@
 //! [`cluster`] set it as egui's item spacing, which layouts nested inside a
 //! child inherit; set the spacing inside a child to change it there.
 
+use crate::atoms;
 use crate::foundations::{self, Palette};
 
 /// The tag of a [`Ui`] whose width its contents set, as a CSS box sized to
@@ -398,12 +399,7 @@ fn paint_separator(ui: &Ui, response: &egui::Response, line: Rect, hit: Rect, p:
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
     }
     if response.has_focus() {
-        ui.painter().rect_stroke(
-            hit,
-            0.0,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Outside,
-        );
+        atoms::focus_around(ui.painter(), hit, 0.0, p.focus);
     }
 }
 

@@ -2,8 +2,11 @@
 
 #[path = "support/keys.rs"]
 mod keys;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
+use armature_egui::foundations::Theme;
 use armature_egui::templates::{ListInspector, ListInspectorIntent, ListItem};
 use egui::{Key, Modifiers, Role, Ui};
 use egui_kittest::Harness;
@@ -650,4 +653,14 @@ fn a_list_inspector_reports_the_limited_query_after_the_search_delay() {
     assert_eq!(h.state(), "");
     h.run_steps(12);
     assert_eq!(h.state(), "Ald");
+}
+
+#[test]
+fn a_focused_row_has_a_square_ring_inside_its_edges() {
+    let mut harness = window(App::new(&RECORDS));
+    harness.get_by_role_and_label(Role::ListBoxOption, "Alder").focus();
+    harness.run();
+    let p = Theme::default().palette(harness.ctx.theme());
+    let row = harness.get_by_role_and_label(Role::ListBoxOption, "Alder").rect();
+    rings::assert_ring(&harness, p.focus, row, 0.0, egui::StrokeKind::Inside);
 }

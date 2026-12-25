@@ -30,8 +30,8 @@ mod multi_select;
 pub use multi_select::MultiSelect;
 mod paint;
 pub(crate) use paint::{
-    DASH, dashed_rounded, dashed_rounded_shapes, focus_outline, focus_ring, full_opacity,
-    invalid_stroke,
+    DASH, dashed_rounded, dashed_rounded_shapes, focus_around, focus_inside, focus_outline,
+    focus_outline_on, focus_ring, full_opacity, invalid_stroke,
 };
 mod paragraph;
 pub use paragraph::Paragraph;

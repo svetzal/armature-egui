@@ -1,8 +1,9 @@
 //! One selectable row in a list.
 
+use crate::atoms;
 use crate::foundations;
 use egui::{
-    AsIdSalt, Color32, FontId, IdSalt, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo,
+    AsIdSalt, Color32, FontId, IdSalt, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo,
 };
 
 /// A selectable row with a label and an optional secondary line: Armature's
@@ -144,12 +145,7 @@ impl Widget for ListRow<'_> {
                 top += line.height;
             }
             if response.has_focus() {
-                painter.rect_stroke(
-                    rect,
-                    0.0,
-                    Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                    egui::StrokeKind::Inside,
-                );
+                atoms::focus_inside(painter, rect, 0.0, p.focus);
             }
         }
         response

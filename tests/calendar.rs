@@ -7,6 +7,8 @@
 mod focus;
 #[path = "support/keys.rs"]
 mod keys;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::dates::{Date, Month, Weekday};
@@ -640,11 +642,8 @@ fn the_focus_ring_is_drawn_inside_the_cell() {
     let p = Theme::default().palette(harness.ctx.theme());
     focus_day(&mut harness, 18, &[Key::ArrowRight]);
     let cell = day(&harness, 19).rect();
-    let ring = rectangles(&harness)
-        .into_iter()
-        .find(|(_, _, stroke)| *stroke == p.focus)
-        .expect("a focus ring");
-    assert!(cell.contains_rect(ring.0));
+    let radius = armature_egui::foundations::RADIUS_BASE;
+    rings::assert_ring(&harness, p.focus, cell, radius, egui::StrokeKind::Inside);
 }
 
 #[test]

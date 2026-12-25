@@ -1,10 +1,13 @@
 //! Exercise the actual gallery compositions through their accessible controls.
 #[path = "support/keys.rs"]
 mod keys;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 #[path = "../examples/gallery/tables.rs"]
 mod tables;
 
+use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::{TableFrame, TableHeading};
 use armature_egui::organisms::cell_text;
 use egui::{Key, Modifiers, Role, accesskit::SortDirection};
@@ -296,4 +299,16 @@ fn tab_scrolls_to_a_control_below_the_viewport() {
     let last = h.get_by_label("Cedar");
     assert!(last.is_focused());
     assert!(last.rect().bottom() <= h.get_by_role(Role::ScrollView).rect().bottom());
+}
+
+#[test]
+fn the_focused_region_has_its_ring_outside_a_gap() {
+    let mut h = notes(700.0);
+    h.get_by_role(Role::ScrollView).focus();
+    h.run();
+    let p = Theme::default().palette(h.ctx.theme());
+    let region = h.get_by_role(Role::ScrollView).rect();
+    let edge = region.expand(foundations::FOCUS_OFFSET + foundations::FOCUS_WIDTH);
+    let radius = foundations::RADIUS_BASE;
+    rings::assert_ring(&h, p.focus, edge, radius, egui::StrokeKind::Inside);
 }

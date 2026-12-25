@@ -9,8 +9,7 @@ use crate::modal;
 use crate::molecules::group_digits;
 use egui::style::ScrollAnimation;
 use egui::{
-    Align, AsIdSalt, Id, IdSalt, Key, Layout, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder,
-    accesskit,
+    Align, AsIdSalt, Id, IdSalt, Key, Layout, Rect, Response, Role, Sense, Ui, UiBuilder, accesskit,
 };
 
 /// A scrolling log of messages, oldest first and newest last, that keeps
@@ -198,12 +197,7 @@ impl<'a> Conversation<'a> {
             node.set_live(accesskit::Live::Polite);
         });
         if response.has_focus() {
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Inside,
-            );
+            atoms::focus_inside(ui.painter(), rect, 0.0, p.focus);
         }
         if !at_newest {
             let count = match memory.away {

@@ -429,11 +429,11 @@ fn rail_link(ui: &mut Ui, id: Id, words: &str, current: bool, fill: bool, p: Pal
         if current {
             // The current link's ring sits inside its surface, in the
             // colour that contrasts with that surface.
-            ui.painter().rect_stroke(
+            atoms::focus_inside(
+                ui.painter(),
                 link.rect,
                 foundations::RADIUS_BASE,
-                Stroke::new(foundations::FOCUS_WIDTH, p.rail_current_focus),
-                egui::StrokeKind::Inside,
+                p.rail_current_focus,
             );
         } else {
             atoms::focus_outline(ui, link.rect, foundations::RADIUS_BASE, p.rail_focus);

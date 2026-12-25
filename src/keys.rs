@@ -30,6 +30,19 @@ pub(crate) fn pressed_alone(ui: &Ui) -> Vec<Key> {
         .collect()
 }
 
+/// Where `key` moves the focus in a list from place `at`, when the last
+/// place is `last`: Up and Down move one place and stop at the ends, and Home
+/// and End go to the first and last. `None` for any other key.
+pub(crate) fn step(key: Key, at: usize, last: usize) -> Option<usize> {
+    match key {
+        Key::ArrowUp => Some(at.saturating_sub(1)),
+        Key::ArrowDown => Some((at + 1).min(last)),
+        Key::Home => Some(0),
+        Key::End => Some(last),
+        _ => None,
+    }
+}
+
 /// The characters typed this frame, in order, that a type-ahead searches for.
 pub(crate) fn typed(ui: &Ui) -> Vec<char> {
     ui.input(|input| first_characters(&input.events))
@@ -106,8 +119,8 @@ pub(crate) fn hold_focus(ui: &Ui) {
 
 #[cfg(test)]
 mod tests {
-    use super::first_characters;
-    use egui::Event;
+    use super::{first_characters, step};
+    use egui::{Event, Key};
 
     #[test]
     fn typed_characters_are_the_first_of_each_text_in_order_without_whitespace() {
@@ -120,5 +133,37 @@ mod tests {
             Event::Text("Alpha".to_owned()),
         ];
         assert_eq!(first_characters(&events), ['b', 'A']);
+    }
+
+    #[test]
+    fn up_and_down_step_one_place() {
+        assert_eq!(step(Key::ArrowUp, 2, 4), Some(1));
+        assert_eq!(step(Key::ArrowDown, 2, 4), Some(3));
+    }
+
+    #[test]
+    fn up_and_down_stop_at_the_ends() {
+        assert_eq!(step(Key::ArrowUp, 0, 4), Some(0));
+        assert_eq!(step(Key::ArrowDown, 4, 4), Some(4));
+    }
+
+    #[test]
+    fn home_and_end_go_to_the_first_and_last() {
+        assert_eq!(step(Key::Home, 2, 4), Some(0));
+        assert_eq!(step(Key::End, 2, 4), Some(4));
+    }
+
+    #[test]
+    fn every_step_stays_in_a_list_of_one() {
+        for key in [Key::ArrowUp, Key::ArrowDown, Key::Home, Key::End] {
+            assert_eq!(step(key, 0, 0), Some(0), "{key:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_that_does_not_step_leads_nowhere() {
+        for key in [Key::ArrowLeft, Key::Space, Key::Enter] {
+            assert_eq!(step(key, 2, 4), None, "{key:?}");
+        }
     }
 }

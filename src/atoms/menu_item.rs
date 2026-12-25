@@ -1,9 +1,10 @@
 //! One action in a menu.
 
+use super::paint::focus_inside;
 use super::status::Tone;
 use super::words_row::words_row;
 use crate::foundations;
-use egui::{Response, Role, Sense, Stroke, Ui, WidgetInfo};
+use egui::{Response, Role, Sense, Ui, WidgetInfo};
 
 /// One action in a menu: Armature's `menu_item` atom, with the `menuitem`
 /// role. [`crate::organisms::ActionMenu`] draws its items with it.
@@ -111,12 +112,7 @@ impl egui::Widget for MenuItem<'_> {
             egui::pos2(rect.left() + foundations::SPACE_3, rect.center().y - galley.size().y / 2.0);
         painter.galley(at, galley, ink);
         if focused {
-            painter.rect_stroke(
-                rect,
-                foundations::RADIUS_SMALL,
-                Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-                egui::StrokeKind::Inside,
-            );
+            focus_inside(painter, rect, foundations::RADIUS_SMALL, p.focus);
         }
         response
     }

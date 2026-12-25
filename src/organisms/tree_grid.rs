@@ -3,11 +3,12 @@
 
 use super::grid::{
     self, BodyCell, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds, Placement, Pos,
-    cell_padding, paint_row, place, row_ring,
+    cell_padding, paint_row, place,
 };
 use super::tree::{self, Row, TreeNode, TreeState, Words, node_id, words_start};
 use super::{Column, Density, SortDirection, SortLabel};
 use crate::a11y::BoundedScope as _;
+use crate::atoms;
 use crate::foundations::{self, Palette};
 use egui::{
     AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Ui, Vec2,
@@ -465,7 +466,8 @@ impl<'a> TreeGrid<'a> {
             }
         });
         if row_response.has_focus() {
-            row_ring(&ui.painter().with_clip_rect(clip), row_rect, p);
+            let painter = ui.painter().with_clip_rect(clip);
+            atoms::focus_inside(&painter, row_rect, 0.0, p.focus);
         }
         clicked
     }

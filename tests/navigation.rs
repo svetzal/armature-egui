@@ -3,9 +3,12 @@
 
 #[path = "support/keys.rs"]
 mod keys;
+#[path = "support/rings.rs"]
+mod rings;
 mod support;
 
 use armature_egui::atoms::{self, ButtonVariant};
+use armature_egui::foundations::{self, Theme};
 use armature_egui::layouts;
 use armature_egui::organisms::{Destination, GroupedNav, NavGroup, SideNav, top_bar};
 use egui::accesskit::AriaCurrent;
@@ -561,4 +564,15 @@ fn a_drawn_footnote_takes_the_footnotes_place_and_its_controls_work() {
     harness.get_by_role_and_label(Role::Link, "About").click();
     harness.run();
     assert!(*harness.state());
+}
+
+#[test]
+fn the_current_rail_link_has_its_ring_inside_its_surface() {
+    let mut harness = rail();
+    harness.get_by_role_and_label(Role::Link, "Overview").focus();
+    harness.run();
+    let p = Theme::default().palette(harness.ctx.theme());
+    let link = harness.get_by_role_and_label(Role::Link, "Overview").rect();
+    let radius = foundations::RADIUS_BASE;
+    rings::assert_ring(&harness, p.rail_current_focus, link, radius, egui::StrokeKind::Inside);
 }

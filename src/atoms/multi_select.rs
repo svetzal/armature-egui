@@ -1,7 +1,7 @@
 //! Armature's select atom with `multiple`: a list box.
 
 use super::accessible_name::AccessibleName;
-use super::paint::{dashed_outline, focus_outline, full_opacity, invalid_stroke};
+use super::paint::{dashed_outline, focus_inside, focus_outline, full_opacity, invalid_stroke};
 use crate::foundations::{self, Palette};
 use crate::keys;
 use egui::{AsIdSalt, IdSalt, Key, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo, accesskit};
@@ -223,13 +223,7 @@ fn list_keys(ui: &Ui, state: &mut ListState, selected: &mut [bool], last: usize)
         return;
     };
     for (key, modifiers) in keys::pressed(ui) {
-        let to = match key {
-            Key::ArrowDown => Some((at + 1).min(last)),
-            Key::ArrowUp => Some(at.saturating_sub(1)),
-            Key::Home => Some(0),
-            Key::End => Some(last),
-            _ => None,
-        };
+        let to = keys::step(key, at, last);
         let vertical = matches!(key, Key::ArrowDown | Key::ArrowUp);
         match to {
             Some(to) if modifiers.is_none() => {
@@ -298,12 +292,7 @@ fn list_option(ui: &mut Ui, row: &ListRow<'_>, p: Palette) -> Response {
         painter.rect_filled(rect, foundations::RADIUS_SMALL, p.hover);
     }
     if row.active {
-        painter.rect_stroke(
-            rect,
-            foundations::RADIUS_SMALL,
-            Stroke::new(foundations::FOCUS_WIDTH, p.focus),
-            egui::StrokeKind::Inside,
-        );
+        focus_inside(&painter, rect, foundations::RADIUS_SMALL, p.focus);
     }
     painter.text(
         rect.left_center() + egui::vec2(foundations::SPACE_2, 0.0),

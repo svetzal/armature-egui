@@ -2,6 +2,7 @@
 //! the APG Date Picker Dialog.
 
 use crate::a11y::BoundedScope as _;
+use crate::atoms;
 use crate::dates::{self, Date, Month, Weekday};
 use crate::foundations::{self, Palette};
 use crate::icons::Icon;
@@ -667,8 +668,7 @@ fn paint_day(ui: &Ui, rect: Rect, words: &str, state: DayState, p: Palette) {
         );
     }
     if state.focused {
-        let ring = Stroke::new(foundations::FOCUS_WIDTH, p.focus);
-        painter.rect_stroke(rect, radius, ring, egui::StrokeKind::Inside);
+        atoms::focus_inside(painter, rect, radius, p.focus);
     }
 }
 

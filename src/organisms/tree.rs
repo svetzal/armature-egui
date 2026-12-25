@@ -1,9 +1,8 @@
 //! Armature's tree view: nested nodes a person expands, collapses and
 //! selects, as the APG Tree View with a roving Tab stop.
 
-use super::grid;
 use crate::a11y::BoundedScope as _;
-use crate::atoms::{full_opacity, paint_ring};
+use crate::atoms::{self, full_opacity, paint_ring};
 use crate::foundations::{self, Palette};
 use crate::icons::{self, Icon};
 use crate::keys;
@@ -773,7 +772,7 @@ fn draw_row<K: Clone + Eq + Hash>(
             p.ink,
         );
         if response.has_focus() {
-            grid::row_ring(&painter, rect, p);
+            atoms::focus_inside(&painter, rect, 0.0, p.focus);
         }
     }
     response
