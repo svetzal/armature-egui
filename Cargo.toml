@@ -2,7 +2,7 @@
 name = "armature-egui"
 version = "0.3.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.101"
 authors = ["Stacey Vetzal <stacey@vetzal.com>"]
 license = "MIT"
 description = "Accessible egui components that share the Armature design system's tokens, names and behaviour"

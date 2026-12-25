@@ -215,8 +215,7 @@ impl Icon {
         GLYPHS
             .lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix('\t'))
-            .map(outlines)
-            .unwrap_or_default()
+            .map_or_default(outlines)
     }
 }
 

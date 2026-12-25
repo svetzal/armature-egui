@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a `DataTable` or `TreeGrid`, a heading that does not sort scrolls into
   view when the keys move the focus to it, as a sort heading does.
 
+### Changed
+
+- Building the crate from source requires Rust 1.101, the current stable version.
+
 ## [0.3.0] - 2026-12-09
 
 Breaking: `molecules::empty_state` takes its title as
