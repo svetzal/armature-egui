@@ -1,5 +1,8 @@
 //! Where a single-line input's text sits.
 
+#[path = "support/text.rs"]
+mod text;
+
 use armature_egui::atoms::Input;
 
 /// One frame of `add` in a viewport `width` wide.
@@ -30,16 +33,7 @@ fn a_single_line_sits_in_the_middle_of_its_input() {
             let mut value = String::from("Alder");
             input_rect = ui.add(Input::new("name", &mut value).accessible_name("Name")).rect;
         });
-        let words = output
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Text(text) if text.galley.text() == "Alder" => {
-                    Some(text.visual_bounding_rect())
-                }
-                _ => None,
-            })
-            .expect("the words");
+        let words = text::find(&output, "Alder").visual_bounding_rect();
         let off = (words.center().y - input_rect.center().y).abs();
         assert!(off <= 1.0, "{width} wide: the line is {off} from the middle of {input_rect:?}");
     }

@@ -1,6 +1,8 @@
 //! Armature's message, as its contract section "Message" sets it.
 
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
@@ -26,29 +28,6 @@ fn drawn(add: impl FnMut(&mut egui::Ui) + 'static) -> (Harness<'static, Option<P
     harness.run();
     let palette = harness.state().expect("drawn");
     (harness, palette)
-}
-
-/// The drawn text `words`.
-fn text(harness: &Harness<'_, Option<Palette>>, words: &str) -> (Rect, TextShape) {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == words => {
-                Some((text.visual_bounding_rect(), text.clone()))
-            }
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{words:?} is drawn"))
-}
-
-fn colour(text: &TextShape) -> Color32 {
-    text.galley.job.sections[0].format.color
-}
-
-fn size(text: &TextShape) -> f32 {
-    text.galley.job.sections[0].format.font_id.size
 }
 
 /// The bordered surfaces drawn, leaving out the window's own panel: their
@@ -129,7 +108,7 @@ fn a_start_message_is_paper_at_the_inline_start_and_an_end_message_recessed_at_t
     assert_eq!(articles[1].right(), 8.0 + WIDTH, "the end at the inline end");
     assert!(articles[0].width() < WIDTH / 2.0, "no wider than its words");
     assert!(articles[1].width() < WIDTH / 2.0, "an end message too");
-    let (_, words) = text(&harness, "Hello, Ada.");
+    let words = text::find(harness.output(), "Hello, Ada.");
     let inside = foundations::SPACE_3 + foundations::BORDER_WIDTH;
     let fitted = words.galley.size().x + 2.0 * inside;
     assert!((articles[1].width() - fitted).abs() < 1.0, "as wide as its words");
@@ -148,9 +127,9 @@ fn a_message_is_at_most_85_percent_of_the_width_and_long_words_wrap_anywhere() {
     }
     assert_eq!(both[1].right(), 8.0 + WIDTH, "the end message stays at the inline end");
     let article = both[0];
-    let (words, shape) = text(&harness, &"A".repeat(400));
-    assert!(shape.galley.rows.len() > 1, "the word wraps");
-    assert!(words.right() <= article.right(), "inside the surface");
+    let words = text::find(harness.output(), &"A".repeat(400));
+    assert!(words.galley.rows.len() > 1, "the word wraps");
+    assert!(words.visual_bounding_rect().right() <= article.right(), "inside the surface");
 }
 
 #[test]
@@ -158,7 +137,7 @@ fn the_words_keep_their_own_line_breaks() {
     let (harness, _) = drawn(|ui| {
         ui.add(Message::start("Ada Lovelace", "One\nTwo"));
     });
-    let (_, shape) = text(&harness, "One\nTwo");
+    let shape = text::find(harness.output(), "One\nTwo");
     assert_eq!(shape.galley.rows.len(), 2);
 }
 
@@ -168,28 +147,34 @@ fn speaker_time_words_status_and_note_take_their_sizes_colours_and_spacing() {
         ui.add(full());
     });
     let article = harness.get_by_role(Role::Article).rect();
-    let (speaker, speaker_shape) = text(&harness, "Ada Lovelace");
-    let (time, time_shape) = text(&harness, "9:41 AM");
-    let (_, words_shape) = text(&harness, "Is the March invoice ready?");
-    let (_, status_shape) = text(&harness, "Read");
-    let (_, note_shape) = text(&harness, "Edited");
-    assert_eq!((size(&speaker_shape), colour(&speaker_shape)), (foundations::TEXT_SMALL, p.ink));
-    assert_eq!((size(&time_shape), colour(&time_shape)), (foundations::TEXT_SMALL, p.muted));
-    assert_eq!((size(&words_shape), colour(&words_shape)), (foundations::TEXT_BASE, p.ink));
-    assert_eq!((size(&status_shape), colour(&status_shape)), (foundations::TEXT_SMALL, p.muted));
-    assert_eq!((size(&note_shape), colour(&note_shape)), (foundations::TEXT_SMALL, p.muted));
-    let gap = time.left() - speaker.right();
+    let speaker = text::find(harness.output(), "Ada Lovelace");
+    let time = text::find(harness.output(), "9:41 AM");
+    let words = text::find(harness.output(), "Is the March invoice ready?");
+    let status = text::find(harness.output(), "Read");
+    let note = text::find(harness.output(), "Edited");
+    assert_eq!(
+        (text::font(speaker).size, text::colour(speaker)),
+        (foundations::TEXT_SMALL, p.ink)
+    );
+    assert_eq!((text::font(time).size, text::colour(time)), (foundations::TEXT_SMALL, p.muted));
+    assert_eq!((text::font(words).size, text::colour(words)), (foundations::TEXT_BASE, p.ink));
+    assert_eq!(
+        (text::font(status).size, text::colour(status)),
+        (foundations::TEXT_SMALL, p.muted)
+    );
+    assert_eq!((text::font(note).size, text::colour(note)), (foundations::TEXT_SMALL, p.muted));
+    let gap = time.visual_bounding_rect().left() - speaker.visual_bounding_rect().right();
     assert!((gap - foundations::SPACE_2).abs() < 1.5, "the time {gap} after the speaker");
     let inset = foundations::SPACE_3 + foundations::BORDER_WIDTH;
     let row = |shape: &TextShape| shape.pos.y;
-    assert!((speaker_shape.pos.x - (article.left() + inset)).abs() < 1.0);
-    assert_eq!(row(&speaker_shape), article.top() + inset);
+    assert!((speaker.pos.x - (article.left() + inset)).abs() < 1.0);
+    assert_eq!(row(speaker), article.top() + inset);
     let small = foundations::TEXT_SMALL * foundations::LINE_HEIGHT;
     let base = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    assert_eq!(row(&words_shape), row(&speaker_shape) + small + foundations::SPACE_1);
-    assert_eq!(row(&status_shape), row(&words_shape) + base + foundations::SPACE_1);
-    assert_eq!(row(&note_shape), row(&status_shape) + small + foundations::SPACE_1);
-    assert_eq!(article.bottom(), row(&note_shape) + small + inset);
+    assert_eq!(row(words), row(speaker) + small + foundations::SPACE_1);
+    assert_eq!(row(status), row(words) + base + foundations::SPACE_1);
+    assert_eq!(row(note), row(status) + small + foundations::SPACE_1);
+    assert_eq!(article.bottom(), row(note) + small + inset);
 }
 
 #[test]
@@ -199,8 +184,8 @@ fn an_error_status_is_in_the_error_emphasis_colour() {
             Message::end("You", "Sending it now.").error_status("Not sent. Check your connection."),
         );
     });
-    let (_, status) = text(&harness, "Not sent. Check your connection.");
-    assert_eq!(colour(&status), p.error_emphasis);
+    let status = text::find(harness.output(), "Not sent. Check your connection.");
+    assert_eq!(text::colour(status), p.error_emphasis);
 }
 
 #[test]
@@ -236,7 +221,13 @@ fn a_marker_is_a_centred_muted_paragraph_with_no_surface() {
     assert_eq!(marker.accesskit_node().label().as_deref(), Some("Today"));
     assert!(harness.query_by_role(Role::Article).is_none());
     assert!(surfaces(&harness).is_empty(), "no surface");
-    let (rect, shape) = text(&harness, "Today");
-    assert_eq!((size(&shape), colour(&shape)), (foundations::TEXT_SMALL, p.muted));
-    assert!((rect.center().x - (8.0 + WIDTH / 2.0)).abs() < 1.0, "centred");
+    let words = text::find(harness.output(), "Today");
+    assert_eq!(
+        (text::font(words).size, text::colour(words)),
+        (foundations::TEXT_SMALL, p.muted)
+    );
+    assert!(
+        (words.visual_bounding_rect().center().x - (8.0 + WIDTH / 2.0)).abs() < 1.0,
+        "centred"
+    );
 }

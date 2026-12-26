@@ -5,6 +5,8 @@ mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
@@ -183,13 +185,10 @@ fn an_empty_log_says_nothing_has_been_said_yet_in_muted_words() {
     let words = words_node(&harness, "Nothing has been said yet.");
     assert!(log(&harness).contains_rect(words.rect()));
     let p = harness.state().palette.expect("drawn");
-    let colour = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-        Shape::Text(text) if text.galley.text() == "Nothing has been said yet." => {
-            Some(text.galley.job.sections[0].format.color)
-        }
-        _ => None,
-    });
-    assert_eq!(colour, Some(p.muted));
+    assert_eq!(
+        text::colour(text::find(harness.output(), "Nothing has been said yet.")),
+        p.muted
+    );
 }
 
 #[test]

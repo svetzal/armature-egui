@@ -1,13 +1,14 @@
 //! Armature's timestamp, as its contract section "Timestamp" sets it.
 
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{Timestamp, TimestampFormat, TimestampWords};
 use armature_egui::dates::Date;
 use armature_egui::foundations::{self, Palette};
 use armature_egui::molecules::Message;
 use egui::Role;
-use egui::epaint::{Shape, TextShape};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::time::{Duration, SystemTime};
@@ -35,19 +36,6 @@ fn drawn(add: impl FnMut(&mut egui::Ui) + 'static) -> Harness<'static, Option<Pa
     );
     harness.run();
     harness
-}
-
-/// The drawn text that reads `words`.
-fn text(harness: &Harness<'_, Option<Palette>>, words: &str) -> TextShape {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == words => Some(text.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{words:?} is drawn"))
 }
 
 fn role(harness: &Harness<'_, Option<Palette>>, words: &str) -> Role {
@@ -93,7 +81,7 @@ fn a_missing_moment_shows_muted_missing_words_without_its_label() {
     });
     let p = harness.state().expect("drawn");
     assert_eq!(role(&harness, "Not recorded"), Role::Label, "plain words, not a time");
-    assert_eq!(text(&harness, "Not recorded").galley.job.sections[0].format.color, p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Not recorded")), p.muted);
     harness.get_by_label("Never published");
 }
 
@@ -113,8 +101,8 @@ fn relative_words_show_the_exact_moment_beside_them_in_muted_words() {
     let p = harness.state().expect("drawn");
     let words = "5 minutes ago (September 26, 2026, 14:05 UTC)";
     assert_eq!(role(&harness, words), Role::Time);
-    let shape = text(&harness, words);
-    let colours: Vec<_> = shape.galley.job.sections.iter().map(|s| s.format.color).collect();
+    let shape = text::find(harness.output(), words);
+    let colours: Vec<_> = text::colours(shape).collect();
     assert_eq!(colours, [p.ink, p.muted], "the relative words in ink, the exact moment muted");
 }
 
@@ -171,8 +159,8 @@ fn a_timestamp_has_tabular_figures_in_the_size_around_it() {
     let harness = drawn(|ui| {
         ui.add(Timestamp::new(observed()));
     });
-    let shape = text(&harness, "September 26, 2026, 14:05 UTC");
-    let font = &shape.galley.job.sections[0].format.font_id;
+    let shape = text::find(harness.output(), "September 26, 2026, 14:05 UTC");
+    let font = text::font(shape);
     assert_eq!(font.size, foundations::TEXT_BASE);
     assert_eq!(font.family, egui::FontFamily::Name("armature-tabular".into()));
 }
@@ -183,8 +171,8 @@ fn a_message_time_is_a_timestamp_in_the_application_s_words() {
         ui.add(Message::start("Ada Lovelace", "Is the March invoice ready?").time("9:41 AM"));
     });
     assert_eq!(role(&harness, "9:41 AM"), Role::Time);
-    let shape = text(&harness, "9:41 AM");
-    let font = &shape.galley.job.sections[0].format.font_id;
+    let shape = text::find(harness.output(), "9:41 AM");
+    let font = text::font(shape);
     assert_eq!(font.family, egui::FontFamily::Name("armature-tabular".into()));
     assert_eq!(font.size, foundations::TEXT_SMALL);
 }

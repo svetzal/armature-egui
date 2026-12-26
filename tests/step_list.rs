@@ -5,13 +5,14 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant, Timestamp};
 use armature_egui::foundations::{self, Palette};
 use armature_egui::molecules::{StepList, StepListState, StepListWords, StepState, Trace};
+use egui::Key;
 use egui::accesskit::{AriaCurrent, Live, Role};
-use egui::epaint::{Shape, TextShape};
-use egui::{Color32, Key};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{AccessKitNode, NodeT, Queryable};
 use std::time::{Duration, SystemTime};
@@ -76,29 +77,6 @@ fn items<'h>(harness: &'h Harness<'_, Option<Palette>>, label: &str) -> Vec<Acce
         .children()
         .filter(|child| child.role() == Role::ListItem)
         .collect()
-}
-
-fn text(harness: &Harness<'_, Option<Palette>>, words: &str) -> TextShape {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == words => Some(text.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{words:?} is drawn"))
-}
-
-/// The colour `words` are drawn in, a label's words taking the shape's.
-fn colour(harness: &Harness<'_, Option<Palette>>, words: &str) -> Color32 {
-    let shape = text(harness, words);
-    let colour = shape.galley.job.sections[0].format.color;
-    if colour == Color32::PLACEHOLDER {
-        shape.fallback_color
-    } else {
-        colour
-    }
 }
 
 #[test]
@@ -194,20 +172,24 @@ fn only_a_running_step_s_words_are_a_live_region() {
 fn state_words_are_muted_ink_when_current_and_the_error_emphasis_when_failed() {
     let harness = catalogue();
     let p = harness.state().expect("drawn");
-    assert_eq!(colour(&harness, "Done"), p.muted);
-    assert_eq!(colour(&harness, "Not started"), p.muted);
-    assert_eq!(colour(&harness, "Current"), p.ink);
-    assert_eq!(colour(&harness, "Failed"), p.error_emphasis);
-    assert_eq!(colour(&harness, "Waiting for its first report."), p.muted, "a detail is muted");
-    let detail = text(&harness, "Waiting for its first report.");
-    assert_eq!(detail.galley.job.sections[0].format.font_id.size, foundations::TEXT_SMALL);
+    assert_eq!(text::colour(text::find(harness.output(), "Done")), p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Not started")), p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Current")), p.ink);
+    assert_eq!(text::colour(text::find(harness.output(), "Failed")), p.error_emphasis);
+    assert_eq!(
+        text::colour(text::find(harness.output(), "Waiting for its first report.")),
+        p.muted,
+        "a detail is muted"
+    );
+    let detail = text::find(harness.output(), "Waiting for its first report.");
+    assert_eq!(text::font(detail).size, foundations::TEXT_SMALL);
 }
 
 #[test]
 fn a_current_step_s_title_is_emphasised() {
     let harness = catalogue();
-    let current = text(&harness, "Pick a number").galley.job.sections[0].format.font_id.clone();
-    let other = text(&harness, "Confirm").galley.job.sections[0].format.font_id.clone();
+    let current = text::font(text::find(harness.output(), "Pick a number"));
+    let other = text::font(text::find(harness.output(), "Confirm"));
     assert_eq!(current.size, foundations::TEXT_CONTROL);
     assert_ne!(current.family, other.family, "the current title is emphasised");
     assert_eq!(other.family, egui::FontFamily::Proportional);
@@ -217,9 +199,9 @@ fn a_current_step_s_title_is_emphasised() {
 fn numbers_are_muted_tabular_figures_in_a_column_before_the_titles() {
     let harness = catalogue();
     let p = harness.state().expect("drawn");
-    let one = text(&harness, "1");
-    assert_eq!(one.galley.job.sections[0].format.color, p.muted);
-    let family = &one.galley.job.sections[0].format.font_id.family;
+    let one = text::find(harness.output(), "1");
+    assert_eq!(text::colour(one), p.muted);
+    let family = &text::font(one).family;
     assert_eq!(family, &egui::FontFamily::Name("armature-tabular".into()));
     let number = harness.get_by_label("1").rect();
     let title = harness.get_by_label("Copy the system").rect();
@@ -334,7 +316,7 @@ fn a_step_reads_its_own_words_in_place_of_the_state_word() {
 fn a_step_in_its_own_words_keeps_its_state_s_colour_icon_and_status() {
     let harness = own_words_and_stages();
     let p = harness.state().expect("drawn");
-    assert_eq!(colour(&harness, "Needs attention"), p.error_emphasis);
+    assert_eq!(text::colour(text::find(harness.output(), "Needs attention")), p.error_emphasis);
     let restarting = harness.get_by_label("Restarting");
     assert_eq!(restarting.accesskit_node().role(), Role::Status);
     assert_eq!(restarting.accesskit_node().live(), Live::Polite);

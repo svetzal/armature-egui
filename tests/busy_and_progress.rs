@@ -4,6 +4,8 @@
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, Button, ButtonVariant, Progress, Spinner};
 use egui::Key;
@@ -206,12 +208,6 @@ fn a_long_label_wraps_before_the_value_words() {
     let bar = harness.get_by_role_and_label(Role::ProgressIndicator, label);
     assert_eq!(bar.rect().width(), 240.0, "no wider than its container");
     assert!(bar.rect().height() >= 19.5 * 2.0 + 16.0, "the label takes more than a line");
-    let text = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-        egui::epaint::Shape::Text(text) if text.galley.text() == "25%" => {
-            Some(text.visual_bounding_rect())
-        }
-        _ => None,
-    });
-    let value = text.expect("the value words are drawn");
+    let value = text::find(harness.output(), "25%").visual_bounding_rect();
     assert!(value.right() <= bar.rect().right() + 0.5, "the value stays at the end");
 }

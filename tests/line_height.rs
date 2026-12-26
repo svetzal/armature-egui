@@ -3,12 +3,13 @@
 //! line starts 1.5 sizes below the one before it.
 
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{Paragraph, Tone};
 use armature_egui::foundations;
 use armature_egui::molecules::{self, PageHeading};
 use armature_egui::organisms::{ToastGroup, ToastKind, top_bar};
-use egui::epaint::Shape;
 
 /// Words long enough to wrap in a 300-point window.
 const LONG: &str = "Birch grows well in wet ground and takes hard winters, and it seeds \
@@ -32,25 +33,15 @@ fn drawn(mut add: impl FnMut(&mut egui::Ui) + 'static) -> Drawn {
     });
     harness.run();
     let palette = palette.get().expect("drawn");
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == LONG => {
-                let rows = &text.galley.rows;
-                assert!(rows.len() > 1, "the words wrap");
-                let format = &text.galley.job.sections[0].format;
-                Some(Drawn {
-                    size: format.font_id.size,
-                    pitch: rows[1].pos.y - rows[0].pos.y,
-                    colour: format.color,
-                    palette,
-                })
-            }
-            _ => None,
-        })
-        .expect("the words are drawn")
+    let words = text::find(harness.output(), LONG);
+    let rows = &words.galley.rows;
+    assert!(rows.len() > 1, "the words wrap");
+    Drawn {
+        size: text::font(words).size,
+        pitch: rows[1].pos.y - rows[0].pos.y,
+        colour: text::colour(words),
+        palette,
+    }
 }
 
 /// The size of the drawn `LONG` words and the distance from one line's top

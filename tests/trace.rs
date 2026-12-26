@@ -8,13 +8,14 @@ mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
 use armature_egui::molecules::{StepState, Trace};
+use egui::Key;
 use egui::accesskit::{Live, Role};
-use egui::epaint::Shape;
-use egui::{Color32, Key};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use support::harness;
@@ -75,15 +76,6 @@ fn expanded(harness: &Harness<'_, Bench>, words: &str) -> bool {
 
 fn focused(harness: &Harness<'_, Bench>) -> String {
     focus::focused_label(harness).unwrap_or_default()
-}
-
-fn colour(harness: &Harness<'_, Bench>, words: &str) -> Option<Color32> {
-    harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-        Shape::Text(text) if text.galley.text() == words => {
-            Some(text.galley.job.sections[0].format.color)
-        }
-        _ => None,
-    })
 }
 
 #[test]
@@ -161,9 +153,9 @@ fn a_running_steps_words_are_a_polite_status() {
 fn the_state_words_are_muted_and_a_failed_steps_are_error_emphasis() {
     let harness = bench(true);
     let p = harness.state().palette.expect("drawn");
-    assert_eq!(colour(&harness, "Done"), Some(p.muted));
-    assert_eq!(colour(&harness, "Running"), Some(p.muted));
-    assert_eq!(colour(&harness, "Failed"), Some(p.error_emphasis));
+    assert_eq!(text::colour(text::find(harness.output(), "Done")), p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Running")), p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Failed")), p.error_emphasis);
 }
 
 #[test]
@@ -183,7 +175,10 @@ fn a_step_with_details_is_a_disclosure_and_its_details_are_small_ink_words() {
     keys::press(&mut harness, Key::Enter);
     assert_eq!(harness.state().steps, [true, false], "only that step opens");
     let p = harness.state().palette.expect("drawn");
-    assert_eq!(colour(&harness, "Found 14 invoices; 2 are unpaid."), Some(p.ink));
+    assert_eq!(
+        text::colour(text::find(harness.output(), "Found 14 invoices; 2 are unpaid.")),
+        p.ink
+    );
     let details = harness.get_by_label("Found 14 invoices; 2 are unpaid.").rect();
     let title = harness.get_by_role_and_label(Role::Button, "Searched the invoices").rect();
     assert_eq!(details.top(), title.bottom(), "below its row");

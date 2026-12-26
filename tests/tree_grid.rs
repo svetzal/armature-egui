@@ -6,6 +6,8 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::foundations::{self, Theme};
 use armature_egui::organisms::{Column, SortDirection, TreeGrid, TreeNode, TreeState, cell_text};
@@ -384,15 +386,19 @@ fn an_empty_expanded_row_shows_and_is_described_by_empty() {
     let scratch = row(&harness, "scratch").accesskit_node();
     assert_eq!(scratch.description().as_deref(), Some("Empty"));
     let p = Theme::default().palette(harness.ctx.theme());
-    let empty = texts(&harness).into_iter().find(|(text, ..)| text == "Empty");
-    let (_, colour, size, at) = empty.expect("Empty is drawn");
-    assert_eq!((colour, size), (p.muted, foundations::TEXT_SMALL));
-    let words = words_x(&harness, "scratch");
+    let empty = text::find(harness.output(), "Empty");
+    assert_eq!(
+        (text::colour(empty), text::font(empty).size),
+        (p.muted, foundations::TEXT_SMALL)
+    );
+    let words = text::find(harness.output(), "scratch").pos.x;
     assert!(
-        (at.x - words - foundations::SPACE_4).abs() < 0.5,
+        (empty.pos.x - words - foundations::SPACE_4).abs() < 0.5,
         "lines up with a child's words"
     );
-    assert!(at.y > harness.get_by_role_and_label(Role::RowHeader, "scratch").rect().center().y);
+    assert!(
+        empty.pos.y > harness.get_by_role_and_label(Role::RowHeader, "scratch").rect().center().y
+    );
 }
 
 #[test]
@@ -564,40 +570,17 @@ fn collapsing_a_row_that_holds_the_focus_moves_it_to_the_row() {
     assert_eq!(selected(&harness), ["usage"], "the hidden row stays selected");
 }
 
-/// The text the last frame drew, with its colour, size and top left.
-fn texts(harness: &Harness<'_, Bench>) -> Vec<(String, egui::Color32, f32, egui::Pos2)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) => {
-                let format = &text.galley.job.sections.first()?.format;
-                Some((text.galley.text().to_owned(), format.color, format.font_id.size, text.pos))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn words_x(harness: &Harness<'_, Bench>, words: &str) -> f32 {
-    texts(harness)
-        .into_iter()
-        .find(|(text, ..)| text == words)
-        .map(|(.., at)| at.x)
-        .expect("the words are drawn")
-}
-
 #[test]
 fn the_indent_sits_in_the_first_cell_after_its_padding() {
     let harness = bench(&["docs", "guides"], &[]);
     let header = harness.get_by_role_and_label(Role::RowHeader, "docs").rect();
-    let docs = words_x(&harness, "docs");
+    let words_x = |words: &str| text::find(harness.output(), words).pos.x;
+    let docs = words_x("docs");
     let chevron_and_gap = foundations::TEXT_SMALL + foundations::SPACE_2;
     assert!((docs - header.left() - foundations::SPACE_4 - chevron_and_gap).abs() < 0.5);
-    assert!((words_x(&harness, "guides") - docs - foundations::SPACE_4).abs() < 0.5);
-    assert!((words_x(&harness, "README.md") - words_x(&harness, "guides")).abs() < 0.5);
-    assert!((words_x(&harness, "install.md") - docs - foundations::SPACE_4 * 2.0).abs() < 0.5);
+    assert!((words_x("guides") - docs - foundations::SPACE_4).abs() < 0.5);
+    assert!((words_x("README.md") - words_x("guides")).abs() < 0.5);
+    assert!((words_x("install.md") - docs - foundations::SPACE_4 * 2.0).abs() < 0.5);
 }
 
 fn rects(harness: &Harness<'_, Bench>) -> Vec<egui::epaint::RectShape> {
@@ -657,11 +640,11 @@ fn a_focused_row_has_its_ring_inside_the_row_and_a_focused_cell_inside_the_cell(
 fn the_caption_is_drawn_above_the_headings_unless_hidden() {
     let shown = bench(&[], &[]);
     let p = Theme::default().palette(shown.ctx.theme());
-    let (_, colour, size, at) = texts(&shown)
-        .into_iter()
-        .find(|(text, ..)| text == "Files")
-        .expect("the caption");
-    assert_eq!((colour, size), (p.ink, foundations::TEXT_BASE));
+    let caption = text::find(shown.output(), "Files");
+    assert_eq!(
+        (text::colour(caption), text::font(caption).size),
+        (p.ink, foundations::TEXT_BASE)
+    );
     // Armature's caption is a line of 1.5 line height with space-3 around
     // it, aligned with the table: its words start space-3 in from the
     // table's edge, and the headings start space-3 below the line.
@@ -671,7 +654,7 @@ fn the_caption_is_drawn_above_the_headings_unless_hidden() {
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
     let below = grid.top() - (words.center().y + line / 2.0);
     assert!((below - foundations::SPACE_3).abs() < 0.5, "{below}");
-    assert!(at.y < grid.top());
+    assert!(caption.pos.y < grid.top());
     let hidden = harness().build_ui(|ui| {
         let roots = vec![TreeNode::end(1, "Oat")];
         let mut state = TreeState::default();

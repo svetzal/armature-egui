@@ -9,6 +9,8 @@ mod placeless;
 #[path = "support/rings.rs"]
 mod rings;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
@@ -16,7 +18,7 @@ use armature_egui::molecules::Message;
 use armature_egui::organisms::{AttachedFile, Attachments, FileState};
 use egui::accesskit::Role;
 use egui::epaint::Shape;
-use egui::{Color32, Key, Modifiers, Rect};
+use egui::{Key, Modifiers, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use support::harness;
@@ -138,15 +140,6 @@ fn group(harness: &Harness<'_, Bench>) -> Rect {
     harness.get_by_role_and_label(Role::Group, "Files to send").rect()
 }
 
-fn text_colour(harness: &Harness<'_, Bench>, words: &str) -> Option<Color32> {
-    harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-        Shape::Text(text) if text.galley.text() == words => {
-            Some(text.galley.job.sections[0].format.color)
-        }
-        _ => None,
-    })
-}
-
 #[test]
 fn a_named_group_holds_a_list_of_files_and_is_not_a_tab_stop() {
     let mut harness = bench(three(), true);
@@ -238,11 +231,11 @@ fn a_failed_file_says_why_in_error_emphasis_and_its_name_is_plain() {
     let p = harness.state().palette.expect("drawn");
     assert!(harness.query_by_role(Role::Link).is_none());
     assert_eq!(
-        text_colour(&harness, "Not uploaded. A file can be up to 10 MB."),
-        Some(p.error_emphasis)
+        text::colour(text::find(harness.output(), "Not uploaded. A file can be up to 10 MB.")),
+        p.error_emphasis
     );
-    assert_eq!(text_colour(&harness, "a.pdf"), Some(p.ink));
-    assert_eq!(text_colour(&harness, "PDF"), Some(p.muted));
+    assert_eq!(text::colour(text::find(harness.output(), "a.pdf")), p.ink);
+    assert_eq!(text::colour(text::find(harness.output(), "PDF")), p.muted);
 }
 
 #[test]
@@ -353,7 +346,7 @@ fn an_empty_group_says_no_files_attached_in_muted_words_with_its_ring_around_the
     harness.state_mut().files.clear();
     harness.run();
     let p = harness.state().palette.expect("drawn");
-    assert_eq!(text_colour(&harness, "No files attached."), Some(p.muted));
+    assert_eq!(text::colour(text::find(harness.output(), "No files attached.")), p.muted);
     let words = harness.get_by_label("No files attached.").rect();
     assert!(group(&harness).contains_rect(words));
     assert!(

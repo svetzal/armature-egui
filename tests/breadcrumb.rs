@@ -5,6 +5,8 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::Breadcrumb;
@@ -166,11 +168,7 @@ fn links_are_at_least_the_target_size_tall_and_the_current_page_is_ink() {
         (nav.height() - link.height()).abs() < 0.5,
         "a line is as tall as its items: {nav:?}"
     );
-    let current = harness.output().shapes.iter().find_map(|clipped| match &clipped.shape {
-        Shape::Text(text) if text.galley.text() == "Delivery" => Some(text.fallback_color),
-        _ => None,
-    });
-    assert_eq!(current, Some(p.ink));
+    assert_eq!(text::colour(text::find(harness.output(), "Delivery")), p.ink);
 }
 
 #[test]
@@ -195,17 +193,12 @@ fn on_a_narrow_screen_the_trail_wraps_and_nothing_leaves_the_width() {
         "the current page's lines too: {items:?}"
     );
     let line = foundations::TEXT_BASE * foundations::LINE_HEIGHT;
-    let tops: Vec<f32> = harness
-        .output()
-        .shapes
+    let tops: Vec<f32> = text::find(harness.output(), long[1])
+        .galley
+        .rows
         .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == long[1] => {
-                Some(text.galley.rows.iter().map(egui::epaint::text::PlacedRow::min_y).collect())
-            }
-            _ => None,
-        })
-        .expect("the long link's words");
+        .map(egui::epaint::text::PlacedRow::min_y)
+        .collect();
     assert!(tops.len() >= 2, "a long item's words wrap within it");
     assert!(
         (tops[1] - tops[0] - line).abs() < 0.5,
@@ -236,15 +229,7 @@ fn links_keep_the_target_height_and_only_their_words_width_on_every_pointer() {
 fn a_wrapped_links_underline_stops_before_the_space_it_wraps_at() {
     let long: &'static [&'static str] = &["Order 1042 for the north field planting", "Here"];
     let harness = breadcrumb_with(long, 200.0);
-    let galley = harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == long[0] => Some(text.galley.clone()),
-            _ => None,
-        })
-        .expect("the link's words");
+    let galley = &text::find(harness.output(), long[0]).galley;
     assert!(galley.rows.len() >= 2, "the link wraps");
     let bare: Vec<&str> = galley
         .job

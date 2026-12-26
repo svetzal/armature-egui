@@ -7,6 +7,8 @@ mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::foundations::{self, Theme};
 use armature_egui::organisms::{ComboboxField, ComboboxOption};
@@ -572,34 +574,15 @@ fn the_popup_shows_eight_options_then_scrolls_and_keeps_visual_focus_in_view() {
     assert!(listbox.contains_rect(maple.shrink(0.5)), "{maple:?} in view of {listbox:?}");
 }
 
-/// The text the last frame drew, with its colour and size.
-fn texts(harness: &Harness<'_, Bench>) -> Vec<(String, egui::Color32, f32)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) => {
-                let colour = text.galley.job.sections.first().map(|section| section.format.color);
-                let size =
-                    text.galley.job.sections.first().map(|section| section.format.font_id.size);
-                Some((text.galley.text().to_owned(), colour?, size?))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn an_option_has_ink_words_and_a_muted_small_detail() {
     let harness = typed("al");
     let p = Theme::default().palette(harness.ctx.theme());
-    let drawn = texts(&harness);
-    let find = |words: &str| drawn.iter().find(|(text, ..)| text == words).cloned();
-    assert_eq!(find("Alder").map(|(_, colour, _)| colour), Some(p.ink));
+    assert_eq!(text::colour(text::find(harness.output(), "Alder")), p.ink);
+    let detail = text::find(harness.output(), "Wet ground");
     assert_eq!(
-        find("Wet ground"),
-        Some(("Wet ground".to_owned(), p.muted, foundations::TEXT_SMALL))
+        (text::colour(detail), text::font(detail).size),
+        (p.muted, foundations::TEXT_SMALL)
     );
 }
 
@@ -607,12 +590,7 @@ fn an_option_has_ink_words_and_a_muted_small_detail() {
 fn no_matches_is_muted() {
     let harness = typed("z");
     let p = Theme::default().palette(harness.ctx.theme());
-    let drawn = texts(&harness);
-    let colour = drawn
-        .iter()
-        .find(|(text, ..)| text == "No matches")
-        .map(|(_, colour, _)| *colour);
-    assert_eq!(colour, Some(p.muted));
+    assert_eq!(text::colour(text::find(harness.output(), "No matches")), p.muted);
 }
 
 #[test]
@@ -675,11 +653,8 @@ fn a_row_is_one_line_of_base_text_or_two_with_details_with_space_above_and_below
 #[test]
 fn the_option_words_are_base_text() {
     let harness = typed("al");
-    let size = texts(&harness)
-        .into_iter()
-        .find(|(text, ..)| text == "Alder")
-        .map(|(_, _, size)| size);
-    assert_eq!(size, Some(foundations::TEXT_BASE));
+    let words = text::find(harness.output(), "Alder");
+    assert_eq!(text::font(words).size, foundations::TEXT_BASE);
 }
 
 #[test]

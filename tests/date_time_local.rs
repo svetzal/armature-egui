@@ -7,11 +7,12 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{Input, InputType};
 use armature_egui::foundations::Theme;
 use egui::accesskit::Invalid;
-use egui::epaint::Shape;
 use egui::{Key, Modifiers, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -68,14 +69,8 @@ fn part_names(harness: &Harness<'_, String>) -> Vec<String> {
 
 /// The words the input drew, parts and separators, in order.
 fn drawn(harness: &Harness<'_, String>) -> Vec<(String, egui::Color32)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) => Some((text.galley.text().to_owned(), text.fallback_color)),
-            _ => None,
-        })
+    text::texts(harness.output())
+        .map(|text| (text.galley.text().to_owned(), text::colour(text)))
         .filter(|(words, _)| words != "After")
         .collect()
 }

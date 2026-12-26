@@ -1,8 +1,10 @@
 //! A disabled checkbox, switch or radio draws its label in muted ink.
 
+#[path = "support/text.rs"]
+mod text;
+
 use armature_egui::foundations;
 use armature_egui::molecules::{CheckboxField, RadioGroup, RadioOption, SwitchField};
-use egui::epaint::Shape;
 
 /// The colour each text shape in one pass of `draw` is painted in, by its
 /// words.
@@ -12,13 +14,8 @@ fn text_colours(mut draw: impl FnMut(&mut egui::Ui)) -> Vec<(String, egui::Color
     for _ in 0..2 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| draw(ui));
         output.textures_delta.clear();
-        colours = output
-            .shapes
-            .into_iter()
-            .filter_map(|clipped| match clipped.shape {
-                Shape::Text(text) => Some((text.galley.text().to_owned(), text.fallback_color)),
-                _ => None,
-            })
+        colours = text::texts(&output)
+            .map(|text| (text.galley.text().to_owned(), text::colour(text)))
             .collect();
     }
     colours

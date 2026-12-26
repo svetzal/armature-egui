@@ -10,6 +10,8 @@ mod keys;
 #[path = "support/placeless.rs"]
 mod placeless;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::dates::Date;
 use armature_egui::organisms::DatePicker;
@@ -239,18 +241,9 @@ fn the_empty_input_is_muted_and_a_chosen_date_is_ink() {
     let mut harness = picker();
     let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
     let parts = |harness: &Harness<'_, Bench>| -> Vec<egui::Color32> {
-        harness
-            .output()
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::epaint::Shape::Text(text)
-                    if text.galley.text() == "yyyy" || text.galley.text() == "2027" =>
-                {
-                    Some(text.fallback_color)
-                }
-                _ => None,
-            })
+        text::texts(harness.output())
+            .filter(|text| matches!(text.galley.text(), "yyyy" | "2027"))
+            .map(text::colour)
             .collect()
     };
     assert_eq!(parts(&harness), [p.muted]);

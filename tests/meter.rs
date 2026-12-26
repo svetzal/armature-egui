@@ -3,6 +3,8 @@
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant, Meter};
 use armature_egui::foundations::{self, Palette};
@@ -149,26 +151,13 @@ fn the_label_row_has_the_label_at_the_start_and_muted_tabular_words_at_the_end()
     let harness = meters(18.0);
     let p = palette(&harness);
     let rect = meter(&harness, "Storage free").rect();
-    let text = |words: &str| {
-        harness
-            .output()
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                Shape::Text(text) if text.galley.text() == words => Some(text.clone()),
-                _ => None,
-            })
-            .expect("drawn")
-    };
-    let label = text("Storage free");
-    let words = text("18 GB free");
-    assert_eq!(label.fallback_color, p.ink);
-    assert_eq!(words.fallback_color, p.muted);
-    let font =
-        |shape: &egui::epaint::TextShape| shape.galley.job.sections[0].format.font_id.clone();
-    assert_eq!(font(&label).family, egui::FontFamily::Name("armature-emphasis".into()));
-    assert_eq!(font(&words).family, egui::FontFamily::Name("armature-tabular".into()));
-    assert!((font(&label).size - foundations::TEXT_CONTROL).abs() < f32::EPSILON);
+    let label = text::find(harness.output(), "Storage free");
+    let words = text::find(harness.output(), "18 GB free");
+    assert_eq!(text::colour(label), p.ink);
+    assert_eq!(text::colour(words), p.muted);
+    assert_eq!(text::font(label).family, egui::FontFamily::Name("armature-emphasis".into()));
+    assert_eq!(text::font(words).family, egui::FontFamily::Name("armature-tabular".into()));
+    assert!((text::font(label).size - foundations::TEXT_CONTROL).abs() < f32::EPSILON);
     assert!((words.visual_bounding_rect().right() - rect.right()).abs() < 1.0);
     let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
     let expected = line + foundations::SPACE_2 * 2.0;

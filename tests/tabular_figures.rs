@@ -1,12 +1,14 @@
 //! Figures that Armature sets with `font-variant-numeric: tabular-nums` take
 //! the same width for every digit.
 
+#[path = "support/text.rs"]
+mod text;
+
 use armature_egui::atoms::Progress;
 use armature_egui::foundations::{self, Theme};
 use armature_egui::molecules::{Pagination, facts, pagination};
 use armature_egui::organisms::{Column, DataTable, cell_text};
 use armature_egui::templates::{ListInspector, ListItem};
-use egui::epaint::Shape;
 
 /// The width of each text shape `draw` paints, by its words, after a
 /// context with Armature's fonts has settled.
@@ -24,13 +26,8 @@ fn widths(mut draw: impl FnMut(&mut egui::Ui)) -> Vec<(String, f32)> {
         };
         let mut output = ctx.run_ui(input, |ui| draw(ui));
         output.textures_delta.clear();
-        widths = output
-            .shapes
-            .into_iter()
-            .filter_map(|clipped| match clipped.shape {
-                Shape::Text(text) => Some((text.galley.text().to_owned(), text.galley.size().x)),
-                _ => None,
-            })
+        widths = text::texts(&output)
+            .map(|text| (text.galley.text().to_owned(), text.galley.size().x))
             .collect();
     }
     widths

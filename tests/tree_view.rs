@@ -6,6 +6,8 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::foundations::{self, Theme};
 use armature_egui::organisms::{TreeNode, TreeState, TreeView};
@@ -374,13 +376,16 @@ fn an_empty_expanded_parent_shows_and_is_described_by_empty() {
     let herb = item(&harness, "Herb").accesskit_node();
     assert_eq!(herb.description().as_deref(), Some("Empty"));
     let p = Theme::default().palette(harness.ctx.theme());
-    let empty = texts(&harness).into_iter().find(|(text, ..)| text == "Empty");
-    let (_, colour, size, at) = empty.expect("Empty is drawn");
-    assert_eq!((colour, size), (p.muted, foundations::TEXT_SMALL));
+    let empty = text::find(harness.output(), "Empty");
+    assert_eq!(
+        (text::colour(empty), text::font(empty).size),
+        (p.muted, foundations::TEXT_SMALL)
+    );
     let herb = item(&harness, "Herb").rect();
-    assert!(at.y >= herb.bottom(), "below the parent");
+    assert!(empty.pos.y >= herb.bottom(), "below the parent");
     assert!(
-        (at.x - words_x(&harness, "Herb") - foundations::SPACE_4).abs() < 0.5,
+        (empty.pos.x - text::find(harness.output(), "Herb").pos.x - foundations::SPACE_4).abs()
+            < 0.5,
         "indented as a child"
     );
 }
@@ -392,8 +397,8 @@ fn a_tree_with_no_nodes_shows_no_items() {
     harness.run();
     assert!(harness.query_by_role(Role::Tree).is_none());
     let p = Theme::default().palette(harness.ctx.theme());
-    let words = texts(&harness).into_iter().find(|(text, ..)| text == "No items");
-    assert_eq!(words.map(|(_, colour, ..)| colour), Some(p.muted));
+    let words = text::find(harness.output(), "No items");
+    assert_eq!(text::colour(words), p.muted);
 }
 
 #[test]
@@ -515,7 +520,7 @@ fn the_chevron_column_from_the_row_start_to_the_words_takes_the_click() {
     let row = item(&harness, "Berry").rect();
     click_at(&mut harness, egui::pos2(row.left() + 1.0, row.center().y));
     assert_eq!(item(&harness, "Berry").accesskit_node().data().is_expanded(), Some(true));
-    let words = words_x(&harness, "Berry");
+    let words = text::find(harness.output(), "Berry").pos.x;
     click_at(&mut harness, egui::pos2(words - 1.0, row.center().y));
     assert_eq!(item(&harness, "Berry").accesskit_node().data().is_expanded(), Some(false));
     assert_eq!(selected(&harness), [] as [u32; 0]);
@@ -559,42 +564,15 @@ fn a_chevron_click_does_not_take_the_focus_from_outside() {
     assert_eq!(focused(&harness), None);
 }
 
-/// The text the last frame drew, with its colour, size and top left.
-fn texts(harness: &Harness<'_, Bench>) -> Vec<(String, egui::Color32, f32, egui::Pos2)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) => {
-                let format = &text.galley.job.sections.first()?.format;
-                Some((text.galley.text().to_owned(), format.color, format.font_id.size, text.pos))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-/// Where the words of the node named `words` start.
-fn words_x(harness: &Harness<'_, Bench>, words: &str) -> f32 {
-    texts(harness)
-        .into_iter()
-        .find(|(text, ..)| text == words)
-        .map(|(.., at)| at.x)
-        .expect("the words are drawn")
-}
-
 #[test]
 fn each_level_indents_its_rows_by_space_four_and_end_nodes_line_up() {
     let harness = bench(&[1, 3], &[], false);
-    let fruit = words_x(&harness, "Fruit");
-    assert!((words_x(&harness, "Apple") - fruit - foundations::SPACE_4).abs() < 0.5);
-    assert!(
-        (words_x(&harness, "Berry") - words_x(&harness, "Apple")).abs() < 0.5,
-        "end and parent line up"
-    );
-    assert!((words_x(&harness, "Blue") - fruit - foundations::SPACE_4 * 2.0).abs() < 0.5);
-    assert!((words_x(&harness, "Nut") - fruit).abs() < 0.5);
+    let words_x = |words: &str| text::find(harness.output(), words).pos.x;
+    let fruit = words_x("Fruit");
+    assert!((words_x("Apple") - fruit - foundations::SPACE_4).abs() < 0.5);
+    assert!((words_x("Berry") - words_x("Apple")).abs() < 0.5, "end and parent line up");
+    assert!((words_x("Blue") - fruit - foundations::SPACE_4 * 2.0).abs() < 0.5);
+    assert!((words_x("Nut") - fruit).abs() < 0.5);
 }
 
 #[test]
@@ -604,8 +582,8 @@ fn each_row_is_at_least_the_target_size_with_ink_words_at_text_base() {
     for row in harness.query_all_by_role(Role::TreeItem) {
         assert!(row.rect().height() >= foundations::TARGET_SIZE, "{:?}", row.rect());
     }
-    let nut = texts(&harness).into_iter().find(|(text, ..)| text == "Nut").expect("Nut");
-    assert_eq!((nut.1, nut.2), (p.ink, foundations::TEXT_BASE));
+    let nut = text::find(harness.output(), "Nut");
+    assert_eq!((text::colour(nut), text::font(nut).size), (p.ink, foundations::TEXT_BASE));
 }
 
 /// Every rectangle the last frame filled, flattened.

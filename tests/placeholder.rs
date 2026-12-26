@@ -3,10 +3,11 @@
 //! dark, by the colour egui paints.
 
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::Input;
 use armature_egui::foundations::Theme;
-use egui::epaint::Shape;
 use egui_kittest::Harness;
 use support::harness;
 
@@ -32,24 +33,9 @@ fn control(rows: Option<usize>, theme: egui::Theme) -> Harness<'static, String> 
 
 /// The colours the placeholder's glyphs were painted in.
 fn placeholder_colours(harness: &Harness<'_, String>) -> Vec<egui::Color32> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == PLACEHOLDER => Some(text),
-            _ => None,
-        })
-        .flat_map(|text| {
-            let fallback = text.fallback_color;
-            text.galley.job.sections.iter().map(move |section| {
-                if section.format.color == egui::Color32::PLACEHOLDER {
-                    fallback
-                } else {
-                    section.format.color
-                }
-            })
-        })
+    text::texts(harness.output())
+        .filter(|text| text.galley.text() == PLACEHOLDER)
+        .flat_map(text::colours)
         .collect()
 }
 

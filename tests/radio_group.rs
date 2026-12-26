@@ -3,6 +3,8 @@
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::molecules::{RadioGroup, RadioLayout, RadioOption};
@@ -231,21 +233,10 @@ fn a_description_describes_its_radio_under_its_label() {
     let hour = harness.get_by_role_and_label(Role::RadioButton, "An hour before");
     assert_eq!(hour.accesskit_node().description(), None);
     assert!(day.rect().height() >= 21.0 + 18.0 - 0.5, "the description is under the label");
-    let drawn = harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(text) if text.galley.text() == "Sent at 9:00 the day before." => {
-                Some(text.clone())
-            }
-            _ => None,
-        })
-        .expect("the description is drawn");
-    let format = &drawn.galley.job.sections[0].format;
-    assert_eq!(format.font_id.size, armature_egui::foundations::TEXT_SMALL);
+    let drawn = text::find(harness.output(), "Sent at 9:00 the day before.");
+    assert_eq!(text::font(drawn).size, armature_egui::foundations::TEXT_SMALL);
     let p = armature_egui::foundations::Theme::default().palette(harness.ctx.theme());
-    assert_eq!(format.color, p.muted);
+    assert_eq!(text::colour(drawn), p.muted);
 }
 
 #[test]

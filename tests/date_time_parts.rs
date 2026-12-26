@@ -7,6 +7,8 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{Input, InputType};
 use armature_egui::foundations::Theme;
@@ -520,14 +522,8 @@ fn a_time_shows_seconds_for_seconds_that_are_not_zero_or_a_step_that_is_not_whol
 /// The colour of each piece of text the last frame drew: the parts and the
 /// separators between them.
 fn text_colours(harness: &Harness<'_, String>) -> Vec<(String, egui::Color32)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            Shape::Text(text) => Some((text.galley.text().to_owned(), text.fallback_color)),
-            _ => None,
-        })
+    text::texts(harness.output())
+        .map(|text| (text.galley.text().to_owned(), text::colour(text)))
         .filter(|(words, _)| words != "After")
         .collect()
 }

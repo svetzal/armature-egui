@@ -4,6 +4,8 @@
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
@@ -130,18 +132,13 @@ fn tracks(harness: &Harness<'_, Settings>) -> Vec<RectShape> {
         .collect()
 }
 
-/// The words drawn as `text`: where and in which font and colour.
-fn words(harness: &Harness<'_, Settings>, text: &str) -> (egui::Rect, egui::FontId, egui::Color32) {
-    shapes(harness)
-        .into_iter()
-        .find_map(|shape| match shape {
-            Shape::Text(shape) if shape.galley.text() == text => {
-                let format = &shape.galley.job.sections[0].format;
-                Some((shape.visual_bounding_rect(), format.font_id.clone(), shape.fallback_color))
-            }
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{text} is drawn"))
+/// Where `words` are drawn, and in which font and colour.
+fn words(
+    harness: &Harness<'_, Settings>,
+    words: &str,
+) -> (egui::Rect, egui::FontId, egui::Color32) {
+    let drawn = text::find(harness.output(), words);
+    (drawn.visual_bounding_rect(), text::font(drawn).clone(), text::colour(drawn))
 }
 
 #[test]

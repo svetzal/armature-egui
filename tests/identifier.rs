@@ -5,12 +5,13 @@ mod focus;
 #[path = "support/keys.rs"]
 mod keys;
 mod support;
+#[path = "support/text.rs"]
+mod text;
 
 use armature_egui::atoms::{self, ButtonVariant};
 use armature_egui::foundations::{self, Palette};
 use armature_egui::molecules::Identifier;
 use egui::accesskit::{Live, Role};
-use egui::epaint::{Shape, TextShape};
 use egui::{Key, OutputCommand};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -52,24 +53,12 @@ fn status(harness: &Harness<'_, Clipboard>) -> String {
     node.accesskit_node().label().unwrap_or_default()
 }
 
-fn text(harness: &Harness<'_, Clipboard>, words: &str) -> TextShape {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text() == words => Some(text.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{words:?} is drawn"))
-}
-
 #[test]
 fn an_identifier_is_code_in_the_monospace_face() {
     let harness = identifiers(true);
     for value in ["R-2026-00412", SHA] {
         assert_eq!(harness.get_by_label(value).accesskit_node().role(), Role::Code);
-        let font = &text(&harness, value).galley.job.sections[0].format.font_id;
+        let font = text::font(text::find(harness.output(), value));
         assert_eq!(font.family, egui::FontFamily::Monospace);
         assert_eq!(font.size, foundations::TEXT_BASE);
     }
@@ -106,7 +95,7 @@ fn enter_copies_the_exact_value_says_copied_and_keeps_the_focus() {
     harness.run();
     assert_eq!(status(&harness), "Copied");
     let p = harness.state().palette.expect("drawn");
-    assert_eq!(text(&harness, "Copied").galley.job.sections[0].format.color, p.muted);
+    assert_eq!(text::colour(text::find(harness.output(), "Copied")), p.muted);
     assert_eq!(focus::focused_label(&harness).as_deref(), Some("Copy commit SHA"));
 }
 
@@ -139,18 +128,7 @@ fn a_refused_copy_says_so_in_the_error_emphasis_colour() {
     let failed = "Could not copy. Select the text to copy it.";
     assert_eq!(status(&harness), failed);
     let p = harness.state().palette.expect("drawn");
-    let shape = harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            Shape::Text(text) if text.galley.text().starts_with("Could not copy.") => {
-                Some(text.clone())
-            }
-            _ => None,
-        })
-        .expect("the failure words are drawn");
-    assert_eq!(shape.galley.job.sections[0].format.color, p.error_emphasis);
+    assert_eq!(text::colour(text::find(harness.output(), failed)), p.error_emphasis);
 }
 
 #[test]
