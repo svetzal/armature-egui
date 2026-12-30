@@ -490,14 +490,20 @@ fn grid(
 ) -> (Response, Option<Date>) {
     let weeks = view.weeks(days.week_start);
     let heading = foundations::TEXT_SMALL * foundations::LINE_HEIGHT;
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "a week count is small, so it is exact as a float"
+    )]
     let size = egui::vec2(view.cell * 7.0, heading + view.cell * weeks as f32);
     let builder = UiBuilder::new().id_salt("grid").accessibility_role(Role::Grid);
     let mut chosen = None;
     let shown = ui.scope_with_bounds(builder, |ui| {
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let week_rect = |week: usize| {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "a week count is small, so it is exact as a float"
+            )]
             let top = rect.top() + heading + view.cell * week as f32;
             Rect::from_min_size(egui::pos2(rect.left(), top), egui::vec2(rect.width(), view.cell))
         };
@@ -511,7 +517,10 @@ fn grid(
                     let Some(day) = start.add_days(offset) else {
                         continue;
                     };
-                    #[allow(clippy::cast_precision_loss)]
+                    #[allow(
+                        clippy::cast_precision_loss,
+                        reason = "a column count is small, so it is exact as a float"
+                    )]
                     let at = rect.min + egui::vec2(view.cell * column as f32, 0.0);
                     let cell = Rect::from_min_size(at, egui::vec2(view.cell, view.cell));
                     if day_cell(ui, cell, day, days, view) {
@@ -539,7 +548,10 @@ fn weekday_headings(ui: &mut Ui, rect: Rect, days: &Days, cell: f32, words: &Cal
     let p = foundations::palette(ui);
     for column in 0..7 {
         let weekday = (days.week_start.days_from_sunday() + column) % 7;
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a column count is small, so it is exact as a float"
+        )]
         let at = rect.min + egui::vec2(cell * column as f32, 0.0);
         let heading = Rect::from_min_size(at, egui::vec2(cell, rect.height()));
         let id = days.id.with(("weekday", weekday));
@@ -628,7 +640,10 @@ fn day_cell(ui: &mut Ui, rect: Rect, day: Date, days: &Days, view: &View) -> boo
 
 /// How a day of the month shown looks.
 #[derive(Clone, Copy)]
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "the states are independent, and several can hold at once"
+)]
 struct DayState {
     enabled: bool,
     selected: bool,

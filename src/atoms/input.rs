@@ -521,7 +521,10 @@ fn disabled_input(ui: &mut Ui, id: egui::Id, value: &str, rows: usize, p: Palett
         rect.width() - foundations::SPACE_DETAIL * 2.0,
     );
     // Each line of text sits in the middle of its 1.5 line height.
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "a row count is small, so it is exact as a float"
+    )]
     let row = galley.size().y / galley.rows.len().max(1) as f32;
     let inset =
         egui::vec2(foundations::SPACE_DETAIL, foundations::SPACE_INPUT + (line - row) / 2.0);
@@ -532,7 +535,10 @@ fn disabled_input(ui: &mut Ui, id: egui::Id, value: &str, rows: usize, p: Palett
 /// The height of an input that shows `rows` lines: the lines at Armature's
 /// line height, the input's inset above and below, and its border.
 fn textarea_height(rows: usize) -> f32 {
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "a row count is small, so it is exact as a float"
+    )]
     let lines = rows as f32;
     foundations::TEXT_CONTROL * foundations::LINE_HEIGHT * lines
         + (foundations::SPACE_INPUT + foundations::BORDER_WIDTH) * 2.0

@@ -89,7 +89,10 @@ impl<'a> Inspector<'a> {
         // Inside a panel the panel's border sits outside this region, so its
         // corners round one border width less than the panel's.
         let round = foundations::margin(foundations::RADIUS_PANEL - foundations::BORDER_WIDTH);
-        #[allow(clippy::cast_sign_loss)]
+        #[allow(
+            clippy::cast_sign_loss,
+            reason = "the panel radius is larger than the border width"
+        )]
         let round = round as u8;
         let corners = match self.placement {
             InspectorPlacement::Alone => egui::CornerRadius::ZERO,

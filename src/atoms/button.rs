@@ -177,7 +177,7 @@ impl<'a> Button<'a> {
             ui.painter().layout_no_wrap(words.to_owned(), font, egui::Color32::PLACEHOLDER);
         let glyph = foundations::TEXT_LARGE;
         let glyphs = [self.icon, self.trailing_icon].iter().flatten().count();
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss, reason = "there are at most two glyphs")]
         let glyph_room = glyphs as f32 * (glyph + foundations::SPACE_CONTROL);
         let line = foundations::TEXT_CONTROL * foundations::LINE_HEIGHT;
         let inset = egui::vec2(
@@ -359,7 +359,11 @@ impl egui::Widget for Button<'_> {
 const HOVER_MIX: f32 = 0.05;
 
 /// [`foundations::RADIUS_BASE`] as a corner radius.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the radius is a small, positive whole number"
+)]
 const RADIUS_BASE_U8: u8 = foundations::RADIUS_BASE as u8;
 
 /// A button named `label` with the emphasis `variant`. See [`Button`] for a

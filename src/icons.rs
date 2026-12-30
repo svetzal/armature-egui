@@ -321,7 +321,10 @@ fn circle(centre: Pos2, radius: f32) -> Outline {
 }
 
 /// The unit vector `step` steps of `steps` round a full turn.
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a step count is small, so it is exact as a float"
+)]
 fn turn(step: usize, steps: usize) -> egui::Vec2 {
     egui::Vec2::angled(std::f32::consts::TAU * step as f32 / steps as f32)
 }
@@ -499,7 +502,10 @@ fn path(data: &str) -> Vec<Outline> {
 }
 
 /// The points after `from` on the cubic Bézier curve to `to`.
-#[allow(clippy::cast_precision_loss)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a step count is small, so it is exact as a float"
+)]
 fn cubic(from: Pos2, a: Pos2, b: Pos2, to: Pos2) -> impl Iterator<Item = Pos2> {
     (1..=CURVE_STEPS).map(move |step| {
         let t = step as f32 / CURVE_STEPS as f32;

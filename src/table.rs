@@ -8,8 +8,8 @@ use egui::{
 };
 pub(crate) mod grid;
 use grid::{
-    BodyCell, CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos, paint_row,
-    ring_inside,
+    BodyCell, CellPlace, CellSizes, Clicked, Drawn, Geometry, GridFocus, GridIds, Placement, Pos,
+    RowState, paint_row, ring_inside,
 };
 
 /// A [`TableFrame`] heading, also available as [`crate::molecules::TableHeading`].
@@ -745,9 +745,12 @@ impl<'a> TableFrame<'a> {
             let clip = placement.clip(row);
             let painter = ui.painter().with_clip_rect(clip);
             if clip.intersects(row_rect) || focus.involves(row) {
-                let selected = row > 0 && selected_row == Some(row - 1);
-                let active = ui.rect_contains_pointer(row_rect) || focus.involves(row);
-                paint_row(&painter, row_rect, physical, (selected, active, self.striped), p);
+                let state = RowState {
+                    selected: row > 0 && selected_row == Some(row - 1),
+                    active: ui.rect_contains_pointer(row_rect) || focus.involves(row),
+                    striped: self.striped,
+                };
+                paint_row(&painter, row_rect, physical, state, p);
             }
             let builder = egui::UiBuilder::new()
                 .id_salt(("row", row))
@@ -766,24 +769,16 @@ impl<'a> TableFrame<'a> {
                     }
                 });
                 for col in 0..self.columns.len() {
-                    let pos = Pos { row, col };
-                    let cell_rect = placement.cell_rect(physical, col);
                     let index = row * self.columns.len() + col;
-                    let size = sizes.stored()[index];
+                    let place = CellPlace {
+                        pos: Pos { row, col },
+                        rect: placement.cell_rect(physical, col),
+                        size: sizes.stored()[index],
+                    };
                     let drawn = if row == 0 {
-                        self.heading(ui, ids, pos, cell_rect, size, focus, p)
+                        self.heading(ui, ids, place, focus)
                     } else {
-                        self.body_cell(
-                            ui,
-                            ids,
-                            &rows[row - 1],
-                            pos,
-                            physical,
-                            cell_rect,
-                            size,
-                            focus,
-                            body,
-                        )
+                        self.body_cell(ui, ids, &rows[row - 1], place, physical, focus, body)
                     };
                     sizes.record(index, drawn.size);
                     if let Some(control) = drawn.control {
@@ -802,13 +797,12 @@ impl<'a> TableFrame<'a> {
             if let Some(detail) = body.open_at(row) {
                 let index = physical + 1;
                 let rect = placement.row_rect(index);
-                paint_row(
-                    &painter,
-                    rect,
-                    index,
-                    (false, ui.rect_contains_pointer(rect), self.striped),
-                    p,
-                );
+                let state = RowState {
+                    selected: false,
+                    active: ui.rect_contains_pointer(rect),
+                    striped: self.striped,
+                };
+                paint_row(&painter, rect, index, state, p);
                 let height = detail.show(ui, index, rect, clip, self, |ui| {
                     (body.detail)(ui, &rows[row - 1]);
                 });
@@ -822,24 +816,19 @@ impl<'a> TableFrame<'a> {
     }
 
     /// A column heading, sorted as the table is.
-    // The shared grid renderer takes separate geometry and focus inputs.
-    #[allow(clippy::too_many_arguments)]
     fn heading(
         &self,
         ui: &mut Ui,
         ids: &GridIds<'_>,
-        pos: Pos,
-        rect: Rect,
-        size: Vec2,
+        place: CellPlace,
         focus: &mut GridFocus,
-        p: Palette,
     ) -> Drawn<'a> {
-        let column = self.columns[pos.col];
+        let column = self.columns[place.pos.col];
         let sorted = self
             .sort
             .filter(|(key, _)| column.sort_key == Some(*key))
             .map(|(_, direction)| direction);
-        grid::heading(ui, ids, (column, sorted), &self.sort_label, pos, rect, size, focus, p)
+        grid::heading(ui, ids, column, sorted, &self.sort_label, place, focus)
     }
 
     /// A body cell: the caller's content, with the cell's grid behaviour.
@@ -850,13 +839,12 @@ impl<'a> TableFrame<'a> {
         ui: &mut Ui,
         ids: &GridIds<'_>,
         row: &K,
-        pos: Pos,
+        place: CellPlace,
         physical: usize,
-        rect: Rect,
-        size: Vec2,
         focus: &mut GridFocus,
         body: &mut Body<'_, K>,
     ) -> Drawn<'a> {
+        let CellPlace { pos, rect, .. } = place;
         let p = foundations::palette(ui);
         let column = self.columns[pos.col];
         let detail = body.details.get(pos.row - 1).copied().flatten();
@@ -877,9 +865,7 @@ impl<'a> TableFrame<'a> {
         let row_button = body.selectable && column.row_label && focus.grid;
         let button_sense = focus.sense(pos);
         let cell = BodyCell {
-            pos,
-            rect,
-            size,
+            place,
             role,
             row_index: physical,
             numeric: column.numeric,

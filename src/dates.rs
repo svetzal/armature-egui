@@ -188,20 +188,15 @@ impl Month {
 
 /// A day of the week.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(missing_docs, reason = "each day's name says all there is to say")]
 pub enum Weekday {
     /// The first day of a week by default.
     Sunday,
-    #[allow(missing_docs)]
     Monday,
-    #[allow(missing_docs)]
     Tuesday,
-    #[allow(missing_docs)]
     Wednesday,
-    #[allow(missing_docs)]
     Thursday,
-    #[allow(missing_docs)]
     Friday,
-    #[allow(missing_docs)]
     Saturday,
 }
 

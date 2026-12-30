@@ -109,7 +109,10 @@ impl egui::Widget for MultiSelect<'_> {
         }
 
         let row_height = foundations::TARGET_SIZE + foundations::SPACE_1;
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a row count is small, so it is exact as a float"
+        )]
         let shown = self.rows.min(self.options.len().max(1)) as f32;
         let height = row_height * shown + foundations::SPACE_1 * 2.0;
         let (rect, _) =

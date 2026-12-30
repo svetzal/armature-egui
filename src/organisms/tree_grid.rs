@@ -2,8 +2,8 @@
 //! with rows and cells that both take the focus.
 
 use super::grid::{
-    self, BodyCell, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds, Placement, Pos,
-    cell_padding, paint_row, place,
+    self, BodyCell, CellPlace, CellSizes, Clicked, Controls, Geometry, GridFocus, GridIds,
+    Placement, Pos, RowState, cell_padding, paint_row, place,
 };
 use super::tree::{self, Row, TreeNode, TreeState, Words, node_id, words_start};
 use super::{Column, Density, SortDirection, SortLabel};
@@ -11,7 +11,7 @@ use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
 use egui::{
-    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Rect, Response, RichText, Role, Sense, Ui, Vec2,
+    AsIdSalt, FontId, Id, IdSalt, Key, Modifiers, Response, RichText, Role, Sense, Ui, Vec2,
 };
 use std::hash::Hash;
 
@@ -303,7 +303,7 @@ impl<'a> TreeGrid<'a> {
         let columns = self.columns.len();
         let ids = &shown.ids;
         let count = (shown.rows.len() + 1) * columns;
-        let mut sizes = CellSizes::read(ui, ids.base, count);
+        let sizes = CellSizes::read(ui, ids.base, count);
         let geometry = Geometry::measure(
             sizes.stored(),
             shown.rows.len(),
@@ -312,51 +312,48 @@ impl<'a> TreeGrid<'a> {
             Density::Default,
         );
         let (rect, _) = ui.allocate_exact_size(geometry.size(), Sense::hover());
-        let mut controls = Vec::new();
-        let placement = Placement::new(ui, &geometry, rect, focus.within);
-        let mut clicked = self.header_row(ui, ids, &placement, &mut sizes, focus, p);
+        let mut drawing = Drawing {
+            placement: Placement::new(ui, &geometry, rect, focus.within),
+            focus,
+            sizes,
+            controls: Vec::new(),
+        };
+        let mut clicked = self.header_row(ui, ids, &mut drawing, p);
 
         for (index, row) in shown.rows.iter().enumerate() {
             let number = index + 1;
-            let row_rect = placement.row_rect(number);
-            let body_clip = placement.clip(number);
+            let row_rect = drawing.placement.row_rect(number);
+            let body_clip = drawing.placement.clip(number);
             let painter = ui.painter().with_clip_rect(body_clip);
             let selected = state.selected.contains(row.key());
-            let active = ui.rect_contains_pointer(row_rect) || focus.involves(number);
-            paint_row(&painter, row_rect, number, (selected, active, false), p);
-            let drawn = self.body_row(
-                ui,
-                shown,
-                (row, number),
-                (selected, &placement),
-                focus,
-                (&mut sizes, &mut controls),
-                cell,
-            );
+            let look = RowState {
+                selected,
+                active: ui.rect_contains_pointer(row_rect) || drawing.focus.involves(number),
+                striped: false,
+            };
+            paint_row(&painter, row_rect, number, look, p);
+            let drawn = self.body_row(ui, shown, number, selected, &mut drawing, cell);
             if drawn.is_some() {
                 clicked = drawn;
             }
         }
-        sizes.finish(ui, "treegrid cells measured");
-        ids.store_controls(ui, controls);
+        drawing.sizes.finish(ui, "treegrid cells measured");
+        ids.store_controls(ui, drawing.controls);
         clicked
     }
 
     /// Draw the header row: a heading for each column, sticky at the top.
-    #[allow(clippy::too_many_arguments)]
     fn header_row(
         &self,
         ui: &mut Ui,
         ids: &GridIds<'_>,
-        placement: &Placement<'_>,
-        sizes: &mut CellSizes,
-        focus: &mut GridFocus,
+        drawing: &mut Drawing<'_>,
         p: Palette,
     ) -> Option<GridClick<'a>> {
         let columns = self.columns.len();
-        let header = placement.row_rect(0);
+        let header = drawing.placement.row_rect(0);
         let mut clicked = None;
-        paint_row(ui.painter(), header, 0, (false, false, false), p);
+        paint_row(ui.painter(), header, 0, RowState::default(), p);
         let builder = egui::UiBuilder::new()
             .id_salt(("row", 0))
             .max_rect(header)
@@ -373,22 +370,24 @@ impl<'a> TreeGrid<'a> {
                     .sort
                     .filter(|(key, _)| column.sort_key == Some(*key))
                     .map(|(_, direction)| direction);
-                let pos = Pos {
-                    row: 0,
-                    col: col + 1,
+                let cell_place = CellPlace {
+                    pos: Pos {
+                        row: 0,
+                        col: col + 1,
+                    },
+                    rect: drawing.placement.cell_rect(0, col),
+                    size: drawing.sizes.stored()[col],
                 };
                 let drawn = grid::heading(
                     ui,
                     ids,
-                    (column, sorted),
+                    column,
+                    sorted,
                     &self.sort_label,
-                    pos,
-                    placement.cell_rect(0, col),
-                    sizes.stored()[col],
-                    focus,
-                    p,
+                    cell_place,
+                    drawing.focus,
                 );
-                sizes.record(col, drawn.size);
+                drawing.sizes.record(col, drawn.size);
                 if let Some(Clicked::Sort(key)) = drawn.clicked {
                     clicked = Some(GridClick::Sort(key));
                 }
@@ -397,29 +396,28 @@ impl<'a> TreeGrid<'a> {
         clicked
     }
 
-    /// Draw one body row: the row itself, its first cell and the
+    /// Draw body row `number`: the row itself, its first cell and the
     /// application's cells.
-    #[allow(clippy::too_many_arguments)]
     fn body_row<K: Clone + Eq + Hash>(
         &self,
         ui: &mut Ui,
         shown: &Shown<'_, '_, K>,
-        (row, number): (&Row<'_, K>, usize),
-        (selected, placement): (bool, &Placement<'_>),
-        focus: &mut GridFocus,
-        (sizes, controls): (&mut CellSizes, &mut Controls),
+        number: usize,
+        selected: bool,
+        drawing: &mut Drawing<'_>,
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> Option<GridClick<'a>> {
         let p = foundations::palette(ui);
         let ids = &shown.ids;
+        let row = &shown.rows[number - 1];
         let columns = self.columns.len();
-        let row_rect = placement.row_rect(number);
-        let clip = placement.clip(number);
+        let row_rect = drawing.placement.row_rect(number);
+        let clip = drawing.placement.clip(number);
         let at = Pos {
             row: number,
             col: 0,
         };
-        let row_response = ui.interact(row_rect, ids.target(at), focus.sense(at));
+        let row_response = ui.interact(row_rect, ids.target(at), drawing.focus.sense(at));
         let words = Words {
             loading: self.loading,
             empty: self.empty,
@@ -431,8 +429,8 @@ impl<'a> TreeGrid<'a> {
             item.set_row_index(number);
             row.describe(item, selected, &words);
         });
-        focus.track(&row_response, at);
-        if focus.moved == Some(at) {
+        drawing.focus.track(&row_response, at);
+        if drawing.focus.moved == Some(at) {
             row_response.scroll_to_me(None);
         }
         let mut clicked = row_response.clicked().then_some(GridClick::Select(number));
@@ -443,23 +441,26 @@ impl<'a> TreeGrid<'a> {
         ui.scope_builder(builder, |ui| {
             ui.set_clip_rect(clip);
             for col in 0..columns {
-                let pos = Pos {
-                    row: number,
-                    col: col + 1,
+                let index = number * columns + col;
+                let cell_place = CellPlace {
+                    pos: Pos {
+                        row: number,
+                        col: col + 1,
+                    },
+                    rect: drawing.placement.cell_rect(number, col),
+                    size: drawing.sizes.stored()[index],
                 };
-                let rect = placement.cell_rect(number, col);
-                let size = sizes.stored()[number * columns + col];
                 let (size, click) = if col == 0 {
-                    self.row_header(ui, ids, row, (pos, rect, size), focus, p)
+                    self.row_header(ui, ids, row, cell_place, drawing.focus, p)
                 } else {
                     let (size, click, control) =
-                        self.body_cell(ui, ids, row.key(), (pos, rect, size), focus, cell);
+                        self.body_cell(ui, ids, row.key(), cell_place, drawing.focus, cell);
                     if let Some(control) = control {
-                        controls.push((ids.row_key(number), pos.col, control));
+                        drawing.controls.push((ids.row_key(number), cell_place.pos.col, control));
                     }
                     (size, click)
                 };
-                sizes.record(number * columns + col, size);
+                drawing.sizes.record(index, size);
                 if click.is_some() {
                     clicked = click;
                 }
@@ -479,13 +480,14 @@ impl<'a> TreeGrid<'a> {
         ui: &mut Ui,
         ids: &GridIds<'_>,
         row: &Row<'_, K>,
-        (pos, rect, size): (Pos, Rect, Vec2),
+        cell_place: CellPlace,
         focus: &mut GridFocus,
         p: Palette,
     ) -> (Vec2, Option<GridClick<'a>>) {
+        let CellPlace { pos, rect, size } = cell_place;
         let node = row.node;
         let sense = focus.sense(pos);
-        let response = grid::cell_widget(ui, ids, (pos, rect), sense, (Role::RowHeader, pos.row));
+        let response = grid::cell_widget(ui, ids, cell_place, sense, Role::RowHeader, pos.row);
         ui.ctx().accesskit_node_builder(response.id, |cell| {
             cell.set_label(node.words.as_str());
         });
@@ -537,18 +539,17 @@ impl<'a> TreeGrid<'a> {
         ui: &mut Ui,
         ids: &GridIds<'_>,
         key: &K,
-        (pos, rect, size): (Pos, Rect, Vec2),
+        cell_place: CellPlace,
         focus: &mut GridFocus,
         cell: &mut dyn FnMut(&mut Ui, &K, usize) -> Option<Response>,
     ) -> (Vec2, Option<GridClick<'a>>, Option<Id>) {
+        let pos = cell_place.pos;
         let col = pos.col - 1;
         let shown = grid::body_cell(
             ui,
             ids,
             BodyCell {
-                pos,
-                rect,
-                size,
+                place: cell_place,
                 role: Role::GridCell,
                 row_index: pos.row,
                 numeric: self.columns[col].numeric,
@@ -561,6 +562,14 @@ impl<'a> TreeGrid<'a> {
         let click = shown.clicked.then_some(GridClick::Select(pos.row));
         (shown.size, click, shown.control.map(|control| control.id))
     }
+}
+
+/// What drawing the treegrid's rows reads and records this frame.
+struct Drawing<'d> {
+    placement: Placement<'d>,
+    focus: &'d mut GridFocus,
+    sizes: CellSizes,
+    controls: Controls,
 }
 
 /// What a click on the treegrid asked for.

@@ -293,6 +293,16 @@ pub(crate) struct Pos {
     pub(crate) col: usize,
 }
 
+/// Where a cell is, in the grid and on the screen, and the room its content
+/// takes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CellPlace {
+    pub(crate) pos: Pos,
+    pub(crate) rect: Rect,
+    /// The content's size, measured in the previous frame.
+    pub(crate) size: Vec2,
+}
+
 /// Where one key press moves the focus from `from`, in a grid whose last
 /// cell is `last`, or `None` for a key the grid does not move with.
 pub(crate) fn navigate(from: Pos, key: Key, modifiers: Modifiers, last: Pos) -> Option<Pos> {
@@ -638,24 +648,33 @@ pub(crate) fn caption(ui: &mut Ui, words: &str) {
     ui.add_space(foundations::SPACE_3 - inset);
 }
 
+/// What decides how a body row looks. The header row always looks the same.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct RowState {
+    pub(crate) selected: bool,
+    /// Whether the row is under the pointer or holding the focus.
+    pub(crate) active: bool,
+    /// Whether the table stripes every second row.
+    pub(crate) striped: bool,
+}
+
 /// Paint row `row`'s surface, selection cue and bottom border: the header
-/// row's canvas; a `selected` row's surface and accent cue; the hover
-/// surface on an `active` row, under the pointer or holding the focus; else,
-/// when `striped`, the stripe on every second row.
+/// row's canvas; a selected row's surface and accent cue; the hover surface
+/// on an active row; else, when striped, the stripe on every second row.
 pub(crate) fn paint_row(
     painter: &egui::Painter,
     rect: Rect,
     row: usize,
-    (selected, active, striped): (bool, bool, bool),
+    state: RowState,
     p: Palette,
 ) {
     let fill = if row == 0 {
         Some(p.canvas)
-    } else if selected {
+    } else if state.selected {
         Some(p.selected)
-    } else if active {
+    } else if state.active {
         Some(p.hover)
-    } else if striped && row.is_multiple_of(2) {
+    } else if state.striped && row.is_multiple_of(2) {
         Some(p.stripe)
     } else {
         None
@@ -663,7 +682,7 @@ pub(crate) fn paint_row(
     if let Some(fill) = fill {
         painter.rect_filled(rect, 0.0, fill);
     }
-    if row > 0 && selected {
+    if row > 0 && state.selected {
         let cue = Rect::from_min_size(
             rect.min,
             egui::vec2(foundations::CUE_WIDTH, rect.height() - foundations::BORDER_WIDTH),
@@ -679,7 +698,7 @@ pub(crate) fn paint_row(
     );
 }
 
-/// The widget of the cell at `pos`, which senses `sense`, and its node: a
+/// The widget of the cell at `cell_place`, which senses `sense`, and its node: a
 /// `role` in row `row_index` as assistive technology counts rows.
 ///
 /// The cell is a widget of its row before its node is written, so the node
@@ -689,10 +708,12 @@ pub(crate) fn paint_row(
 pub(crate) fn cell_widget(
     ui: &Ui,
     ids: &GridIds<'_>,
-    (pos, rect): (Pos, Rect),
+    cell_place: CellPlace,
     sense: Sense,
-    (role, row_index): (Role, usize),
+    role: Role,
+    row_index: usize,
 ) -> Response {
+    let CellPlace { pos, rect, .. } = cell_place;
     let response = ui.interact(rect, ids.cell(pos), sense);
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_bounds(crate::a11y::bounds(rect));
@@ -707,10 +728,7 @@ pub(crate) fn cell_widget(
 
 /// Where a body cell is and how its content is set.
 pub(crate) struct BodyCell {
-    pub(crate) pos: Pos,
-    pub(crate) rect: Rect,
-    /// The content's size, measured in the previous frame.
-    pub(crate) size: Vec2,
+    pub(crate) place: CellPlace,
     pub(crate) role: Role,
     /// The row as assistive technology counts them, with any open details.
     pub(crate) row_index: usize,
@@ -741,15 +759,14 @@ pub(crate) fn body_cell(
     draw: impl FnOnce(&mut Ui) -> Option<Response>,
 ) -> DrawnBody {
     let BodyCell {
-        pos,
-        rect,
-        size,
+        place: cell_place,
         role,
         row_index,
         numeric,
         density,
         font,
     } = cell;
+    let CellPlace { pos, rect, size } = cell_place;
     let p = foundations::palette(ui);
     let has_control = ids.control(pos).is_some();
     let sense = if !focus.grid {
@@ -759,7 +776,7 @@ pub(crate) fn body_cell(
     } else {
         focus.sense(pos)
     };
-    let response = cell_widget(ui, ids, (pos, rect), sense, (role, row_index));
+    let response = cell_widget(ui, ids, cell_place, sense, role, row_index);
     let strip = place(rect, cell_padding(density), size);
     let mut content = content_ui(ui, response.id, strip, numeric, font);
     let control = draw(&mut content);
@@ -781,20 +798,19 @@ pub(crate) fn body_cell(
     }
 }
 
-/// Column `column`'s heading at `pos`: its words, or a sort button named
+/// Column `column`'s heading at `cell_place`: its words, or a sort button named
 /// by `sort_label` when the column sorts, showing `sorted`.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn heading<'a>(
     ui: &mut Ui,
     ids: &GridIds<'_>,
-    (column, sorted): (Column<'a>, Option<SortDirection>),
+    column: Column<'a>,
+    sorted: Option<SortDirection>,
     sort_label: &dyn Fn(&str) -> String,
-    pos: Pos,
-    rect: Rect,
-    size: Vec2,
+    cell_place: CellPlace,
     focus: &mut GridFocus,
-    p: Palette,
 ) -> Drawn<'a> {
+    let CellPlace { pos, rect, size } = cell_place;
+    let p = foundations::palette(ui);
     let cell_id = ids.cell(pos);
     let focusable = focus.grid && column.sort_key.is_none();
     let sense = if focusable {
@@ -802,7 +818,7 @@ pub(crate) fn heading<'a>(
     } else {
         Sense::hover()
     };
-    let cell_response = cell_widget(ui, ids, (pos, rect), sense, (Role::ColumnHeader, 0));
+    let cell_response = cell_widget(ui, ids, cell_place, sense, Role::ColumnHeader, 0);
     ui.ctx().accesskit_node_builder(cell_id, |node| {
         node.set_label(column.label);
         if let Some(direction) = sorted {
