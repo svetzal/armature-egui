@@ -182,8 +182,8 @@ impl<'a, K: Clone + Eq + Hash> TreeView<'a, K> {
             roots,
             state,
             multi: false,
-            loading: "Loading",
-            empty: "Empty",
+            loading: LOADING,
+            empty: EMPTY,
             no_items: "No items",
         }
     }
@@ -482,7 +482,8 @@ fn press<K: Clone + Eq + Hash>(
             }
         }
         Press::Find(character) => {
-            if let Some(index) = next_starting_with(&rows, at, character) {
+            let words: Vec<&str> = rows.iter().map(|row| row.node.words.as_str()).collect();
+            if let Some(index) = keys::next_starting_with(&words, Some(at), character) {
                 move_to(index);
             }
         }
@@ -544,15 +545,6 @@ fn select<K: Clone + Eq + Hash>(state: &mut TreeState<K>, key: &K, multi: bool) 
         state.selected.insert(key.clone());
     }
     state.anchor = Some(key.clone());
-}
-
-/// The next visible node after `at`, wrapping round to `at` itself, whose
-/// words start with `character`, ignoring case.
-fn next_starting_with<K>(rows: &[Row<'_, K>], at: usize, character: char) -> Option<usize> {
-    let wanted: String = character.to_lowercase().collect();
-    (1..=rows.len())
-        .map(|step| (at + step) % rows.len())
-        .find(|index| rows[*index].node.words.to_lowercase().starts_with(&wanted))
 }
 
 /// This frame's presses the tree acts on, in order: the keys, then the
@@ -648,6 +640,12 @@ enum Click<K> {
     /// On its words: focus and select it.
     Words(K),
 }
+
+/// Armature's words that describe a parent waiting for its children.
+pub(super) const LOADING: &str = "Loading";
+
+/// Armature's words under an expanded parent with no children.
+pub(super) const EMPTY: &str = "Empty";
 
 /// The words a tree or treegrid shows besides the nodes'.
 pub(super) struct Words<'a> {

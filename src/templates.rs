@@ -7,13 +7,13 @@ use crate::foundations;
 use crate::keys;
 use crate::layouts;
 use crate::molecules::{
-    ListRow, PageHeading, Pagination, PaginationIntent, TableToolbar, TableToolbarIntent,
-    TableToolbarResponse, ToolbarActions, announce, empty_state, group_digits, page_heading_title,
-    pagination,
+    CLEAR_LABEL, ListRow, PageHeading, Pagination, PaginationIntent, SEARCH_LABEL, TableToolbar,
+    TableToolbarIntent, TableToolbarResponse, ToolbarActions, announce, count_label, empty_state,
+    page_heading_title, pagination,
 };
 use crate::organisms::{
-    self, Column, DataTable, DataTableIntent, Density, Inspector, InspectorPlacement, RailLayout,
-    SideNav, SideNavResponse, SortDirection, SortLabel,
+    self, Column, DataTable, DataTableIntent, Density, Inspector, InspectorPlacement, NO_RECORDS,
+    RailLayout, SideNav, SideNavResponse, SortDirection, SortLabel,
 };
 use egui::{
     Align, AsIdSalt, FontId, IdSalt, Layout, Rect, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
@@ -109,7 +109,6 @@ pub enum ListInspectorIntent<K> {
 pub struct ListInspector<'a> {
     workflow: Workflow<'a>,
     list_label: &'a str,
-    empty_label: &'a str,
 }
 
 /// The words and parts the inspector templates share: the panel, the
@@ -123,6 +122,7 @@ struct Workflow<'a> {
     options: crate::molecules::SearchOptions<'a>,
     search_label: &'a str,
     clear_label: &'a str,
+    empty_label: &'a str,
     no_results_title: &'a str,
     no_results_label: Box<dyn Fn(&str) -> String + 'a>,
     count_label: Box<dyn Fn(usize) -> String + 'a>,
@@ -134,6 +134,104 @@ struct Workflow<'a> {
 /// container query on the inspector workflow.
 const STACK_BELOW: f32 = 704.0;
 
+/// The settings both inspector templates pass to their [`Workflow`], as
+/// inherent methods, so callers import no trait and see no `Workflow`.
+macro_rules! workflow_settings {
+    ($template:ident) => {
+        impl<'a> $template<'a> {
+            /// The heading that names the details region. Default "Record details".
+            pub fn inspector_title(mut self, title: &'a str) -> Self {
+                self.workflow.inspector_title = title;
+                self
+            }
+
+            /// The words of the skip link to the details region. Default "Skip to "
+            /// and the inspector title, "Skip to Record details".
+            pub fn skip_label(mut self, label: &'a str) -> Self {
+                self.workflow.skip_label = Some(label);
+                self
+            }
+
+            /// Controls at the toolbar's trailing end, after the search and the
+            /// count, such as a button that adds a record. `actions` draws them; they
+            /// move to a line of their own under the search when they do not fit.
+            pub fn actions(self, actions: impl FnOnce(&mut Ui) + 'a) -> Self {
+                self.workflow.actions.set(Some(Box::new(actions)));
+                self
+            }
+
+            /// The selection status assistive technology announces when it changes,
+            /// such as "Birch selected.". Default "No record selected.".
+            pub fn selection_label(mut self, label: &'a str) -> Self {
+                self.workflow.selection_label = label;
+                self
+            }
+
+            /// The search's accessible name. Default "Search records".
+            pub fn search_label(mut self, label: &'a str) -> Self {
+                self.workflow.search_label = label;
+                self
+            }
+
+            /// Report changes after typing pauses for this duration. Default immediate.
+            pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
+                self.workflow.options.delay = delay;
+                self
+            }
+
+            /// A hint shown in the empty field, separate from its accessible name.
+            pub fn search_placeholder(mut self, hint: &'a str) -> Self {
+                self.workflow.options.placeholder = hint;
+                self
+            }
+
+            /// Limit input in UTF-16 code units, as HTML `maxlength` does.
+            pub fn search_maxlength(mut self, limit: usize) -> Self {
+                self.workflow.options.limit = Some(limit);
+                self
+            }
+
+            /// The name of both actions that clear the search. Default "Clear search".
+            pub fn clear_label(mut self, label: &'a str) -> Self {
+                self.workflow.clear_label = label;
+                self
+            }
+
+            /// The plain words shown when there are no records and no query.
+            /// Default "No records to display.".
+            pub fn empty_label(mut self, label: &'a str) -> Self {
+                self.workflow.empty_label = label;
+                self
+            }
+
+            /// The title of the empty state shown when a search finds nothing.
+            /// Default "No matching records".
+            pub fn no_results_title(mut self, title: &'a str) -> Self {
+                self.workflow.no_results_title = title;
+                self
+            }
+
+            /// The explanation shown when a search finds nothing, as a function of
+            /// the query, so a translation controls the word order. Default
+            /// "No records match “query”.".
+            pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
+                self.workflow.no_results_label = Box::new(label);
+                self
+            }
+
+            /// The result count, as a function of the number of results. Default
+            /// "1,234 results", with digits grouped in threes.
+            pub fn count_label(mut self, label: impl Fn(usize) -> String + 'a) -> Self {
+                self.workflow.count_label = Box::new(label);
+                self
+            }
+        }
+    };
+}
+
+workflow_settings!(ListInspector);
+workflow_settings!(TableInspector);
+
 impl<'a> ListInspector<'a> {
     /// A list inspector whose list of records is named `list_label` for
     /// assistive technology, such as "Trees". The other words are Armature's
@@ -142,95 +240,7 @@ impl<'a> ListInspector<'a> {
         Self {
             workflow: Workflow::new(id_salt),
             list_label,
-            empty_label: "No records to display.",
         }
-    }
-
-    /// The heading that names the details region. Default "Record details".
-    pub fn inspector_title(mut self, title: &'a str) -> Self {
-        self.workflow.inspector_title = title;
-        self
-    }
-
-    /// The words of the skip link to the details region. Default "Skip to "
-    /// and the inspector title, "Skip to Record details".
-    pub fn skip_label(mut self, label: &'a str) -> Self {
-        self.workflow.skip_label = Some(label);
-        self
-    }
-
-    /// Controls at the toolbar's trailing end, after the search and the
-    /// count, such as a button that adds a record. `actions` draws them; they
-    /// move to a line of their own under the search when they do not fit.
-    pub fn actions(self, actions: impl FnOnce(&mut Ui) + 'a) -> Self {
-        self.workflow.actions.set(Some(Box::new(actions)));
-        self
-    }
-
-    /// The selection status assistive technology announces when it changes,
-    /// such as "Birch selected.". Default "No record selected.".
-    pub fn selection_label(mut self, label: &'a str) -> Self {
-        self.workflow.selection_label = label;
-        self
-    }
-
-    /// The search's accessible name. Default "Search records".
-    pub fn search_label(mut self, label: &'a str) -> Self {
-        self.workflow.search_label = label;
-        self
-    }
-
-    /// Report changes after typing pauses for this duration. Default immediate.
-    pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
-        self.workflow.options.delay = delay;
-        self
-    }
-
-    /// A hint shown in the empty field, separate from its accessible name.
-    pub fn search_placeholder(mut self, hint: &'a str) -> Self {
-        self.workflow.options.placeholder = hint;
-        self
-    }
-
-    /// Limit input in UTF-16 code units, as HTML `maxlength` does.
-    pub fn search_maxlength(mut self, limit: usize) -> Self {
-        self.workflow.options.limit = Some(limit);
-        self
-    }
-
-    /// The name of both actions that clear the search. Default "Clear search".
-    pub fn clear_label(mut self, label: &'a str) -> Self {
-        self.workflow.clear_label = label;
-        self
-    }
-
-    /// The plain words shown when there are no records and no query.
-    /// Default "No records to display.".
-    pub fn empty_label(mut self, label: &'a str) -> Self {
-        self.empty_label = label;
-        self
-    }
-
-    /// The title of the empty state shown when a search finds nothing.
-    /// Default "No matching records".
-    pub fn no_results_title(mut self, title: &'a str) -> Self {
-        self.workflow.no_results_title = title;
-        self
-    }
-
-    /// The explanation shown when a search finds nothing, as a function of
-    /// the query, so a translation controls the word order. Default
-    /// "No records match “query”.".
-    pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
-        self.workflow.no_results_label = Box::new(label);
-        self
-    }
-
-    /// The result count, as a function of the number of items. Default
-    /// "1,234 results", with digits grouped in threes.
-    pub fn count_label(mut self, label: impl Fn(usize) -> String + 'a) -> Self {
-        self.workflow.count_label = Box::new(label);
-        self
     }
 
     /// Draw the list for `query`, the `items` that match it and the
@@ -268,7 +278,7 @@ impl<'a> ListInspector<'a> {
             ui.set_width(width - inset * 2.0);
             if items.is_empty() && query.is_empty() {
                 ui.add_space(foundations::SPACE_3);
-                ui.add(atoms::Paragraph::new(self.empty_label));
+                ui.add(atoms::Paragraph::new(self.workflow.empty_label));
                 ui.add_space(foundations::SPACE_3);
             } else if items.is_empty() {
                 if self.workflow.no_results(ui, query, search) {
@@ -277,7 +287,7 @@ impl<'a> ListInspector<'a> {
             } else {
                 egui::ScrollArea::vertical()
                     .id_salt("rows")
-                    .max_height(foundations::CONTROL_HEIGHT * 12.0)
+                    .max_height(foundations::SCROLL_REGION_HEIGHT)
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         let listbox = egui::UiBuilder::new()
@@ -361,7 +371,6 @@ pub struct TableInspector<'a> {
     density: Density,
     sort: Option<(&'a str, SortDirection)>,
     sort_label: Option<SortLabel<'a>>,
-    empty_label: &'a str,
 }
 
 impl<'a> TableInspector<'a> {
@@ -381,94 +390,7 @@ impl<'a> TableInspector<'a> {
             density: Density::Default,
             sort: None,
             sort_label: None,
-            empty_label: "No records to display.",
         }
-    }
-
-    /// The heading that names the details region. Default "Record details".
-    pub fn inspector_title(mut self, title: &'a str) -> Self {
-        self.workflow.inspector_title = title;
-        self
-    }
-
-    /// The words of the skip link to the details region. Default "Skip to "
-    /// and the inspector title, "Skip to Record details".
-    pub fn skip_label(mut self, label: &'a str) -> Self {
-        self.workflow.skip_label = Some(label);
-        self
-    }
-
-    /// Controls at the toolbar's trailing end, after the search and the
-    /// count, such as a button that adds a record. `actions` draws them; they
-    /// move to a line of their own under the search when they do not fit.
-    pub fn actions(self, actions: impl FnOnce(&mut Ui) + 'a) -> Self {
-        self.workflow.actions.set(Some(Box::new(actions)));
-        self
-    }
-
-    /// The selection status assistive technology announces when it changes.
-    /// Default "No record selected.".
-    pub fn selection_label(mut self, label: &'a str) -> Self {
-        self.workflow.selection_label = label;
-        self
-    }
-
-    /// The search's accessible name. Default "Search records".
-    pub fn search_label(mut self, label: &'a str) -> Self {
-        self.workflow.search_label = label;
-        self
-    }
-
-    /// Report changes after typing pauses for this duration. Default immediate.
-    pub fn search_debounce(mut self, delay: std::time::Duration) -> Self {
-        self.workflow.options.delay = delay;
-        self
-    }
-
-    /// A hint shown in the empty field, separate from its accessible name.
-    pub fn search_placeholder(mut self, hint: &'a str) -> Self {
-        self.workflow.options.placeholder = hint;
-        self
-    }
-
-    /// Limit input in UTF-16 code units, as HTML `maxlength` does.
-    pub fn search_maxlength(mut self, limit: usize) -> Self {
-        self.workflow.options.limit = Some(limit);
-        self
-    }
-
-    /// The name of both actions that clear the search. Default "Clear search".
-    pub fn clear_label(mut self, label: &'a str) -> Self {
-        self.workflow.clear_label = label;
-        self
-    }
-
-    /// The table's words when there are no records and no query. Default
-    /// "No records to display.".
-    pub fn empty_label(mut self, label: &'a str) -> Self {
-        self.empty_label = label;
-        self
-    }
-
-    /// The title of the empty state shown when a search finds nothing.
-    /// Default "No matching records".
-    pub fn no_results_title(mut self, title: &'a str) -> Self {
-        self.workflow.no_results_title = title;
-        self
-    }
-
-    /// The explanation shown when a search finds nothing, as a function of
-    /// the query. Default "No records match “query”.".
-    pub fn no_results_label(mut self, label: impl Fn(&str) -> String + 'a) -> Self {
-        self.workflow.no_results_label = Box::new(label);
-        self
-    }
-
-    /// The result count, as a function of the total. Default "1,234
-    /// results".
-    pub fn count_label(mut self, label: impl Fn(usize) -> String + 'a) -> Self {
-        self.workflow.count_label = Box::new(label);
-        self
     }
 
     /// The room the table's cells take. Default [`Density::Default`].
@@ -510,7 +432,6 @@ impl<'a> TableInspector<'a> {
             density,
             sort,
             sort_label,
-            empty_label,
         } = self;
         workflow.panel(
             ui,
@@ -530,7 +451,7 @@ impl<'a> TableInspector<'a> {
                 let mut table = DataTable::new("table", caption, columns)
                     .density(density)
                     .selectable()
-                    .empty_label(empty_label);
+                    .empty_label(workflow.empty_label);
                 if let Some((key, direction)) = sort {
                     table = table.sort(key, direction);
                 }
@@ -576,11 +497,12 @@ impl Workflow<'_> {
             skip_label: None,
             selection_label: "No record selected.",
             options: crate::molecules::SearchOptions::default(),
-            search_label: "Search records",
-            clear_label: "Clear search",
+            search_label: SEARCH_LABEL,
+            clear_label: CLEAR_LABEL,
+            empty_label: NO_RECORDS,
             no_results_title: "No matching records",
             no_results_label: Box::new(|query| format!("No records match “{query}”.")),
-            count_label: Box::new(|total| format!("{} results", group_digits(total))),
+            count_label: Box::new(count_label),
             actions: std::cell::Cell::new(None),
         }
     }

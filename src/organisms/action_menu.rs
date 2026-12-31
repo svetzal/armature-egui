@@ -352,7 +352,7 @@ fn menu_keys(ui: &Ui, mut focused: Option<usize>, labels: &[&str]) -> Option<Men
         }
     }
     for character in typed {
-        if let Some(index) = next_starting_with(labels, focused, character) {
+        if let Some(index) = keys::next_starting_with(labels, focused, character) {
             focused = Some(index);
             outcome = Some(MenuKey::Move(index));
         }
@@ -373,17 +373,6 @@ fn menu_move(key: Key, focused: Option<usize>, count: usize) -> Option<usize> {
         Key::End => Some(last),
         _ => None,
     }
-}
-
-/// The next item after `focused`, wrapping, whose words start with
-/// `character`, ignoring case.
-fn next_starting_with(labels: &[&str], focused: Option<usize>, character: char) -> Option<usize> {
-    let count = labels.len();
-    let start = focused.map_or(0, |index| index + 1);
-    let wanted: String = character.to_lowercase().collect();
-    (0..count)
-        .map(|step| (start + step) % count)
-        .find(|index| labels[*index].to_lowercase().starts_with(&wanted))
 }
 
 /// Whether a key on a closed trigger opens the menu: `Some(true)` on the
@@ -419,15 +408,5 @@ mod tests {
         assert_eq!(menu_move(Key::End, Some(1), 4), Some(3));
         assert_eq!(menu_move(Key::ArrowDown, None, 0), None, "an empty menu has nowhere to go");
         assert_eq!(menu_move(Key::A, Some(1), 4), None);
-    }
-
-    #[test]
-    fn typeahead_finds_the_next_item_ignoring_case_and_wraps() {
-        let labels = ["Rename", "Archive", "restore"];
-        assert_eq!(next_starting_with(&labels, Some(0), 'R'), Some(2));
-        assert_eq!(next_starting_with(&labels, Some(2), 'r'), Some(0));
-        assert_eq!(next_starting_with(&labels, None, 'a'), Some(1));
-        assert_eq!(next_starting_with(&labels, Some(0), 'z'), None);
-        assert_eq!(next_starting_with(&[], None, 'a'), None);
     }
 }

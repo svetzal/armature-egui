@@ -6,7 +6,7 @@ use super::grid::{
     Placement, Pos, RowState, cell_padding, paint_row, place,
 };
 use super::tree::{self, Row, TreeNode, TreeState, Words, node_id, words_start};
-use super::{Column, Density, SortDirection, SortLabel};
+use super::{Column, Density, NO_RECORDS, SortDirection, SortLabel, sort_by};
 use crate::a11y::BoundedScope as _;
 use crate::atoms;
 use crate::foundations::{self, Palette};
@@ -93,10 +93,10 @@ impl<'a> TreeGrid<'a> {
             caption_hidden: false,
             columns,
             sort: None,
-            sort_label: Box::new(|label| format!("Sort by {label}")),
-            loading: "Loading",
-            empty: "Empty",
-            no_records: "No records to display.",
+            sort_label: Box::new(sort_by),
+            loading: tree::LOADING,
+            empty: tree::EMPTY,
+            no_records: NO_RECORDS,
         }
     }
 
@@ -174,7 +174,7 @@ impl<'a> TreeGrid<'a> {
                 }
                 egui::ScrollArea::both()
                     .id_salt("cells")
-                    .max_height(foundations::CONTROL_HEIGHT * 12.0)
+                    .max_height(foundations::SCROLL_REGION_HEIGHT)
                     .auto_shrink([false, true])
                     .show(ui, |ui| self.grid(ui, roots, state, &mut cell, &mut output));
             });

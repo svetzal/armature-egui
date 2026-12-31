@@ -12,6 +12,14 @@ use grid::{
     RowState, paint_row, ring_inside,
 };
 
+/// Armature's words for a table or list with no records.
+pub(crate) const NO_RECORDS: &str = "No records to display.";
+
+/// Armature's name for the button that sorts by `column`: "Sort by Name".
+pub(crate) fn sort_by(column: &str) -> String {
+    format!("Sort by {column}")
+}
+
 /// A [`TableFrame`] heading, also available as [`crate::molecules::TableHeading`].
 /// The same column describes a [`DataTable`] or treegrid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -421,8 +429,8 @@ impl<'a> TableFrame<'a> {
             striped: true,
             density: Density::Default,
             sort: None,
-            sort_label: Box::new(|label| format!("Sort by {label}")),
-            empty_label: "No records to display.",
+            sort_label: Box::new(sort_by),
+            empty_label: NO_RECORDS,
             empty: None,
         }
     }
@@ -550,7 +558,7 @@ impl<'a> TableFrame<'a> {
                     if body.grid {
                         return egui::ScrollArea::both()
                             .id_salt("cells")
-                            .max_height(foundations::CONTROL_HEIGHT * 12.0)
+                            .max_height(foundations::SCROLL_REGION_HEIGHT)
                             .auto_shrink([false, true])
                             .show(ui, |ui| self.grid(ui, rows, selected, false, body))
                             .inner;
@@ -595,7 +603,7 @@ impl<'a> TableFrame<'a> {
         }
         let shown = egui::ScrollArea::both()
             .id_salt("cells")
-            .max_height(foundations::CONTROL_HEIGHT * 12.0)
+            .max_height(foundations::SCROLL_REGION_HEIGHT)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 if delta != Vec2::ZERO {

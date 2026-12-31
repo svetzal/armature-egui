@@ -51,4 +51,4 @@ pub use tree_grid::{TreeGrid, TreeGridOutput};
 pub use crate::table::{
     Column, DataTable, DataTableIntent, Density, SortDirection, cell_detail, cell_text,
 };
-pub(crate) use crate::table::{SortLabel, grid};
+pub(crate) use crate::table::{NO_RECORDS, SortLabel, grid, sort_by};

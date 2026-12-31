@@ -58,7 +58,9 @@ pub use step_list::{StepList, StepListState, StepListStatus, StepListSteps, Step
 mod switch_field;
 pub use switch_field::SwitchField;
 mod table_toolbar;
-pub(crate) use table_toolbar::{SearchOptions, ToolbarActions};
+pub(crate) use table_toolbar::{
+    CLEAR_LABEL, SEARCH_LABEL, SearchOptions, ToolbarActions, count_label,
+};
 pub use table_toolbar::{TableToolbar, TableToolbarIntent, TableToolbarResponse};
 mod theme_switch;
 pub use theme_switch::{ThemeSwitchLabels, theme_switch};

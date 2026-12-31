@@ -72,6 +72,9 @@ pub const FOCUS_OFFSET: f32 = 3.0;
 pub const CONTROL_HEIGHT: f32 = 36.0;
 /// `--armature-control-height-compact`: height of compact buttons and toolbar fields.
 pub const CONTROL_HEIGHT_COMPACT: f32 = 32.0;
+/// The tallest a table's or list's scroll region grows: Armature's twelve
+/// control heights, on `.armature-table-scroll` and `.armature-list-scroll`.
+pub(crate) const SCROLL_REGION_HEIGHT: f32 = CONTROL_HEIGHT * 12.0;
 /// `--armature-target-size`: minimum interactive target size in either dimension.
 pub const TARGET_SIZE: f32 = 24.0;
 /// What `--armature-control-height` and `--armature-target-size` grow to

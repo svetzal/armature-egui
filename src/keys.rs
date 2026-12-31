@@ -61,6 +61,21 @@ fn first_characters(events: &[egui::Event]) -> Vec<char> {
         .collect()
 }
 
+/// The next item after `focused`, wrapping, whose words start with
+/// `character`, ignoring case.
+pub(crate) fn next_starting_with(
+    labels: &[&str],
+    focused: Option<usize>,
+    character: char,
+) -> Option<usize> {
+    let count = labels.len();
+    let start = focused.map_or(0, |index| index + 1);
+    let wanted: String = character.to_lowercase().collect();
+    (0..count)
+        .map(|step| (start + step) % count)
+        .find(|index| labels[*index].to_lowercase().starts_with(&wanted))
+}
+
 /// Where a focused control that keeps the page keys says so.
 fn keeper() -> Id {
     Id::unique("armature_egui::keys::keeper")
@@ -119,7 +134,7 @@ pub(crate) fn hold_focus(ui: &Ui) {
 
 #[cfg(test)]
 mod tests {
-    use super::{first_characters, step};
+    use super::{first_characters, next_starting_with, step};
     use egui::{Event, Key};
 
     #[test]
@@ -133,6 +148,16 @@ mod tests {
             Event::Text("Alpha".to_owned()),
         ];
         assert_eq!(first_characters(&events), ['b', 'A']);
+    }
+
+    #[test]
+    fn typeahead_finds_the_next_item_ignoring_case_and_wraps() {
+        let labels = ["Rename", "Archive", "restore"];
+        assert_eq!(next_starting_with(&labels, Some(0), 'R'), Some(2));
+        assert_eq!(next_starting_with(&labels, Some(2), 'r'), Some(0));
+        assert_eq!(next_starting_with(&labels, None, 'a'), Some(1));
+        assert_eq!(next_starting_with(&labels, Some(0), 'z'), None);
+        assert_eq!(next_starting_with(&[], None, 'a'), None);
     }
 
     #[test]
